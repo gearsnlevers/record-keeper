@@ -17,7 +17,7 @@ USERS = [1001, 1002, 1003, 9999]
 def stamp(seconds): return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(seconds))
 
 
-def random_entry(rng, ids_pool):
+def random_entry(rng, ids_pool, history=()):
     if rng.random() < 0.15: return {'pull': None, 'started': None, 'reviews': []}
     merged = BASE_TIME + rng.randint(-3, 3) * 3600 + rng.choice([0, 0, 1])
     head = rng.choice(['e' * 40, 'd' * 40, rng.choice(ids_pool)])
@@ -26,7 +26,8 @@ def random_entry(rng, ids_pool):
     reviews = []
     for n in range(rng.choice([0, 0, 1, 2, 3, 5])):
         at = merged + rng.choice([-100, -10, -1, 0, 0, 1, 10]) * rng.choice([1, 60, 3600])
-        reviews.append({'id': 1000 + n, 'user': {'id': rng.choice(USERS)}, 'state': rng.choice(STATES), 'commit_id': rng.choice([head, head, head, 'd' * 40, 'e' * 40]),
+        # a review may name a commit of the history: with approval-covers: change in the settings of the first parent an approval of an earlier commit can be carried
+        reviews.append({'id': 1000 + n, 'user': {'id': rng.choice(USERS)}, 'state': rng.choice(STATES), 'commit_id': rng.choice([head, head, head, 'd' * 40, 'e' * 40] + list(history[:4]) + list(history[-4:])),
                         'submitted_at': stamp(at)})
     return {'pull': pull, 'started': started, 'reviews': reviews}
 
@@ -66,13 +67,14 @@ def main():
             result[str(i)] = {'error': 'reference: %s' % e}
             continue
         pool = [x['commit'] for x in base['acts']] or ['f' * 40]
+        history = audit_ref.lines(s['repo'], 'rev-list', '--all')
         evidence = None
         if rng.random() < 0.8:
             evidence = {}
             for commit in sorted({a['commit'] for a in base['acts']}):
                 if rng.random() < 0.03: continue
-                evidence[commit] = random_entry(rng, pool)
-            for _ in range(rng.choice([0, 0, 1])): evidence[rng.choice(['a', 'b', 'c']) * 40] = random_entry(rng, pool)
+                evidence[commit] = random_entry(rng, pool, history)
+            for _ in range(rng.choice([0, 0, 1])): evidence[rng.choice(['a', 'b', 'c']) * 40] = random_entry(rng, pool, history)
         args = {'adopted': adopted, 'from': None if adopted else s['from'], 'since': s['since']}
         ev_bytes = None if evidence is None else json.dumps(evidence).encode()
         if ev_bytes is not None: open(os.path.join(folder, 'evidence.json'), 'wb').write(ev_bytes)

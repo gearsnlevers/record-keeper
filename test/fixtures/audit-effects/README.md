@@ -4,7 +4,7 @@
 
 | Field | Meaning |
 | ----- | ------- |
-| `id`, `note` | A unique name and what the case tests. The letter in front says the group: `a` where the audit starts, `b` acts against the evidence, `c` an evidence file that does not fit, `d` an issues file that does not fit, `e` what the plan does with the issues. |
+| `id`, `note` | A unique name and what the case tests. The letter in front says the group: `a` where the audit starts, `b` acts against the evidence, `c` an evidence file that does not fit, `d` an issues file that does not fit, `e` what the plan does with the issues, `k` the approvals that are carried (`approval-covers: change` in the settings of the first parent: a merge commit, a squash, an erratum). |
 | `commits` | The commits, oldest first, as for the [fixtures of the audit](../audit/README.md): an `id` (a label, not a commit id), `parents` (labels), a `message`, and `changes` to the tree of the first parent. |
 | `head` | The label of the commit to audit; the last commit if it is left out. |
 | `from`, `since`, `adopted` | The options `--from` and `--since` (a label, `@label@`, or a commit id written out), and the flag `--adopted`. Absent when the option is not given. |

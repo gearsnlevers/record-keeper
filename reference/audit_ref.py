@@ -74,12 +74,19 @@ def audit(repo, head_rev, from_=None, since=None, evidence=None):
                 res = check_ref.check_pr(repo, base_id, cid, assume='cases', since=entry['started'], now=pull['merged'], root=parent is None)
                 reviews = [r for r in entry['reviews'] if r['at'] is None or r['at'] <= pull['merged_text']]
                 given = config_ref.read_settings(repo, base_id)[0]
+                # with approval-covers: change (read from the first parent, as every setting) an approval of an earlier commit counts when it carries
+                # (docs/approvals.md); the amendment bar and the act owners count the approvals of the head of the pull request only
+                carried = None
+                if given['approvalCovers'] == 'change':
+                    owner_ids = {o['id'] for o in given['owners']}
+                    asked = sorted({r['commit'].lower() for r in reviews if r['state'] == 'APPROVED' and r['user'] in owner_ids and r['commit'] is not None})
+                    carried = check_ref.carried_commits(repo, pull['head'], cid, res['changed'], asked)
                 for kind, p in res['acts']:
                     if kind in ('owners', 'amendment'):
                         got = approval_ref.bar(given['owners'], pull['head'], pull['author'], reviews, entry['started'], pull['merged'], kind == 'amendment' and p in res['waived'])
                         if not got['met']: refused.append((kind, p, got['reason']))
                     else:
-                        got = approval_ref.count(given['owners'], given['approvals'], pull['head'], pull['author'], reviews)
+                        got = approval_ref.count(given['owners'], given['approvals'], pull['head'], pull['author'], reviews, carried)
                         if not got['met']: refused.append((kind, p, '%d of %d approvals' % (got['have'], got['needed'])))
         folder_prefix = config_ref.read_settings(repo, base_id)[0]['folder'] + '/'
         for kind, p, reason in refused:
@@ -87,7 +94,8 @@ def audit(repo, head_rev, from_=None, since=None, evidence=None):
             found.append({'commit': cid, 'kind': 'commit', 'file': name, 'rule': 'A-03', 'detail': '%s %s: %s' % (kind, p, reason)})
         for line, rule, detail in res['settings']: found.append({'commit': cid, 'kind': 'commit', 'file': None, 'rule': rule, 'detail': detail or '', 'line': line})
         for f, rule, detail in res['problems']: found.append({'commit': cid, 'kind': 'commit', 'file': f, 'rule': rule, 'detail': detail or ''})
-        for kind, p in res['acts']: acts.append({'commit': cid, 'kind': kind, 'path': p})
+        for kind, p in res['acts']:
+            acts.append({'commit': cid, 'kind': kind, 'path': p, **({'sameChange': res['needs']['sameChange']} if kind == 'erratum' and 'sameChange' in res['needs'] else {})})
         for kind, number in res['needs']['cases']: cites.append({'commit': cid, 'kind': kind, 'number': number})
 
     settings = config_ref.read_settings(repo, head)[0]

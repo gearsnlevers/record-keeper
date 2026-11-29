@@ -7,6 +7,7 @@ import approval_ref as ref
 HEAD = 'a1b2c3d4e5' * 4
 OLD = '0f' * 20
 HEAD256 = 'c3' * 32
+MID, SIDE, THIRD = '1a' * 20, '2b' * 20, '3c' * 20      # commits of the same branch as the head, and one that is not (docs/approvals.md, "When an approval is carried")
 ALICE, BOB, CAROL = ('alice', 1001), ('bob', 1002), ('carol', 1003)
 T1, T2, T3 = '2026-11-01T09:00:00Z', '2026-11-02T09:00:00Z', '2026-11-03T09:00:00Z'
 
@@ -22,11 +23,13 @@ def R(user, state, at, commit=HEAD, id=None):
     return {'id': id, 'user': user, 'state': state, 'commit': commit, 'at': at}
 
 
-def C(id, note, owners, needed, reviews, how, author=7, head=HEAD):
-    """how: the result of each owner, in the order of the owners."""
-    have = sum(1 for h in how if h in ('author', 'approved'))
-    counts.append({'id': id, 'note': note, 'owners': [{'login': l, 'id': i} for l, i in owners], 'approvals': needed, 'head': head, 'author': author, 'reviews': reviews,
-                   'expect': {'have': have, 'needed': needed, 'met': have >= needed, 'owners': [{'login': l, 'id': i, 'how': h} for (l, i), h in zip(owners, how)]}})
+def C(id, note, owners, needed, reviews, how, author=7, head=HEAD, carried=None):
+    """how: the result of each owner, in the order of the owners. carried: the commits that carry, or None when nothing is asked to (approval-covers: head)."""
+    have = sum(1 for h in how if h in ('author', 'approved', 'carried'))
+    case = {'id': id, 'note': note, 'owners': [{'login': l, 'id': i} for l, i in owners], 'approvals': needed, 'head': head, 'author': author, 'reviews': reviews}
+    if carried is not None: case['carried'] = list(carried)
+    case['expect'] = {'have': have, 'needed': needed, 'met': have >= needed, 'owners': [{'login': l, 'id': i, 'how': h} for (l, i), h in zip(owners, how)]}
+    counts.append(case)
 
 
 # ---------------------------------------------------------------- the count
@@ -219,10 +222,36 @@ B('b27-the-wait-across-a-leap-day', 'the wait is counted in seconds, across a le
 B('b29-pending-review-has-no-time', 'a pending review of an owner who approved has no time and is not an approval', [ALICE], [R(1001, 'APPROVED', '2026-11-03T00:00:00Z'), R(1001, 'PENDING', None)], {'met': False, 'reason': '48h of 168h'})
 B('b28-not-an-owner-approves', 'the reviews of an account that is not an owner', [ALICE], [R(2000, 'APPROVED', '2026-11-15T00:00:00Z')], {'met': False, 'reason': '0 of 1 owners'})
 
+# ---------------------------------------------------------------- carried (approval-covers: change): the commits that carry are given
+C('k01-carried', 'an approval of a commit that carries counts', [ALICE], 1, [R(1001, 'APPROVED', T1, MID)], ['carried'], carried=[MID])
+C('k02-not-in-the-set', 'an approval of a commit that is not in the set does not', [ALICE], 1, [R(1001, 'APPROVED', T1, MID)], ['earlier'], carried=[SIDE])
+C('k03-empty-set', 'with the setting on and no commit that carries, an earlier commit does not count', [ALICE], 1, [R(1001, 'APPROVED', T1, MID)], ['earlier'], carried=[])
+C('k04-no-set-is-head', 'without the set the rule is the old one: an earlier commit does not count', [ALICE], 1, [R(1001, 'APPROVED', T1, MID)], ['earlier'])
+C('k05-head-is-approved-not-carried', 'an approval of the head commit is approved, also when other commits carry', [ALICE], 1, [R(1001, 'APPROVED', T1)], ['approved'], carried=[MID])
+C('k06-carried-and-head-in-one-second', 'two approvals of one second, one of the head and one that carries: carried', [ALICE], 1, [R(1001, 'APPROVED', T1), R(1001, 'APPROVED', T1, MID)], ['carried'], carried=[MID])
+C('k07-one-carries-one-does-not', 'two approvals of one second, one of a commit that carries and one that does not: earlier', [ALICE], 1, [R(1001, 'APPROVED', T1, MID), R(1001, 'APPROVED', T1, SIDE)], ['earlier'], carried=[MID])
+C('k08-two-carry', 'two approvals of one second, both of commits that carry', [ALICE], 1, [R(1001, 'APPROVED', T1, MID), R(1001, 'APPROVED', T1, THIRD)], ['carried'], carried=[MID, THIRD])
+C('k09-later-changes-requested', 'a later request for changes takes a carried approval back', [ALICE], 1, [R(1001, 'APPROVED', T1, MID), R(1001, 'CHANGES_REQUESTED', T2, MID)], ['changes'], carried=[MID])
+C('k10-later-dismissed', 'a dismissal takes it back too', [ALICE], 1, [R(1001, 'APPROVED', T1, MID), R(1001, 'DISMISSED', T2)], ['dismissed'], carried=[MID])
+C('k11-later-unknown-state', 'so does a state that is not known', [ALICE], 1, [R(1001, 'APPROVED', T1, MID), R(1001, 'MERGED', T2)], ['other'], carried=[MID])
+C('k12-comment-after', 'a later comment does not', [ALICE], 1, [R(1001, 'APPROVED', T1, MID), R(1001, 'COMMENTED', T2)], ['carried'], carried=[MID])
+C('k13-approval-after-changes', 'an approval of a commit that carries after a request for changes counts', [ALICE], 1, [R(1001, 'CHANGES_REQUESTED', T1, OLD), R(1001, 'APPROVED', T2, MID)], ['carried'], carried=[MID])
+C('k14-latest-is-of-an-earlier-commit', 'only the latest review is read: an old approval of a commit that carries does not help when the latest is of another', [ALICE], 1, [R(1001, 'APPROVED', T1, MID), R(1001, 'APPROVED', T2, SIDE)], ['earlier'], carried=[MID])
+C('k15-author-is-not-carried', 'the author counts as the author, whatever the reviews and the set', [ALICE], 1, [R(1001, 'APPROVED', T1, MID)], ['author'], author=1001, carried=[MID])
+C('k16-null-commit', 'an approval of no commit is not carried', [ALICE], 1, [R(1001, 'APPROVED', T1, None)], ['earlier'], carried=[MID])
+C('k17-case-of-the-commit', 'a commit id is compared without regard to case', [ALICE], 1, [R(1001, 'APPROVED', T1, MID.upper())], ['carried'], carried=[MID])
+C('k18-prefix', 'a commit id is compared whole', [ALICE], 1, [R(1001, 'APPROVED', T1, MID[:12])], ['earlier'], carried=[MID])
+C('k19-two-owners-one-carried', 'two approvals needed: one owner approved the head, the other a commit that carries', [ALICE, BOB], 2, [R(1001, 'APPROVED', T1), R(1002, 'APPROVED', T1, MID)], ['approved', 'carried'], carried=[MID])
+C('k20-two-owners-only-one-carried', 'two approvals needed: the other owner approved a commit that does not carry', [ALICE, BOB], 2, [R(1001, 'APPROVED', T1, MID), R(1002, 'APPROVED', T1, SIDE)], ['carried', 'earlier'], carried=[MID])
+C('k21-author-and-carried', 'the author and an owner whose approval is carried: two of two', [ALICE, BOB], 2, [R(1002, 'APPROVED', T1, MID)], ['author', 'carried'], author=1001, carried=[MID])
+C('k22-carried-is-not-the-head', 'the head commit in the set is still the head: approved', [ALICE], 1, [R(1001, 'APPROVED', T1)], ['approved'], carried=[HEAD])
+C('k23-sha256', 'commits of 64 digits', [ALICE], 1, [R(1001, 'APPROVED', T1, 'd4' * 32)], ['carried'], head=HEAD256, carried=['d4' * 32])
+C('k24-not-an-owner', 'the reviews of an account that is not an owner count for nothing, carried or not', [ALICE], 1, [R(2000, 'APPROVED', T1, MID)], ['none'], carried=[MID])
+
 # ---------------------------------------------------------------- check against the reference
 failed = 0
 for c in counts:
-    got = ref.count([{'login': o['login'], 'id': o['id']} for o in c['owners']], c['approvals'], c['head'], c['author'], c['reviews'])
+    got = ref.count([{'login': o['login'], 'id': o['id']} for o in c['owners']], c['approvals'], c['head'], c['author'], c['reviews'], c.get('carried'))
     if got != c['expect']:
         failed += 1
         print('DIFFERENT', c['id'], '\n  intended', c['expect'], '\n  reference', got)

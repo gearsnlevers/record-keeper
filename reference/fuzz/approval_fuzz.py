@@ -22,7 +22,9 @@ def scenario(r):
         commit = r.choice([head, head, head, head.upper(), None, r.choice(OTHER)])
         reviews.append({'id': 100 + k, 'user': r.choice([None] + list(range(1, 9))), 'state': state, 'commit': commit,
                         'at': None if state == 'PENDING' and r.random() < 0.7 else r.choice(TIMES)})
-    return {'kind': 'count', 'owners': owners, 'needed': r.choice([1, 1, 2, 2, 3, 4]), 'head': head, 'author': r.choice([None] + list(range(1, 9))) or 99, 'reviews': reviews}
+    # about half of the scenarios give the commits that carry (approval-covers: change): some of the commits the reviews name, written in lower case
+    carried = None if r.random() < 0.5 else sorted({c.lower() for c in (x['commit'] for x in reviews) if c and r.random() < 0.5} | ({head} if r.random() < 0.1 else set()))
+    return {'kind': 'count', 'owners': owners, 'needed': r.choice([1, 1, 2, 2, 3, 4]), 'head': head, 'author': r.choice([None] + list(range(1, 9))) or 99, 'reviews': reviews, 'carried': carried}
 
 
 def bar_scenario(r):
@@ -109,7 +111,7 @@ def main():
                 hits[key] = hits.get(key, 0) + 1
             elif pick < 0.6:
                 s = scenario(r)
-                s['expect'] = ref.count(s['owners'], s['needed'], s['head'], s['author'], s['reviews'])
+                s['expect'] = ref.count(s['owners'], s['needed'], s['head'], s['author'], s['reviews'], s['carried'])
                 for o in s['expect']['owners']: hits[o['how']] = hits.get(o['how'], 0) + 1
                 hits['met' if s['expect']['met'] else 'unmet'] = hits.get('met' if s['expect']['met'] else 'unmet', 0) + 1
             else:

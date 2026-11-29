@@ -11,7 +11,7 @@
 | `expect.judged` | The number of commits judged. |
 | `expect.violations` | Each as `{ commit, kind, file, rule, detail, line? }`. `commit` is a label; `kind` is `commit`, `register`, `state` (the tip) or `history`; `file` is relative to the records folder and `null` for none. The `detail` of a V rule is left out. |
 | `expect.excused` | The same, with `note: { file, number, case }`: the note that excuses it. |
-| `expect.acts` | `{ commit, kind, path, pull }`: the acts that the commits carry, and the number of the pull request that the subject names or `null`. |
+| `expect.acts` | `{ commit, kind, path, pull }`: the acts that the commits carry, and the number of the pull request that the subject names or `null`. An act `erratum` has one more key, `sameChange`, when the settings of the first parent say `approval-covers: change` and the commit has commits of its pull request in the history with the same change: their labels, sorted (histories `h60` to `h63`). |
 | `expect.cases` | `{ commit, kind, number }`: the issues and pull requests that new notes cite. |
 
 An id of a commit that a later commit needs is written in the content or the message of that commit as `@label@`, and in this file as the id itself. Ids do not change between builds: the commits are made with one committer and time. In a `detail` or a `case` of the expected results the id is written `@label@` again.

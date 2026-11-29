@@ -1,6 +1,8 @@
 """Reference implementation of the owners' approval (docs/approvals.md), in Python, written from the page. It shares no code with the library.
 read_reviews(data: bytes) -> ('ok', [review]) or ('error', message); a review is {'id', 'user', 'state', 'commit', 'at'}.
-count(owners, needed, head, author, reviews) -> {'have', 'needed', 'met', 'owners': [{'login', 'id', 'how'}]}."""
+count(owners, needed, head, author, reviews, carried=None) -> {'have', 'needed', 'met', 'owners': [{'login', 'id', 'how'}]}; carried is the collection of the
+full lower case ids of the commits whose approval still counts because the change is the same there (the reference of which commits those are is
+carried_ref.py), None for the rule that only the head commit counts."""
 import json, re
 
 TIME = re.compile(r'[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z')
@@ -52,7 +54,7 @@ def read_reviews(data):
     return ('ok', out)
 
 
-def count(owners, needed, head, author, reviews):
+def count(owners, needed, head, author, reviews, carried=None):
     results = []
     for owner in owners:
         if owner['id'] == author:
@@ -68,10 +70,13 @@ def count(owners, needed, head, author, reviews):
                 if 'CHANGES_REQUESTED' in states: how = 'changes'
                 elif 'DISMISSED' in states: how = 'dismissed'
                 elif states != {'APPROVED'}: how = 'other'
-                elif any((r['commit'] or '').lower() != head for r in latest): how = 'earlier'
-                else: how = 'approved'
+                else:
+                    named = [None if r['commit'] is None else r['commit'].lower() for r in latest]
+                    if all(c == head for c in named): how = 'approved'
+                    elif carried is not None and all(c == head or (c is not None and c in carried) for c in named): how = 'carried'
+                    else: how = 'earlier'
         results.append({'login': owner['login'], 'id': owner['id'], 'how': how})
-    have = sum(1 for r in results if r['how'] in ('author', 'approved'))
+    have = sum(1 for r in results if r['how'] in ('author', 'approved', 'carried'))
     return {'have': have, 'needed': needed, 'met': have >= needed, 'owners': results}
 
 

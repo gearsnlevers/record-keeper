@@ -12,7 +12,8 @@
 | `head` | The identifier of the head commit, in lower case. |
 | `author` | The ID of the author of the pull request. |
 | `reviews` | The reviews, as the reading of a reviews file gives them: `{ "id", "user", "state", "commit", "at" }`, with `user` the ID of the account or `null`, and `commit` and `at` text or `null`. The order is not meaningful. |
-| `expect` | `have` (the count), `needed`, `met`, and for each owner, in order, `login`, `id` and `how`: `author`, `approved`, `none`, `changes`, `dismissed`, `other` or `earlier`. |
+| `carried` | Optional. The identifiers of the commits whose approval carries, in lower case: the cases of `approval-covers: change` give them, and the other cases have none, which is the rule that only the head commit counts (the same answer as an empty list). Which commits carry is decided with git, and the cases of [test/fixtures/audit-effects](../audit-effects/README.md) and the tests of the change show it. |
+| `expect` | `have` (the count), `needed`, `met`, and for each owner, in order, `login`, `id` and `how`: `author`, `approved`, `carried`, `none`, `changes`, `dismissed`, `other` or `earlier`. |
 
 ## `files`: a reviews file
 
