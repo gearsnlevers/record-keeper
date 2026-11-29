@@ -74,12 +74,19 @@ def audit(repo, head_rev, from_=None, since=None, evidence=None):
                 res = check_ref.check_pr(repo, base_id, cid, assume='cases', since=entry['started'], now=pull['merged'], root=parent is None)
                 reviews = [r for r in entry['reviews'] if r['at'] is None or r['at'] <= pull['merged_text']]
                 given = config_ref.read_settings(repo, base_id)[0]
+                # with approval-covers: change (read from the first parent, as every setting) an approval of an earlier commit counts when it carries
+                # (docs/approvals.md); the amendment bar and the erratum count the approvals of the head of the pull request only
+                carried = None
+                if given['approvalCovers'] == 'change':
+                    owner_ids = {o['id'] for o in given['owners']}
+                    asked = sorted({r['commit'].lower() for r in reviews if r['state'] == 'APPROVED' and r['user'] in owner_ids and r['commit'] is not None})
+                    carried = check_ref.carried_commits(repo, pull['head'], cid, res['changed'], asked)
                 for kind, p in res['acts']:
                     if kind in ('owners', 'amendment'):
                         got = approval_ref.bar(given['owners'], pull['head'], pull['author'], reviews, entry['started'], pull['merged'], kind == 'amendment' and p in res['waived'])
                         if not got['met']: refused.append((kind, p, got['reason']))
                     else:
-                        got = approval_ref.count(given['owners'], given['approvals'], pull['head'], pull['author'], reviews)
+                        got = approval_ref.count(given['owners'], given['approvals'], pull['head'], pull['author'], reviews, None if kind == 'erratum' else carried)
                         if not got['met']: refused.append((kind, p, '%d of %d approvals' % (got['have'], got['needed'])))
         folder_prefix = config_ref.read_settings(repo, base_id)[0]['folder'] + '/'
         for kind, p, reason in refused:

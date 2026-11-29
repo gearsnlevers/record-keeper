@@ -85,7 +85,7 @@ The format rules of the head, V, apply as follows to a record that one of these 
 | `erratum` | a record file is the change (3), whether or not it has a problem | the record |
 | `deviation` | a record file is the change (2), whether or not it has a problem | the record |
 
-Both are approved as an acceptance is ([approvals](approvals.md)); the order of the acts is `accept`, `erratum`, `deviation`, `settings`, `owners`, `pin`. Two records changed in one pull request are two acts.
+Both are approved as an acceptance is ([approvals](approvals.md)), except that an erratum is not met by a carried approval ([the same page](approvals.md#when-an-approval-is-carried)): with `approval-covers: change` an acceptance and a deviation entry can be, and an erratum needs an approval of the head commit; the order of the acts is `accept`, `erratum`, `deviation`, `settings`, `owners`, `pin`. Two records changed in one pull request are two acts.
 
 ## The 48 hours
 

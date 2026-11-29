@@ -3,7 +3,8 @@ It reads the two commits with git (ls-tree, cat-file, merge-base), judges the fo
 earlier pages), the seals with g1.py, and the settings with config_ref.py. It does not share code with the library.
 
 check_pr(repo, base, head) -> {'settings': [(line, rule, detail)], 'problems': [(file, rule, detail)], 'acts': [(kind, path)]}
-with the lists in the order the page gives; line and file are None when there is none, detail is '' when there is none."""
+with the lists in the order the page gives; line and file are None when there is none, detail is '' when there is none. The result also has
+'changed', the paths in which the head differs from the base, which the audit needs for the approvals that are carried (carried_commits)."""
 import hashlib, os, re, subprocess, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import g1, commit_ref, config_ref, agent_ref
@@ -373,6 +374,28 @@ def agents_changed(repo, lb, lh, changed):
     return agent_ref.block_changed(blob(before), blob(after))
 
 
+FULL_ID = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
+
+
+def carried_commits(repo, named, head, changed, ids):
+    """Which of the commits `ids` carry an approval (docs/approvals.md, "When an approval is carried"). `named` is the commit that the reviews must name,
+    `head` the commit that is judged, `changed` the paths in which it differs from the base, `ids` full lower case commit ids. A commit carries when it is
+    in the repository, is an ancestor of `named` and is not `named`, and for every path of `changed` its tree holds the entry that the tree of `head`
+    holds: the same mode and the same object, and a path that one has not the other has not either. Written with git ls-tree and merge-base, one commit at a time."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+    def is_commit(cid): return FULL_ID.fullmatch(cid) is not None and subprocess.run(['git', '-C', repo, 'cat-file', '-e', cid + '^{commit}'], env=env, capture_output=True).returncode == 0
+    if not FULL_ID.fullmatch(named) or not is_commit(named): return set()
+    entries = lambda commit: {p: (m, sha) for p, (m, t, sha) in listing(repo, commit).items() if t != 'tree'}
+    at_head = entries(head)
+    out = set()
+    for cid in ids:
+        if cid == named or not is_commit(cid): continue
+        if subprocess.run(['git', '-C', repo, 'merge-base', '--is-ancestor', cid, named], env=env, capture_output=True).returncode != 0: continue
+        there = entries(cid)
+        if all(there.get(p) == at_head.get(p) for p in changed): out.add(cid)
+    return out
+
+
 def check_pr(repo, base_rev, head_rev, cases=None, since=None, now=0, assume=False, root=False):
     base, be = read_commit(repo, base_rev)
     head, he = read_commit(repo, head_rev)
@@ -489,6 +512,7 @@ def check_pr(repo, base_rev, head_rev, cases=None, since=None, now=0, assume=Fal
         'problems': sorted(problems, key=lambda t: (t[0] is not None, t[0] or '', t[1], t[2])),
         'acts': sorted(acts, key=lambda t: (ACT_ORDER[t[0]], t[1])),
         'waived': sorted(waived),
+        'changed': changed,
         'needs': {'cases': sorted(needs['cases'], key=lambda t: (t[0] != 'issue', t[1])), 'clock': needs['clock'] or any(k == 'owners' or (k == 'amendment' and pth not in waived) for k, pth in acts)},
     }
 

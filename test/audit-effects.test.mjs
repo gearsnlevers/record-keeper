@@ -288,3 +288,32 @@ describe('the commands', () => {
     assert.deepEqual(planAudit(result, [], '2026-11-10T03:00:00Z'), { run: { at: '2026-11-10T03:00:00Z', head: 'h', from: null, judged: 0, violations: 0, excused: 0 }, failed: false, issues: [], log: [] });
   });
 });
+
+describe('the approvals that are carried (the cases k01 to k17)', () => {
+  const group = cases.filter((c) => /^k\d\d-/.test(c.id));
+  const violationsOf = (c) => c.expect.plan.run.violations;
+
+  test('the group is there, and shows both outcomes: no violation for a merge commit whose approved commit is in the history, A-03 otherwise', () => {
+    assert.ok(group.length >= 17, `${group.length} cases`);
+    assert.ok(group.some((c) => violationsOf(c) === 0));
+    assert.ok(group.some((c) => violationsOf(c) > 0));
+    assert.equal(violationsOf(cases.find((c) => c.id === 'k01-a-merge-commit-carries-the-approval')), 0);
+    assert.equal(violationsOf(cases.find((c) => c.id === 'k02-the-same-with-head-is-not-met')), 1);
+    assert.equal(violationsOf(cases.find((c) => c.id === 'k13-a-squash-merge-whose-commits-are-not-in-the-clone')), 1);
+  });
+
+  test('the same history and the same reviews with head and with change differ only in the settings of the first parent', () => {
+    const [carried, plain] = ['k01-a-merge-commit-carries-the-approval', 'k02-the-same-with-head-is-not-met'].map((id) => cases.find((c) => c.id === id));
+    assert.deepEqual(carried.evidence, plain.evidence);
+    const settings = (c) => c.commits[0].changes.find((change) => change.write === '.github/record-keeper/settings.yml').content;
+    assert.equal(settings(carried), `${settings(plain)}approval-covers: change\n`);
+    assert.deepEqual(carried.commits.slice(1), plain.commits.slice(1));
+  });
+
+  test('every case of the group is a violation of A-03 or none', () => {
+    for (const c of group) {
+      const rules = new Set(c.expect.plan.issues.map(({ title }) => /\[(A-\d\d|P-\d\d)\]/.exec(title)?.[1]));
+      assert.ok([...rules].every((rule) => rule === 'A-03'), `${c.id}: ${[...rules]}`);
+    }
+  });
+});

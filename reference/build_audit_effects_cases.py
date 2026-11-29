@@ -162,8 +162,8 @@ def case(cid, note, commits, *, head=None, frm=None, adopted=False, since=None, 
 
 
 # ---- trees and changes ------------------------------------------------------------------------------------------------------------------
-def owned(approvals=1, owners='[alice/1001, bob/1002]', extra=None):
-    return {**W, SET: f'owners: {owners}\napprovals: {approvals}\n', PIN: 'version: 1\n', **(extra or {})}
+def owned(approvals=1, owners='[alice/1001, bob/1002]', extra=None, covers=None):
+    return {**W, SET: f'owners: {owners}\napprovals: {approvals}\n' + (f'approval-covers: {covers}\n' if covers else ''), PIN: 'version: 1\n', **(extra or {})}
 ROOT = lambda tree=None: commit('c0', dump(tree if tree is not None else owned()))
 PINCHG = put(PIN, 'version: 2\n')
 PULL7 = 'Merge pull request #7 from a/b'
@@ -435,6 +435,64 @@ case('e37-a-record-that-lost-its-seal-in-a-change', 'A push removes the seal lin
 case('e38-a-key-that-has-another-detail-of-p-06-has-no-sentence', 'The seal of a record is broken by a push (`seal does not match`), and the next push removes the seal line (`no seal`): the key holds both, and a record that once had a seal is not told that it has never been sealed.',
      [ROOT(), commit('c1', [TAMPER]), commit('c2', [rput(2, rec(2, 'accepted'))])], frm='c0', issues=[],
      plan=PLAN('@c2@', '@c0@', 2, 3, [OPEN([V02]), OPEN([V06, lv('@c2@', 'commit', name(2), 'P-06', 'no seal')])]))
+
+
+# ---- group k: an approval that is carried (approval-covers: change, docs/approvals.md) ---------------------------------------------------------
+# A pull request that is merged with a merge commit: c0 -> b1 (the change) on the branch; m1 (EDIT4, a file that the change does not touch) on main;
+# b2 merges main into the branch; b3 follows when `later` is given; m2 merges the branch into main. The owner approved b1. The audit judges m2 against m1.
+def merged(cid, note, ev, plan, tree, change=(PINCHG,), later=None, final=None):
+    commits = [ROOT(tree), commit('b1', list(change), parents=['c0']), commit('m1', [EDIT4], parents=['c0']), commit('b2', [EDIT4], parents=['b1', 'm1'])]
+    if later: commits.append(commit('b3', list(later), parents=['b2']))
+    commits.append(commit('m2', list(change) + list(later or []), message=PULL7, parents=['m1', 'b3' if later else 'b2']))
+    case(cid, note, commits, frm='c0', evidence={'@m2@': ev}, plan=plan)
+KV = lambda detail, kind='pin', path=PIN, file=None: PLAN('@m2@', '@c0@', 2, 1, [OPEN([lv('@m2@', 'commit', file, 'A-03', f'{kind} {path}: {detail}')])])
+BOB_B1 = [rv(1002, commit_id='@b1@')]
+CHANGE2 = owned(approvals=2, covers='change')
+merged('k01-a-merge-commit-carries-the-approval', 'With approval-covers: change at the first parent, the owner approved b1, the base branch was merged into the branch (b2, the head of the pull request) and the pull request was merged with a merge commit: b1 is in the history, is an ancestor of b2 and holds the file that the change changed, so the approval is carried and the act is met.',
+       entry(author=1001, head='@b2@', reviews=BOB_B1), PLAN('@m2@', '@c0@', 2, 0), CHANGE2)
+merged('k02-the-same-with-head-is-not-met', 'The same history and the same reviews, with the default (head) in the settings of the first parent: the approval is of an earlier commit, and the act is not met.',
+       entry(author=1001, head='@b2@', reviews=BOB_B1), KV('1 of 2 approvals'), owned(approvals=2))
+merged('k03-explicit-head-is-not-met', 'The same with head written out.',
+       entry(author=1001, head='@b2@', reviews=BOB_B1), KV('1 of 2 approvals'), owned(approvals=2, covers='head'))
+merged('k04-edited-after-the-approval', 'The branch changes the same file again (b3) after the approval: the file differs in b1, so nothing is carried.',
+       entry(author=1001, head='@b3@', reviews=BOB_B1), KV('1 of 2 approvals'), CHANGE2, later=[put(PIN, 'version: 3\n')])
+merged('k05-the-head-itself-is-approved', 'The owner approved the head of the pull request: it is approved as before, whatever the setting says.',
+       entry(author=1001, head='@b2@', reviews=[rv(1002, commit_id='@b2@')]), PLAN('@m2@', '@c0@', 2, 0), owned(approvals=2))
+merged('k06-changes-requested-after-the-approval', 'The owner asked for changes after the approval: the approval is gone, carried or not.',
+       entry(author=1001, head='@b2@', reviews=BOB_B1 + [rv(1002, 'CHANGES_REQUESTED', '2026-11-09T11:00:00Z', '@b1@')]), KV('1 of 2 approvals'), CHANGE2)
+merged('k07-a-commit-that-is-not-in-the-clone', 'The review names a commit that the repository does not hold: nothing is carried and nothing fails.',
+       entry(author=1001, head='@b2@', reviews=[rv(1002, commit_id=OLD)]), KV('1 of 2 approvals'), CHANGE2)
+merged('k08-the-pull-request-head-is-not-in-the-clone', 'The head of the pull request is a commit that the repository does not hold (as for a branch that was never fetched): no commit is an ancestor of it, so nothing is carried.',
+       entry(author=1001, head=HEAD, reviews=BOB_B1), KV('1 of 2 approvals'), CHANGE2)
+merged('k09-a-deleted-file', 'The change deletes the pin: the file is absent in b1 and absent in the merge commit, so the approval carries.',
+       entry(author=1001, head='@b2@', reviews=BOB_B1), PLAN('@m2@', '@c0@', 2, 0), CHANGE2, change=[drop(PIN)])
+merged('k10-an-act-of-the-settings', 'The settings of the first parent say change; the change adds an owner. The act settings (approvals 2: the author and an owner whose approval is carried) is met, and the act owners is not, because the bar counts the approvals of the head only.',
+       entry(author=1001, head='@b2@', reviews=BOB_B1, started='2026-11-01T00:00:00Z'),
+       PLAN('@m2@', '@c0@', 2, 1, [OPEN([lv('@m2@', 'commit', None, 'A-03', f'owners {SET}: 1 of 2 owners')])]), CHANGE2, change=[put(SET, 'owners: [alice/1001, bob/1002, carol/1003]\napprovals: 2\napproval-covers: change\n')])
+SIBLING = [commit('c0', dump(CHANGE2)), commit('b1', [PINCHG], parents=['c0']), commit('x1', [PINCHG], parents=['c0']), commit('m1', [EDIT4], parents=['c0']), commit('b2', [EDIT4], parents=['b1', 'm1']),
+           commit('m2', [PINCHG], message=PULL7, parents=['m1', 'b2'])]
+case('k15-a-commit-that-is-not-an-ancestor', 'The owner approved x1, a commit that is in the repository and holds the very file that the change changed, but is not an ancestor of the head of the pull request (b2): nothing is carried.',
+     SIBLING, frm='c0', evidence={'@m2@': entry(author=1001, head='@b2@', reviews=[rv(1002, commit_id='@x1@')])}, plan=KV('1 of 2 approvals'))
+SETCHANGE = lambda covers: put(SET, 'owners: [alice/1001, bob/1002]\napprovals: 2\n' + (f'approval-covers: {covers}\n' if covers else ''))
+merged('k16-the-pull-request-turns-the-setting-on', 'The settings of the first parent say head (written out); the pull request adds approval-covers: change and changes the pin, and the owner approved b1, which has both changes. The settings of the first parent decide: nothing is carried, and the acts of the settings and of the pin are not met.',
+       entry(author=1001, head='@b2@', reviews=BOB_B1),
+       PLAN('@m2@', '@c0@', 2, 2, [OPEN([lv('@m2@', 'commit', None, 'A-03', f'pin {PIN}: 1 of 2 approvals'), lv('@m2@', 'commit', None, 'A-03', f'settings {SET}: 1 of 2 approvals')])]),
+       owned(approvals=2, covers='head'), change=[SETCHANGE('change'), PINCHG])
+merged('k17-the-pull-request-turns-the-setting-off', 'The settings of the first parent say change; the pull request takes the line away and changes the pin: the first parent decides, and the approval of b1 is carried for both acts.',
+       entry(author=1001, head='@b2@', reviews=BOB_B1), PLAN('@m2@', '@c0@', 2, 0), CHANGE2, change=[SETCHANGE(None), PINCHG])
+EB = [commit('c0', dump(owned(approvals=2, covers='change'))), commit('b1', [ERRATUM], parents=['c0']), commit('m1', [EDIT4], parents=['c0']), commit('b2', [EDIT4], parents=['b1', 'm1']), commit('m2', [ERRATUM], message=PULL7, parents=['m1', 'b2'])]
+case('k11-an-erratum-needs-the-head', 'An erratum that changes the seal, 48 hours open: the owner approved b1 and the settings say change, but the erratum is met only by an approval of the head of the pull request, so the act is not met (1 of 2 approvals: the author).',
+     EB, frm='c0', evidence={'@m2@': entry(author=1001, head='@b2@', reviews=BOB_B1, started='2026-11-07T12:00:00Z')},
+     plan=PLAN('@m2@', '@c0@', 2, 1, [OPEN([lv('@m2@', 'commit', name(2), 'A-03', f'erratum {D}/{name(2)}: 1 of 2 approvals')])]))
+case('k12-an-erratum-approved-at-the-head', 'The same, and the owner approved the head of the pull request: met.',
+     EB, frm='c0', evidence={'@m2@': entry(author=1001, head='@b2@', reviews=[rv(1002, commit_id='@b2@')], started='2026-11-07T12:00:00Z')}, plan=PLAN('@m2@', '@c0@', 2, 0))
+SQ = [commit('c0', dump(owned(approvals=2, covers='change'))), commit('b1', [PINCHG], parents=['c0']), commit('m1', [EDIT4], parents=['c0']), commit('b2', [EDIT4], parents=['b1', 'm1']),
+      commit('s1', [PINCHG], message='The change (#7)', parents=['m1'])]
+case('k13-a-squash-merge-whose-commits-are-not-in-the-clone', 'The pull request was squashed: the commit on main has the change, and the commits of the branch that the reviews name are not in the repository (the head of the pull request is a commit that it does not hold). Nothing is carried, and the act is not met.',
+     [ROOT(CHANGE2), commit('m1', [EDIT4], parents=['c0']), commit('s1', [PINCHG], message='The change (#7)', parents=['m1'])], frm='c0',
+     evidence={'@s1@': entry(author=1001, head=HEAD, reviews=[rv(1002, commit_id=OLD)])}, plan=PLAN('@s1@', '@c0@', 2, 1, [OPEN([lv('@s1@', 'commit', None, 'A-03', f'pin {PIN}: 1 of 2 approvals')])]))
+case('k14-a-squash-merge-whose-branch-is-in-the-clone', 'The same, with the branch still in the clone (the commits are there, though not in the history of main): b1 is an ancestor of b2 and holds the changed file, so the approval is carried. This is the same rule, and the audit does not ask how the pull request was merged.',
+     SQ, frm='c0', evidence={'@s1@': entry(author=1001, head='@b2@', reviews=BOB_B1)}, plan=PLAN('@s1@', '@c0@', 2, 0))
 
 
 # ---- run every case: build the history, run the reference, compare with the plan written above ---------------------------------------------------

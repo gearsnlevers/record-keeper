@@ -4,7 +4,7 @@ Status: describes the released kit (v1.3.0 is the current release; written in M2
 
 The bar is higher than for any other act, because every other record is protected by the rules that an amendment changes:
 
-- **Every owner** of the settings of the base has approved the head commit, or opened the pull request (the author counts once, as always).
+- **Every owner** of the settings of the base has approved the head commit, or opened the pull request (the author counts once, as always). An approval of an earlier commit that is carried ([approvals](approvals.md#when-an-approval-is-carried), with `approval-covers: change`) does not meet the bar: it counts the head commit only.
 - The head commit has been **in front of the owners for seven days** before the last approval.
 - The seven days may be **waived** only for an amendment of the protocol that says why in its own sealed text (`emergency:`), and every owner must still approve.
 

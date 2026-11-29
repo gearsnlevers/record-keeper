@@ -1425,6 +1425,26 @@ function isAncestor(repo, ancestor, descendant) {
   throw new Unreadable(`git merge-base failed: ${result.stderr.toString('utf8').trim()}`);
 }
 
+/**
+ * Which commits carry an approval (docs/approvals.md, "When an approval is carried"). `named` is the commit the reviews must name, `headLeaves` the
+ * leaves of the head that is judged (`openCommit(...).leaves()`), `changed` the paths in which that head differs from the base, and `ids` the distinct
+ * full lower case ids of the commits that approving reviews of the owners name. A commit carries when it is in the repository, is an ancestor of
+ * `named` and is not `named`, and holds for every path of `changed` the leaf that the head holds (a path that one has not, the other has not
+ * either). Returns the Set of the commits that carry. A commit that is not in the repository does not carry, and is no error: as a rule that is
+ * the reviewed commit of a squash or a rebase merge, which the clone of an audit (the default branch) does not hold.
+ */
+function carriedCommits(repo, { named, headLeaves, changed, ids }) {
+  const carried = new Set();
+  const candidates = ids.filter((id) => id !== named && FULL_COMMIT_ID.test(id));
+  if (candidates.length === 0 || !FULL_COMMIT_ID.test(named) || !commitExists(repo, named)) return carried;
+  for (const id of candidates) {
+    if (!commitExists(repo, id) || !isAncestor(repo, id, named)) continue;
+    const there = openCommit(repo, id).leaves();
+    if (changed.every((entry) => there.get(entry) === headLeaves.get(entry))) carried.add(id);
+  }
+  return carried;
+}
+
 const sameDetail = ({ rule, detail }) => (rule.startsWith('V-') ? '' : detail ?? '');
 const identity = (problem) => JSON.stringify([problem.file, problem.rule, sameDetail(problem)]);
 
@@ -1433,7 +1453,10 @@ const identity = (problem) => JSON.stringify([problem.file, problem.rule, sameDe
  * folder, the problems of the settings of the base (and of the head, when the change touches them), the problems of the records, the
  * acts that need the owners' approval, and the count of that approval (docs/approvals.md; null unless `reviews`, as `readReviews`
  * returns them, and the ID of the `author` of the pull request are given), and what the caller could still look up (`needs`:
- * the cited issues and pull requests, and whether the time since the head was first seen matters). `cases` is what exists, as
+ * the cited issues and pull requests, and whether the time since the head was first seen matters). With the setting `approval-covers: change`
+ * in the settings of the base, and reviews are given, `approval` counts the approvals that are carried too (docs/approvals.md) and the result has
+ * one more key, `approvalAtHead`: the count of the approvals of the head commit only, which meets the act `erratum`. With `head` there is no such
+ * key and the result is what it always was. `cases` is what exists, as
  * `readCases` returns it; `since` and `now` are milliseconds (docs/errata-and-deviations.md). Throws Unreadable.
  */
 export function checkChange(repo, baseRev, headRev, options = {}) {
@@ -1449,14 +1472,20 @@ export function checkChange(repo, baseRev, headRev, options = {}) {
  */
 export function judgeChange(repo, base, head, { author, reviews, reviewed, cases, since, now = Date.now(), assume = false, cache = new Map() } = {}) {
   const read = readSettings(base);
-  const { folder, sharedFolder, extraKeys, sharedChanges } = read.settings;
+  const { folder, sharedFolder, extraKeys, sharedChanges, approvalCovers } = read.settings;
   const named = reviewed ?? head.commit;
-  const approval = reviews === undefined ? null : countApprovals({ owners: read.settings.owners, needed: read.settings.approvals, head: named, author, reviews });
+  const countOf = (carried) => (reviews === undefined ? null : countApprovals({ owners: read.settings.owners, needed: read.settings.approvals, head: named, author, reviews, carried }));
+  const approvalAtHead = countOf(undefined);
   const needs = { cases: new Map(), clock: false };
-  if (!base.empty && !isAncestor(repo, base.commit, head.commit)) return { folder, settings: [], problems: [{ file: null, rule: 'P-09' }], acts: [], approval, bars: [], needs: { cases: [], clock: false } };
+  if (!base.empty && !isAncestor(repo, base.commit, head.commit)) return { folder, settings: [], problems: [{ file: null, rule: 'P-09' }], acts: [], approval: approvalAtHead, bars: [], needs: { cases: [], clock: false } };
   const leavesOfBase = base.leaves();
   const leavesOfHead = head.leaves();
   const changed = [...new Set([...leavesOfBase.keys(), ...leavesOfHead.keys()])].filter((path) => leavesOfBase.get(path) !== leavesOfHead.get(path)).sort(byBytes);
+  const owned = new Set(read.settings.owners.map(({ id }) => id));
+  const carrying = reviews !== undefined && approvalCovers === 'change';
+  const approval = !carrying
+    ? approvalAtHead
+    : countOf(carriedCommits(repo, { named, headLeaves: leavesOfHead, changed, ids: [...new Set(reviews.filter((review) => review.state === 'APPROVED' && owned.has(review.user) && review.commit !== null).map((review) => review.commit.toLowerCase()))] }));
   const settingsTouched = changed.some((path) => isRelated(path, SETTINGS_PATH));
   const headRead = settingsTouched ? readSettings(head) : null;
   const headProblems = headRead ? headRead.problems : [];
@@ -1597,7 +1626,7 @@ export function judgeChange(repo, base, head, { author, reviews, reviewed, cases
   acts.sort((a, b) => ACT_ORDER.indexOf(a.kind) - ACT_ORDER.indexOf(b.kind) || byBytes(a.path, b.path));
   bars.sort((a, b) => ACT_ORDER.indexOf(a.kind) - ACT_ORDER.indexOf(b.kind) || byBytes(a.path, b.path));
   const wanted = [...needs.cases.values()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'issue' ? -1 : 1) || a.number - b.number);
-  return { folder, settings, problems, acts, approval, bars, needs: { cases: wanted, clock: needs.clock } };
+  return { folder, settings, problems, acts, approval, ...(carrying ? { approvalAtHead } : {}), bars, needs: { cases: wanted, clock: needs.clock } };
 }
 
 // ---- the owners' approval: docs/approvals.md --------------------------------------------------------------------------------
@@ -1679,9 +1708,10 @@ export function audit(repo, headRev, { from, since, evidence } = {}) {
         const reviews = given.reviews.filter((review) => review.at === null || review.at <= pull.mergedText);
         result = judgeChange(repo, base, commit, { assume: 'cases', author: pull.author, reviews, reviewed: pull.head, since: given.started ?? undefined, now: pull.merged, cache });
         for (const act of result.acts) {
-          if (actApproved(act, result.approval, result.bars)) continue;
+          if (actApproved(act, result.approval, result.bars, result.approvalAtHead)) continue;
           const bar = BAR_KINDS.has(act.kind) ? result.bars.find(({ kind, path: barPath }) => kind === act.kind && barPath === act.path) : null;
-          refused.push({ act, reason: bar ? bar.reason : `${result.approval.have} of ${result.approval.needed} approvals` });
+          const counted = act.kind === 'erratum' ? (result.approvalAtHead ?? result.approval) : result.approval;
+          refused.push({ act, reason: bar ? bar.reason : `${counted.have} of ${counted.needed} approvals` });
         }
       }
     }
@@ -1905,10 +1935,15 @@ export function amendmentBar({ owners, head, author, reviews, since, now, waived
   return { met: true };
 }
 
-/** True when an act is met: an act of the bar by `bars` (as checkChange returns them), any other by a met count of approvals. */
-export const actApproved = (act, approval, bars = []) => (BAR_KINDS.has(act.kind)
-  ? bars.some((bar) => bar.kind === act.kind && bar.path === act.path && bar.met)
-  : approval !== null && approval.met);
+/**
+ * True when an act is met: an act of the bar by `bars` (as checkChange returns them), the act `erratum` by a met count of the approvals of the head
+ * commit only (`approvalAtHead`, which is `approval` when `checkChange` gave none), any other by a met count of approvals (docs/approvals.md).
+ */
+export function actApproved(act, approval, bars = [], approvalAtHead = approval) {
+  if (BAR_KINDS.has(act.kind)) return bars.some((bar) => bar.kind === act.kind && bar.path === act.path && bar.met);
+  const counted = act.kind === 'erratum' ? approvalAtHead : approval;
+  return counted !== null && counted.met;
+}
 
 // ---- the effects of the audit: docs/audit-effects.md ----------------------------------------------------------------------------
 
@@ -2467,13 +2502,13 @@ function runCheckPr(args, readFile, now) {
     if (!(error instanceof Unreadable)) throw error;
     return { code: 2, stdout: '', stderr: `record-keeper: ${error.message}\n` };
   }
-  const { folder, settings, problems, acts, approval, bars } = result;
+  const { folder, settings, problems, acts, approval, approvalAtHead, bars } = result;
   const where = (file) => (file === null ? folder : path.join(folder, file));
   const lines = [
     ...settings.map(settingLine),
     ...problems.map(({ file, rule, detail }) => problemLine(where(file), rule, detail)),
   ];
-  const unmet = acts.filter((act) => !actApproved(act, approval, bars));
+  const unmet = acts.filter((act) => !actApproved(act, approval, bars, approvalAtHead));
   const actLines = unmet.map(({ kind, path: actPath }) => (BAR_KINDS.has(kind)
     ? `${printable(actPath)}: needs the amendment bar (${kind}): ${bars.find((bar) => bar.kind === kind && bar.path === actPath).reason}\n`
     : `${printable(actPath)}: needs the owners' approval (${kind})\n`));
