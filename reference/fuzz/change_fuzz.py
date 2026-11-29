@@ -86,6 +86,7 @@ def random_record(rng, n, count):
 OWNER_LINES = ['owners: [alice/1001]', 'owners: [alice/1001, bob/1002]', 'owners: [bob/1002, alice/1001]', 'owners: []', 'owners: [alice/1001, bob/1002, carol/1003]']
 APPROVAL_LINES = ['approvals: 1', 'approvals: 2', 'approvals: 3']
 SHARED_CHANGES_LINES = ['shared-changes: allow', 'shared-changes: refuse', 'shared-changes: allow', 'shared-changes: deny', 'shared-changes: [allow]', 'shared-changes:']
+APPROVAL_COVERS_LINES = ['approval-covers: change', 'approval-covers: head', 'approval-covers: change', 'approval-covers: both', 'approval-covers: [change]', 'approval-covers:']
 
 
 def world(rng):
@@ -98,6 +99,7 @@ def world(rng):
     if rng.random() < 0.3: settings.append(rng.choice(OWNER_LINES))
     if rng.random() < 0.15: settings.append(rng.choice(APPROVAL_LINES))
     if rng.random() < 0.2: settings.append(rng.choice(SHARED_CHANGES_LINES))
+    if rng.random() < 0.2: settings.append(rng.choice(APPROVAL_COVERS_LINES))
     if settings: files['.github/record-keeper/settings.yml'] = '\n'.join(settings) + '\n'
     count = rng.randint(0, 7)
     numbers = list(range(1, count + 1))

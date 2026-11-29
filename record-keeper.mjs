@@ -814,9 +814,10 @@ const SETTINGS = new Map([
   ['approvals', { kind: 'single', form: 'count', field: 'approvals' }],
   ['witnesses', { kind: 'list', form: 'owner', field: 'witnesses' }],
   ['shared-changes', { kind: 'single', form: 'refuse-or-allow', field: 'sharedChanges' }],
+  ['approval-covers', { kind: 'single', form: 'head-or-change', field: 'approvalCovers' }],
 ]);
 
-const defaultSettings = () => ({ folder: 'docs/decisions', sharedFolder: 'shared', extraKeys: [], owners: [], approvals: 2, witnesses: [], sharedChanges: 'refuse' });
+const defaultSettings = () => ({ folder: 'docs/decisions', sharedFolder: 'shared', extraKeys: [], owners: [], approvals: 2, witnesses: [], sharedChanges: 'refuse', approvalCovers: 'head' });
 
 const SETTING_KEY = /^([A-Za-z][A-Za-z0-9_-]*):/;
 const SETTING_ENTRY = /^[A-Za-z][A-Za-z0-9_-]*:(?: +([^]*))?$/;
@@ -933,11 +934,12 @@ const FORMS = {
   owner: (value, before) => isOwner(value) && !before.some((other) => isOwner(other) && ownerOf(other).id === ownerOf(value).id),
   count: (value) => typeof value === 'number' && value >= 1 && value <= 99,
   'refuse-or-allow': (value) => value === 'refuse' || value === 'allow',
+  'head-or-change': (value) => value === 'head' || value === 'change',
 };
 
 /**
  * Reads the bytes of a settings file. Returns { settings, problems }: `settings` is { folder, sharedFolder, extraKeys, owners,
- * approvals, witnesses, sharedChanges } (an owner and a witness are { login, id }), each at its default when the file does not set it or has a problem with it, and `problems` are { line, rule, detail } in the
+ * approvals, witnesses, sharedChanges, approvalCovers } (an owner and a witness are { login, id }), each at its default when the file does not set it or has a problem with it, and `problems` are { line, rule, detail } in the
  * order of the lines (line is null when a problem has none).
  */
 export function parseSettings(bytes) {
@@ -2404,8 +2406,8 @@ function runConfig(args) {
     if (!(error instanceof Unreadable)) throw error;
     return { code: 2, stdout: '', stderr: `record-keeper: ${error.message}\n` };
   }
-  const { folder, sharedFolder, extraKeys, owners, approvals, witnesses, sharedChanges } = read.settings;
-  const shown = `folder: ${folder}\nshared-folder: ${sharedFolder}\nextra-keys: [${extraKeys.join(', ')}]\nowners: [${owners.map(({ login, id }) => `${login}/${id}`).join(', ')}]\napprovals: ${approvals}\nwitnesses: [${witnesses.map(({ login, id }) => `${login}/${id}`).join(', ')}]\nshared-changes: ${sharedChanges}\n`;
+  const { folder, sharedFolder, extraKeys, owners, approvals, witnesses, sharedChanges, approvalCovers } = read.settings;
+  const shown = `folder: ${folder}\nshared-folder: ${sharedFolder}\nextra-keys: [${extraKeys.join(', ')}]\nowners: [${owners.map(({ login, id }) => `${login}/${id}`).join(', ')}]\napprovals: ${approvals}\nwitnesses: [${witnesses.map(({ login, id }) => `${login}/${id}`).join(', ')}]\nshared-changes: ${sharedChanges}\napproval-covers: ${approvalCovers}\n`;
   const count = `${SETTINGS_PATH}: ${problemWord(read.problems.length)}\n`;
   return read.problems.length === 0 ? { code: 0, stdout: shown + count, stderr: '' } : { code: 1, stdout: shown, stderr: read.problems.map(settingLine).join('') + count };
 }
