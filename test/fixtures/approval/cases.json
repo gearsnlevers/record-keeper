@@ -2098,6 +2098,994 @@
      }
     ]
    }
+  },
+  {
+   "id": "k01-carried",
+   "note": "an approval of a commit that carries counts",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 221,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 1,
+    "needed": 1,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "carried"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k02-not-in-the-set",
+   "note": "an approval of a commit that is not in the set does not",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 222,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b"
+   ],
+   "expect": {
+    "have": 0,
+    "needed": 1,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "earlier"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k03-empty-set",
+   "note": "with the setting on and no commit that carries, an earlier commit does not count",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 223,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [],
+   "expect": {
+    "have": 0,
+    "needed": 1,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "earlier"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k04-no-set-is-head",
+   "note": "without the set the rule is the old one: an earlier commit does not count",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 224,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "expect": {
+    "have": 0,
+    "needed": 1,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "earlier"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k05-head-is-approved-not-carried",
+   "note": "an approval of the head commit is approved, also when other commits carry",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 225,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 1,
+    "needed": 1,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "approved"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k06-carried-and-head-in-one-second",
+   "note": "two approvals of one second, one of the head and one that carries: carried",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 226,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "at": "2026-11-01T09:00:00Z"
+    },
+    {
+     "id": 227,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 1,
+    "needed": 1,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "carried"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k07-one-carries-one-does-not",
+   "note": "two approvals of one second, one of a commit that carries and one that does not: earlier",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 228,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    },
+    {
+     "id": 229,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 0,
+    "needed": 1,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "earlier"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k08-two-carry",
+   "note": "two approvals of one second, both of commits that carry",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 230,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    },
+    {
+     "id": 231,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+    "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+   ],
+   "expect": {
+    "have": 1,
+    "needed": 1,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "carried"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k09-later-changes-requested",
+   "note": "a later request for changes takes a carried approval back",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 232,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    },
+    {
+     "id": 233,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-02T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 0,
+    "needed": 1,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "changes"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k10-later-dismissed",
+   "note": "a dismissal takes it back too",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 234,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    },
+    {
+     "id": 235,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "at": "2026-11-02T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 0,
+    "needed": 1,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "dismissed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k11-later-unknown-state",
+   "note": "so does a state that is not known",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 236,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    },
+    {
+     "id": 237,
+     "user": 1001,
+     "state": "MERGED",
+     "commit": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "at": "2026-11-02T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 0,
+    "needed": 1,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "other"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k12-comment-after",
+   "note": "a later comment does not",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 238,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    },
+    {
+     "id": 239,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "at": "2026-11-02T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 1,
+    "needed": 1,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "carried"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k13-approval-after-changes",
+   "note": "an approval of a commit that carries after a request for changes counts",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 240,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "at": "2026-11-01T09:00:00Z"
+    },
+    {
+     "id": 241,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-02T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 1,
+    "needed": 1,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "carried"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k14-latest-is-of-an-earlier-commit",
+   "note": "only the latest review is read: an old approval of a commit that carries does not help when the latest is of another",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 242,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    },
+    {
+     "id": 243,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b",
+     "at": "2026-11-02T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 0,
+    "needed": 1,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "earlier"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k15-author-is-not-carried",
+   "note": "the author counts as the author, whatever the reviews and the set",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 1001,
+   "reviews": [
+    {
+     "id": 244,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 1,
+    "needed": 1,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "author"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k16-null-commit",
+   "note": "an approval of no commit is not carried",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 245,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 0,
+    "needed": 1,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "earlier"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k17-case-of-the-commit",
+   "note": "a commit id is compared without regard to case",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 246,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 1,
+    "needed": 1,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "carried"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k18-prefix",
+   "note": "a commit id is compared whole",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 247,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 0,
+    "needed": 1,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "earlier"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k19-two-owners-one-carried",
+   "note": "two approvals needed: one owner approved the head, the other a commit that carries",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    },
+    {
+     "login": "bob",
+     "id": 1002
+    }
+   ],
+   "approvals": 2,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 248,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "at": "2026-11-01T09:00:00Z"
+    },
+    {
+     "id": 249,
+     "user": 1002,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 2,
+    "needed": 2,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "approved"
+     },
+     {
+      "login": "bob",
+      "id": 1002,
+      "how": "carried"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k20-two-owners-only-one-carried",
+   "note": "two approvals needed: the other owner approved a commit that does not carry",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    },
+    {
+     "login": "bob",
+     "id": 1002
+    }
+   ],
+   "approvals": 2,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 250,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    },
+    {
+     "id": 251,
+     "user": 1002,
+     "state": "APPROVED",
+     "commit": "2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 1,
+    "needed": 2,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "carried"
+     },
+     {
+      "login": "bob",
+      "id": 1002,
+      "how": "earlier"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k21-author-and-carried",
+   "note": "the author and an owner whose approval is carried: two of two",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    },
+    {
+     "login": "bob",
+     "id": 1002
+    }
+   ],
+   "approvals": 2,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 1001,
+   "reviews": [
+    {
+     "id": 252,
+     "user": 1002,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 2,
+    "needed": 2,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "author"
+     },
+     {
+      "login": "bob",
+      "id": 1002,
+      "how": "carried"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k22-carried-is-not-the-head",
+   "note": "the head commit in the set is still the head: approved",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 253,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5"
+   ],
+   "expect": {
+    "have": 1,
+    "needed": 1,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "approved"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k23-sha256",
+   "note": "commits of 64 digits",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 254,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+   ],
+   "expect": {
+    "have": 1,
+    "needed": 1,
+    "met": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "carried"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k24-not-an-owner",
+   "note": "the reviews of an account that is not an owner count for nothing, carried or not",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "approvals": 1,
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "author": 7,
+   "reviews": [
+    {
+     "id": 255,
+     "user": 2000,
+     "state": "APPROVED",
+     "commit": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+     "at": "2026-11-01T09:00:00Z"
+    }
+   ],
+   "carried": [
+    "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+   ],
+   "expect": {
+    "have": 0,
+    "needed": 1,
+    "met": false,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "how": "none"
+     }
+    ]
+   }
   }
  ],
  "bars": [

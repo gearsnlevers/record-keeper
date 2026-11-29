@@ -1822,7 +1822,7 @@ function reviewsOf(document) {
   });
 }
 
-/** How one owner counts: 'author' and 'approved' count; 'none', 'changes', 'dismissed', 'other' and 'earlier' do not. */
+/** How one owner counts: 'author', 'approved' and 'carried' count; 'none', 'changes', 'dismissed', 'other' and 'earlier' do not. */
 const MAX_CASE = 999_999_999;
 const MAX_CASES = 1000;
 
@@ -1853,7 +1853,7 @@ export function readTime(text) {
   return Number.isNaN(at) || new Date(at).toISOString() !== `${text.slice(0, -1)}.000Z` ? null : at;
 }
 
-function howOwnerCounts(id, { head, author, reviews }) {
+function howOwnerCounts(id, { head, author, reviews, carried }) {
   if (id === author) return 'author';
   const decisive = reviews.filter((review) => review.user === id && review.state !== 'COMMENTED' && review.state !== 'PENDING');
   if (decisive.length === 0) return 'none';
@@ -1863,16 +1863,21 @@ function howOwnerCounts(id, { head, author, reviews }) {
   if (states.has('CHANGES_REQUESTED')) return 'changes';
   if (states.has('DISMISSED')) return 'dismissed';
   if (states.size !== 1 || !states.has('APPROVED')) return 'other';
-  return latest.every((review) => review.commit !== null && review.commit.toLowerCase() === head) ? 'approved' : 'earlier';
+  const named = latest.map((review) => review.commit?.toLowerCase() ?? null);
+  if (named.every((commit) => commit === head)) return 'approved';
+  return carried !== undefined && named.every((commit) => commit === head || (commit !== null && carried.has(commit))) ? 'carried' : 'earlier';
 }
 
 /**
  * Counts the owners that approve (docs/approvals.md): `owners` as the settings give them, `needed` approvals, the id of the `head`
- * commit, the `author` of the pull request and its `reviews`. Returns { have, needed, met, owners: [{ login, id, how }] }.
+ * commit, the `author` of the pull request and its `reviews`. `carried` is the set of the full lower case ids of the commits whose approval
+ * still counts, because the change is the same there (docs/approvals.md; `carriedCommits` decides which): without it only an approval of the
+ * head commit counts, as before. Returns { have, needed, met, owners: [{ login, id, how }] }.
  */
-export function countApprovals({ owners, needed, head, author, reviews }) {
-  const counted = owners.map(({ login, id }) => ({ login, id, how: howOwnerCounts(id, { head, author, reviews }) }));
-  const have = counted.filter(({ how }) => how === 'author' || how === 'approved').length;
+export function countApprovals({ owners, needed, head, author, reviews, carried }) {
+  const carrying = carried === undefined ? undefined : new Set(carried);
+  const counted = owners.map(({ login, id }) => ({ login, id, how: howOwnerCounts(id, { head, author, reviews, carried: carrying }) }));
+  const have = counted.filter(({ how }) => how === 'author' || how === 'approved' || how === 'carried').length;
   return { have, needed, met: have >= needed, owners: counted };
 }
 

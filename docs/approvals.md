@@ -1,12 +1,12 @@
 # The owners' approval
 
-Status: describes the released kit (v1.3.0 is the current release; written in M2.4). This page says when `record-keeper check-pr` lets an act through: how many owners must have approved a pull request, which reviews count, and what the command prints. It is the second half of [checking a change](checking-a-change.md), which finds the acts; this page decides whether they are approved. It is not part of the protocol, but it is the code behind the rule of [the design](design.md#how-a-pull-request-is-checked): the owners of a repository are named accounts, matched by their numeric ID, and `approvals` of them must approve what binds.
+Status: describes the released kit (v1.3.0 is the current release; written in M2.4), except for the result `carried` and the setting `approval-covers` that gives it, which are in no release yet: they are in the source and on this page, and the kit that has them is not to be released before record 0002 (proposed) is accepted. This page says when `record-keeper check-pr` lets an act through: how many owners must have approved a pull request, which reviews count, and what the command prints. It is the second half of [checking a change](checking-a-change.md), which finds the acts; this page decides whether they are approved. It is not part of the protocol, but it is the code behind the rule of [the design](design.md#how-a-pull-request-is-checked): the owners of a repository are named accounts, matched by their numeric ID, and `approvals` of them must approve what binds.
 
 The check never trusts the pull request about who approved it. The owners and the number needed come from the settings of the **base** ([settings](settings.md)), so a pull request cannot add an owner who then approves it. The reviews come from the caller, which reads them from GitHub with its own token; this page decides what they mean.
 
 ## The question
 
-A change with an **act** (an acceptance, a change to the settings, a change to the pin) needs the approval of `approvals` distinct owners. For each owner of the base: does the pull request count as theirs, or did they approve the commit that is being judged?
+A change with an **act** (an acceptance, a change to the settings, a change to the pin) needs the approval of `approvals` distinct owners. For each owner of the base: does the pull request count as theirs, or did they approve the commit that is being judged, or, when the settings of the base say `approval-covers: change`, a commit before it that has the same change?
 
 A change without an act needs no approval from the kit. An ordinary record, including a new proposed one, is reviewed the way the repository reviews any change.
 
@@ -17,6 +17,9 @@ A change without an act needs no approval from the kit. An ordinary record, incl
 - **Author.** The numeric ID of the account that opened the pull request, as the caller gives it.
 - **Review.** A review of the pull request as GitHub's REST API returns it, with the fields `id`, `user.id`, `state`, `commit_id` and `submitted_at`. Other fields are not read.
 - **Decisive review.** A review whose `state` is neither `COMMENTED` nor `PENDING`. A comment does not approve and does not take an approval back; a pending review has not been submitted.
+- **Change.** The files in which the head commit differs from the base commit: the paths that [checking a change](checking-a-change.md) calls the changed ones, compared by kind, mode and content (a file that one commit has and the other has not is a changed one, and so is one whose mode is not the same).
+- **Reviewed commit.** The `commit_id` of a review: the commit that the owner was looking at when the review was given.
+- **Carried.** An approval of a reviewed commit that is not the head commit, and that still counts, because the change is the same there (below). Nothing is carried unless the settings of the base say `approval-covers: change`; with `head`, the default, the rule is the one that this page always had.
 - **Latest reviews of an owner.** Of the decisive reviews whose `user.id` is the owner's ID, those that share the greatest `submitted_at`. Usually that is one review. When several share the second, all of them count, so that two reviews of one second cannot be put in an order the data does not give.
 
 ## How an owner counts
@@ -30,12 +33,25 @@ Each owner of the base gets one of these, the first that applies:
 | `changes` | one of the latest reviews has the state `CHANGES_REQUESTED` | no |
 | `dismissed` | none of them requests changes, and one has the state `DISMISSED` | no |
 | `other` | one has a state that is neither `APPROVED` nor one of the above | no |
-| `earlier` | all of them are `APPROVED`, and one has a `commit_id` that is not the head commit | no |
+| `earlier` | all of them are `APPROVED`, and one has a `commit_id` that is neither the head commit nor a commit that carries (with `head` none does) | no |
+| `carried` | all of them are `APPROVED`, every one has the head commit or a commit that carries as its `commit_id`, and one has a commit that carries | yes |
 | `approved` | all of them are `APPROVED` for the head commit | yes |
 
 The **count** is the number of owners that count. The approval is **met** when the count is at least `approvals`. With no owner at all the count is 0, so it is never met: the settings of the base have to name the owners before any act can pass.
 
-Three consequences follow from the table, and each is a choice (below). An approval of an earlier commit does not count, so a push to the branch takes the approvals back. A later review that requests changes takes an approval back. A later comment does not.
+Three consequences follow from the table, and each is a choice (below). With `head`, an approval of an earlier commit does not count, so a push to the branch takes the approvals back; with `change` it does not count either unless it is carried. A later review that requests changes takes an approval back. A later comment does not.
+
+## When an approval is carried
+
+With `approval-covers: change` in the settings of the base ([settings](settings.md); read from the base, so a pull request cannot turn it on for itself), a reviewed commit **carries** when all of these hold:
+
+1. It exists in the repository that is checked.
+2. It is an ancestor of the commit that the reviews must name, and it is not that commit. That commit is the head commit; for the audit it is the head of the pull request that was merged ([A-03](audit-effects.md#a-03-an-act-that-was-not-approved)).
+3. For **every file of the change**, the reviewed commit holds the file that the head commit holds: the same kind, the same mode and the same content. A file that is absent in the head commit is absent in the reviewed commit, and the other way round.
+
+Which commits carry is decided with git alone, once for each commit that an approving review of an owner names, and it does not depend on who approved or on what the other reviews say. A commit that is not in the repository does not carry and is not an error: a pull request that was merged by a squash or a rebase has a reviewed commit that the clone of the audit does not hold, and the audit then counts as it did before (below). The rest of an owner's result is read as before. Only the latest reviews are read, all of them must be approvals, and all of them must name the head commit or a commit that carries; a later `CHANGES_REQUESTED`, a `DISMISSED` or a state that is not known takes the approval back; the author counts as `author`, never as `carried`.
+
+What an owner approved is the files of the change as they stood in the reviewed commit. The rule does not ask what the reviewed commit changed: it asks that the files which the head commit changes are the same there. So an approval of a **larger** change still carries when a part of it is dropped later: nothing that the head commit changes is something the owner did not see. That is a choice (below).
 
 ## What the caller gives
 
@@ -58,13 +74,14 @@ The kit does not check that the reviews belong to the pull request whose head it
 | Act | Met by the approval |
 | --- | ------------------- |
 | `accept` | yes |
-| `erratum` | yes (and the 48 hours of [its own rule](errata-and-deviations.md#the-48-hours), which is not an approval) |
+| `erratum` | yes (and the 48 hours of [its own rule](errata-and-deviations.md#the-48-hours), which is not an approval), by an approval of the head commit only |
 | `deviation` | yes |
 | `workflow`, `code`, `instructions` | yes |
 | `settings` | yes |
 | `pin` | yes |
-| `owners`, `amendment` | **no**: [the bar for an amendment](amendments.md) |
+| `owners`, `amendment` | **no**: [the bar for an amendment](amendments.md), which counts approvals of the head commit only |
 
+With `approval-covers: change` a **carried** approval meets every act that the table says yes to, except `erratum`: the 48 hours of an erratum start again with each head commit, and an approval that was given before is not one of what has waited. The amendment bar does not count carried approvals either. So with `approval-covers: change` the check keeps two counts: the one that has the carried approvals in it, which meets every act of the table that says yes in the last column and is the one that is printed, and the one of the approvals of the head commit only, which meets the act `erratum` and is what the amendment bar counts. With `head` they are the same.
 The act `owners` is new here. It is found when the change touches the settings and the settings of the head differ from those of the base in a way the amendment bar governs: the set of owner IDs is not the same, or `approvals` is lower. (A change of login only, a different order, or a higher `approvals` is not.) Each side is read as the check reads settings: a setting with a problem has its default, so an `owners` line that the head breaks counts as no owners. The design says that a change to the owners meets the bar of an amendment, the approval of **all** owners after the pull request has been open seven days, and that lowering `approvals` meets it too (M2.7). This version cannot check the bar, so the act cannot be approved, and the command fails. A change that is also a `settings` act shows both.
 
 ## What it prints
@@ -75,7 +92,7 @@ With `--reviews`, when there is an act, the command prints one more line, on the
 
 `approvals: 1 of 2 (alice/1001: author, bob/1002: none)`
 
-It is the count, the number needed, and the result of each owner in the order of the settings, with the login of the settings and the ID. Without owners it prints `approvals: 0 of 2 (no owners)`. The act lines name an act that is not met:
+It is the count, the number needed, and the result of each owner in the order of the settings, with the login of the settings and the ID. Without owners it prints `approvals: 0 of 2 (no owners)`. With `approval-covers: change` an owner whose approval is carried is `carried`: `approvals: 2 of 2 (alice/1001: author, bob/1002: carried)`. The count of that line is the one that has the carried approvals in it. An act `erratum` is not met by it, so a change can print `carried` and still say `needs the owners' approval (erratum)`: the owner approves the head commit. The act lines name an act that is not met:
 
 ```
 docs/decisions/0007-seventh.md: needs the owners' approval (accept)
@@ -86,6 +103,8 @@ The count line gets ` approved` after the acts when every act is met (`docs/deci
 
 ## What this does not do
 
+- **It does not carry an approval to a commit that is not a descendant.** A branch that is rebased has new commits, none of which has the old ones among its ancestors, so a rebase takes the approvals back, as a push always did. A merge of the base branch into the branch does not.
+- **It does not carry an approval across a squash or a rebase merge.** The audit judges a merged pull request by the reviews of its head, and the reviewed commit of a squash or a rebase is not in the clone, so it does not carry (it is not an error): the audit counts as it did before. A merge commit keeps the reviewed commits in the history, so there they can carry.
 - **It does not count days.** The 48 hours of an erratum and the seven days of an amendment are counted by [their own rules](errata-and-deviations.md#the-48-hours) and by [the bar for an amendment](amendments.md).
 - **It does not read the pull request.** It does not know whether the reviews are those of the pull request, whether they are complete, or when the pull request was opened. [The workflow](workflow.md) does (M2.5).
 - **It cannot bootstrap.** A repository whose base has no owners cannot approve anything, the change that names the owners included. The first settings are installed by an administrator, before the check is required.
@@ -103,7 +122,13 @@ The count line gets ` approved` after the acts when every act is met (`docs/deci
 6. **The act `owners` is not met by this count,** but by [the bar for an amendment](amendments.md) (M2.7b): otherwise two owners could change the list of owners, or lower `approvals`, with no more than a settings approval, which the design says is not enough. Until M2.7b nobody could meet it and a legitimate change of owners needed an administrator.
 7. **No bootstrap.** See above. The alternative, letting a pull request name the first owners when the base has none, would let any change that gets past the normal review of the repository install owners, in a repository that has no protection to lose and in which the check is not yet required. I would not add it before the setup check exists.
 8. **A review that does not fit is an error and not a skipped entry.** A skipped entry could be the review that requests changes.
+9. **The approval can follow the change, and it is a setting that is off** (decided 2026-11-28; record 0002 proposed). The default is `head`, so a repository that does not set the line is judged as before. The reason for the setting is a branch that the owners approved and that then merged the base branch again: nothing that they read changed, and the approval is gone. The alternatives are to carry always (every repository would change its rule with the kit), and to leave it as it is (the owners approve again after every merge of the base branch). A setting that the owners approve in the settings is the one that leaves the choice to each repository.
+10. **The rule is on the files of the change, and an approval of a larger change carries.** The reviewed commit must hold, for each file that the head changes, the file that the head holds. It need not change nothing else: a part of the pull request that is taken out later (the head no longer changes that file) leaves the approval standing. The alternative is to ask that the reviewed commit has the same files changed as the head, which takes the approval back whenever a part is dropped, and with it the approval of a smaller thing that the owner has seen in full. The cost of the choice is that an owner who approved a larger change has approved, without a second look, a smaller one that is made of the same files.
+11. **The erratum, the act `owners` and the amendment bar stay with the head commit.** The erratum waits 48 hours from the first run on the head commit, and the bar asks the approvals of all owners of the head commit seven days after the first run: an approval from before is not an approval of what has waited. A carried approval would make the wait mean less. The cost is that an erratum and a change of the owners still need a fresh approval after a merge of the base branch.
+12. **The author is as before.** The author counts once, as `author`, by being the author and by no review; `carried` is for the other owners. A push by the author does not take that count away, and does not give it to anyone else.
+13. **An approval is of the change and not of how it fits the newer base branch.** The owner approved the files of the change as they stood in the reviewed commit. What the base branch gained since is not in the change, and the owner did not look at how the two fit. Every rule of [checking a change](checking-a-change.md) still runs on the head commit, so a problem that the combination causes is still reported; what a carried approval does not say is that the owner would approve the combination.
+14. **Which commit carries is not a question for the reviews.** It is git that says whether the reviewed commit is an ancestor, and the trees that say what is the same: a commit with the same tree on another branch does not carry, because it is not an ancestor of the head commit.
 
 ## The fixtures
 
-[test/fixtures/approval](../test/fixtures/approval/README.md) holds `cases.json`: owners, a count, a head commit, an author and a list of reviews, with the result of each owner and the count that the check must give; and reviews files with the answer, or the reason, that reading them must give.
+[test/fixtures/approval](../test/fixtures/approval/README.md) holds `cases.json`: owners, a count, a head commit, an author, a list of reviews and, for the cases of `carried`, the reviewed commits that carry, with the result of each owner and the count that the check must give; and reviews files with the answer, or the reason, that reading them must give.
