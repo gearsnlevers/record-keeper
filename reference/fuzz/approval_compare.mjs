@@ -10,7 +10,7 @@ for (const [index, text] of lines.entries()) {
   if (input.kind === 'bar') {
     got = amendmentBar({ owners: input.owners, head: input.head, author: input.author, reviews: input.reviews, since: input.since === null ? undefined : input.since * 1000, now: input.now * 1000, waived: input.waived });
   } else if (input.kind === 'count') {
-    got = countApprovals({ owners: input.owners, needed: input.needed, head: input.head, author: input.author, reviews: input.reviews });
+    got = countApprovals({ owners: input.owners, needed: input.needed, head: input.head, author: input.author, reviews: input.reviews, carried: input.carried === null ? undefined : input.carried });
   } else {
     try {
       got = { reviews: readReviews(Buffer.from(input.hex, 'hex')) };

@@ -2784,6 +2784,82 @@
     "path": "docs/decisions/template.md",
     "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
    }
+  ],
+  "world-covers": [
+   {
+    "path": ".github/record-keeper/settings.yml",
+    "content": "approval-covers: change\n"
+   },
+   {
+    "path": "docs/decisions/0001-first.md",
+    "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+   },
+   {
+    "path": "docs/decisions/0002-second.md",
+    "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+   },
+   {
+    "path": "docs/decisions/0003-third.md",
+    "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+   },
+   {
+    "path": "docs/decisions/0004-fourth.md",
+    "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+   },
+   {
+    "path": "docs/decisions/0005-fifth.md",
+    "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+   },
+   {
+    "path": "docs/decisions/0006-sixth.md",
+    "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+   },
+   {
+    "path": "docs/decisions/README.md",
+    "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+   },
+   {
+    "path": "docs/decisions/template.md",
+    "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+   }
+  ],
+  "world-head": [
+   {
+    "path": ".github/record-keeper/settings.yml",
+    "content": "approval-covers: head\n"
+   },
+   {
+    "path": "docs/decisions/0001-first.md",
+    "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+   },
+   {
+    "path": "docs/decisions/0002-second.md",
+    "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+   },
+   {
+    "path": "docs/decisions/0003-third.md",
+    "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+   },
+   {
+    "path": "docs/decisions/0004-fourth.md",
+    "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+   },
+   {
+    "path": "docs/decisions/0005-fifth.md",
+    "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+   },
+   {
+    "path": "docs/decisions/0006-sixth.md",
+    "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+   },
+   {
+    "path": "docs/decisions/README.md",
+    "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+   },
+   {
+    "path": "docs/decisions/template.md",
+    "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+   }
   ]
  },
  "cases": [
@@ -17469,6 +17545,478 @@
     "acts": []
    },
    "note": "allow and nothing changes: nothing to report."
+  },
+  {
+   "id": "ec01-the-change-was-seen-three-days-ago",
+   "base": "world-covers",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "since": "2026-11-09T23:00:00Z",
+   "sinceChange": "2026-11-07T00:00:00Z",
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true
+   },
+   "expect": {
+    "settings": [],
+    "problems": [],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "With change in the settings of the base, the head was first seen an hour ago and a commit with the same change three days ago: the 48 hours count from the earlier."
+  },
+  {
+   "id": "ec02-the-change-was-seen-later-than-the-head",
+   "base": "world-covers",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "since": "2026-11-09T23:00:00Z",
+   "sinceChange": "2026-11-09T23:30:00Z",
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true
+   },
+   "expect": {
+    "settings": [],
+    "problems": [
+     {
+      "file": "0002-second.md",
+      "rule": "P-13",
+      "detail": "1h of 48h"
+     }
+    ],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "A first run on the change that is later than the first run on the head does not move the start: it is the earlier of the two."
+  },
+  {
+   "id": "ec03-exactly-48-hours-on-the-change",
+   "base": "world-covers",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "since": "2026-11-09T23:00:00Z",
+   "sinceChange": "2026-11-08T00:00:00Z",
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true
+   },
+   "expect": {
+    "settings": [],
+    "problems": [],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "Exactly 48 hours from the first run on the change is enough."
+  },
+  {
+   "id": "ec04-one-second-short-on-the-change",
+   "base": "world-covers",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "since": "2026-11-09T23:00:00Z",
+   "sinceChange": "2026-11-08T00:00:01Z",
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true
+   },
+   "expect": {
+    "settings": [],
+    "problems": [
+     {
+      "file": "0002-second.md",
+      "rule": "P-13",
+      "detail": "47h of 48h"
+     }
+    ],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "One second short of 48 hours from the first run on the change: 47 whole hours."
+  },
+  {
+   "id": "ec05-head-ignores-the-time-of-the-change",
+   "base": "world-head",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "since": "2026-11-09T23:00:00Z",
+   "sinceChange": "2026-11-07T00:00:00Z",
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true
+   },
+   "expect": {
+    "settings": [],
+    "problems": [
+     {
+      "file": "0002-second.md",
+      "rule": "P-13",
+      "detail": "1h of 48h"
+     }
+    ],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "With head in the settings of the base the time of the change is not read: the 48 hours count from the head."
+  },
+  {
+   "id": "ec06-no-settings-ignore-the-time-of-the-change",
+   "base": "world",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "since": "2026-11-09T23:00:00Z",
+   "sinceChange": "2026-11-07T00:00:00Z",
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true
+   },
+   "expect": {
+    "settings": [],
+    "problems": [
+     {
+      "file": "0002-second.md",
+      "rule": "P-13",
+      "detail": "1h of 48h"
+     }
+    ],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "Without the setting the time of the change is not read either."
+  },
+  {
+   "id": "ec07-the-time-of-the-change-without-a-time-for-the-head",
+   "base": "world-covers",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "sinceChange": "2026-11-07T00:00:00Z",
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true
+   },
+   "expect": {
+    "settings": [],
+    "problems": [],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "No time for the head, and a time for the change: the change is the clock."
+  },
+  {
+   "id": "ec08-no-time-at-all",
+   "base": "world-covers",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true
+   },
+   "expect": {
+    "settings": [],
+    "problems": [
+     {
+      "file": "0002-second.md",
+      "rule": "P-13",
+      "detail": "no clock"
+     }
+    ],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "With change and no time at all: no clock, as always."
+  },
+  {
+   "id": "ec09-the-draft-is-not-the-change",
+   "base": "world-covers",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "since": "2026-11-09T23:00:00Z",
+   "sinceChange": "2026-11-07T00:00:00Z",
+   "between": [
+    [
+     {
+      "write": "docs/decisions/0002-second.md",
+      "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n\n<!-- a draft -->\n"
+     }
+    ],
+    [
+     {
+      "write": "docs/decisions/0002-second.md",
+      "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+     }
+    ]
+   ],
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true,
+    "sameChange": [
+     1
+    ]
+   },
+   "expect": {
+    "settings": [],
+    "problems": [],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "The pull request has a draft of the erratum, then the erratum, then the erratum again: the commit after the draft has the same change, the draft has not."
+  },
+  {
+   "id": "ec10-two-commits-with-the-same-change",
+   "base": "world-covers",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "since": "2026-11-09T23:00:00Z",
+   "sinceChange": "2026-11-07T00:00:00Z",
+   "between": [
+    [
+     {
+      "write": "docs/decisions/0002-second.md",
+      "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+     }
+    ],
+    [
+     {
+      "write": "docs/decisions/0002-second.md",
+      "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+     }
+    ]
+   ],
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true,
+    "sameChange": [
+     0,
+     1
+    ]
+   },
+   "expect": {
+    "settings": [],
+    "problems": [],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "Two commits before the head with the same change: both are named."
+  },
+  {
+   "id": "ec11-a-draft-after-the-change",
+   "base": "world-covers",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "since": "2026-11-09T23:00:00Z",
+   "sinceChange": "2026-11-07T00:00:00Z",
+   "between": [
+    [
+     {
+      "write": "docs/decisions/0002-second.md",
+      "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+     }
+    ],
+    [
+     {
+      "write": "docs/decisions/0002-second.md",
+      "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n\n<!-- a draft -->\n"
+     }
+    ]
+   ],
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true,
+    "sameChange": [
+     0
+    ]
+   },
+   "expect": {
+    "settings": [],
+    "problems": [],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "A commit with the change and then a draft, and the head has the change again: only the first is named."
+  },
+  {
+   "id": "ec12-head-names-none",
+   "base": "world-head",
+   "changes": [
+    {
+     "write": "docs/decisions/0002-second.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+    }
+   ],
+   "since": "2026-11-09T23:00:00Z",
+   "between": [
+    [
+     {
+      "write": "docs/decisions/0002-second.md",
+      "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+     }
+    ],
+    [
+     {
+      "write": "docs/decisions/0002-second.md",
+      "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2, corrected.\n\n## Alternatives considered\n\n- Not 2.\n\n## Errata\n\n### Erratum 1\n\n- date: 2026-11-08\n- previous entry: none\n- previous seal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n- seal: sha256-g1:cb7f36d1c08ded62ee94a21c9cd87a594720d7888f4f099bcc55cc0e10dcbdd5\n- reason: Fixed a typo.\n"
+     }
+    ]
+   ],
+   "now": "2026-11-10T00:00:00Z",
+   "needs": {
+    "cases": [],
+    "clock": true
+   },
+   "expect": {
+    "settings": [],
+    "problems": [
+     {
+      "file": "0002-second.md",
+      "rule": "P-13",
+      "detail": "1h of 48h"
+     }
+    ],
+    "acts": [
+     {
+      "kind": "erratum",
+      "path": "docs/decisions/0002-second.md"
+     }
+    ]
+   },
+   "note": "The same commits with head in the settings of the base: none is named."
+  },
+  {
+   "id": "ec13-no-erratum-names-none",
+   "base": "world-covers",
+   "changes": [
+    {
+     "write": "docs/decisions/0007-seventh.md",
+     "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:58b7459fa078c20af8bc1f853299ec0bdf285e9bf79a7f7f93ec4c2969259b6f\n---\n\n# The seventh decision\n\n## Context and problem statement\n\nWhy 7.\n\n## Decision\n\n- Rule 7.\n\n## Consequences\n\n- Effect 7.\n\n## Alternatives considered\n\n- Not 7.\n"
+    },
+    {
+     "write": "docs/decisions/README.md",
+     "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n| 0007 | [The seventh decision](0007-seventh.md) | accepted |\n"
+    }
+   ],
+   "between": [
+    [
+     {
+      "write": "docs/decisions/0007-seventh.md",
+      "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:58b7459fa078c20af8bc1f853299ec0bdf285e9bf79a7f7f93ec4c2969259b6f\n---\n\n# The seventh decision\n\n## Context and problem statement\n\nWhy 7.\n\n## Decision\n\n- Rule 7.\n\n## Consequences\n\n- Effect 7.\n\n## Alternatives considered\n\n- Not 7.\n"
+     },
+     {
+      "write": "docs/decisions/README.md",
+      "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n| 0007 | [The seventh decision](0007-seventh.md) | accepted |\n"
+     }
+    ]
+   ],
+   "now": "2026-11-10T00:00:00Z",
+   "expect": {
+    "settings": [],
+    "problems": [],
+    "acts": [
+     {
+      "kind": "accept",
+      "path": "docs/decisions/0007-seventh.md"
+     }
+    ]
+   },
+   "note": "With change and an acceptance, not an erratum: none is named, and there is no clock to wait for."
   }
  ]
 }

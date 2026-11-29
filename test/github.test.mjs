@@ -954,3 +954,164 @@ describe('errata and deviation notes', () => {
     assert.equal(readNeeds(many.split('\n').slice(0, 50).join('\n')).cited.length, 50);
   });
 });
+
+// ---- the 48 hours follow the change, with approval-covers: change (docs/errata-and-deviations.md) --------------------------------------------
+
+describe('the clock of an erratum that follows the change', () => {
+  const NOW = Date.parse('2026-11-10T00:00:00Z');
+  const hoursAgo = (h) => new Date(NOW - h * 3600 * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
+  const run = (started_at, over = {}) => ({ id: 1, name: 'Records integrity', app: { slug: 'github-actions' }, status: 'completed', started_at, ...over });
+  const mergeStream = (ref, tree, parents) => {
+    const [first, ...others] = parents;
+    const lines = [`commit refs/heads/${ref}\ncommitter T <t@example.com> 0 +0000\n${data('case')}from refs/heads/${first}\n${others.map((other) => `merge refs/heads/${other}\n`).join('')}deleteall\n`];
+    for (const [file, content] of [...tree].sort((a, b) => (a[0] < b[0] ? -1 : 1))) lines.push(`M 100644 inline ${file}\n${data(content)}`);
+    return Buffer.from(lines.join(''));
+  };
+
+  /**
+   * A repository with the tree `world` and owners, `settings` as its settings file, and the branches of the pull requests of this describe: `s1` the
+   * erratum, `s2` a push that changes nothing, `s3` the merge of `moved` (a file of the base branch that the change does not touch), so that the
+   * head `s3` has the commits `s1` and `s2` with the same change; `q1` a draft of the erratum and `q2` the erratum, whose draft is another change;
+   * and `c0` to `c101`, a chain of 102 commits with the same change (`c99` is the 100th).
+   */
+  function origin(settings) {
+    const world = new Map(worldTree);
+    world.set(SETTINGS, settings);
+    const final = new Map(world);
+    for (const c of change.cases.find((x) => x.id === 'r01-erratum').changes) if (c.write !== undefined) final.set(c.write, c.content);
+    const draft = new Map(final);
+    draft.set('docs/decisions/0002-second.md', `${final.get('docs/decisions/0002-second.md')}\n<!-- a draft -->\n`);
+    const moved = new Map(world);
+    moved.set('NOTES.txt', 'the base moved on\n');
+    const merged = new Map(final);
+    merged.set('NOTES.txt', 'the base moved on\n');
+    const repo = path.join(scratch, `chain-${(clones += 1)}.git`);
+    git(scratch, ['init', '-q', '--bare', repo]);
+    const streams = [commitStream('base', world), commitStream('moved', moved, 'base'), commitStream('s1', final, 'base'), commitStream('s2', final, 's1'), mergeStream('s3', merged, ['s2', 'moved']),
+      commitStream('q1', draft, 'base'), commitStream('q2', final, 'q1'), commitStream('c0', final, 'base')];
+    for (let i = 1; i <= 101; i += 1) streams.push(commitStream(`c${i}`, final, `c${i - 1}`));
+    git(repo, ['fast-import', '--quiet'], Buffer.concat(streams));
+    const named = Object.fromEntries(['base', 'moved', 's1', 's2', 's3', 'q1', 'q2', 'c0', 'c99', 'c101'].map((name) => [name, git(repo, ['rev-parse', `refs/heads/${name}`])]));
+    return { repo, named };
+  }
+  const withChange = origin('owners: [alice/1001, bob/1002]\napprovals: 1\napproval-covers: change\n');
+  const withHead = origin('owners: [alice/1001, bob/1002]\napprovals: 1\n');
+
+  /** The pull request 2 with the head `head` against the base branch `base`, alice's approval of the head, and the check runs `runs` of each commit (pages). */
+  const play = ({ world, head, base = 'moved', runs = {}, answer = {} }) => {
+    const sha = world.named[head];
+    const byCommit = Object.fromEntries(Object.entries(runs).map(([name, pages]) => [world.named[name], pages]));
+    const failing = Object.fromEntries(Object.entries(answer).map(([name, given]) => [world.named[name], given]));
+    const served = serve(github({
+      number: 2,
+      pulls: [pullBody({ number: 2, head: { sha }, base: { ref: base } })],
+      pages: [[review(1, 1001, 'APPROVED', T1, sha)]],
+      extra: (address, from) => {
+        const found = /^\/repos\/o\/r\/commits\/([0-9a-f]+)\/check-runs$/.exec(address.pathname);
+        if (!found) return null;
+        if (failing[found[1]] !== undefined) return failing[found[1]];
+        const pages = byCommit[found[1]] ?? [[]];
+        const page = Number(address.searchParams.get('page') ?? 1);
+        const headers = page < pages.length ? { link: `<${from}${address.pathname}?check_name=Records%20integrity&filter=all&per_page=100&page=${page + 1}>; rel="next"` } : {};
+        return { body: { total_count: 1, check_runs: pages[page - 1] }, headers };
+      },
+    }));
+    return served.then((server) => Object.assign(server, { head }));
+  };
+  const go = async (server, world) => {
+    git(world.repo, ['update-ref', 'refs/pull/2/head', world.named[server.head]]);
+    return check({ server, number: 2, cwd: workdir(world.repo), now: () => NOW });
+  };
+  const asked = (server, world, name) => server.requests.filter(({ url }) => url.startsWith(`/repos/o/r/commits/${world.named[name]}/check-runs`)).length;
+  const lookups = (server) => server.requests.filter(({ url }) => url.includes('/check-runs')).length;
+  const OK = 'approvals: 1 of 1 (alice/1001: approved, bob/1002: none)\ndocs/decisions: 0 problems, 1 act approved\n';
+
+  test('the earliest first run on the commits that have the same change is the start: the head was first seen an hour ago', async () => {
+    const server = await play({ world: withChange, head: 's3', runs: { s3: [[run(hoursAgo(1))]], s2: [[run(hoursAgo(80))]], s1: [[run(hoursAgo(90)), run(hoursAgo(100))]] } });
+    assert.deepEqual(await go(server, withChange), { code: 0, stdout: OK, stderr: '' });
+    for (const name of ['s3', 's2', 's1']) assert.equal(asked(server, withChange, name), 1, name);
+    assert.equal(lookups(server), 3);
+    assert.ok(!server.requests.some(({ url }) => url.includes(withChange.named.base)), 'the base is not asked about');
+  });
+
+  test('the lookups are made as the others are: with the token, the name of the check, every page', async () => {
+    const server = await play({ world: withChange, head: 's3', runs: { s3: [[run(hoursAgo(1))]], s1: [[run(hoursAgo(10))], [run(hoursAgo(5))], [run(hoursAgo(100))]] } });
+    assert.deepEqual(await go(server, withChange), { code: 0, stdout: OK, stderr: '' });
+    const own = server.requests.filter(({ url }) => url.startsWith(`/repos/o/r/commits/${withChange.named.s1}/check-runs`));
+    assert.deepEqual(own.map(({ url }) => url), [`/repos/o/r/commits/${withChange.named.s1}/check-runs?check_name=Records%20integrity&filter=all&per_page=100`,
+      `/repos/o/r/commits/${withChange.named.s1}/check-runs?check_name=Records%20integrity&filter=all&per_page=100&page=2`, `/repos/o/r/commits/${withChange.named.s1}/check-runs?check_name=Records%20integrity&filter=all&per_page=100&page=3`]);
+    for (const { headers } of own) assert.equal(headers.authorization, `Bearer ${TOKEN}`);
+  });
+
+  test('a run of another name, another app or one that never began is not a first run', async () => {
+    const others = [run(hoursAgo(200), { name: 'Test (Node 22)' }), run(hoursAgo(300), { app: { slug: 'someone-else' } }), run(hoursAgo(400), { app: null }), run(null, { status: 'queued' })];
+    const server = await play({ world: withChange, head: 's3', runs: { s3: [[run(hoursAgo(1))]], s1: [others] } });
+    const got = await go(server, withChange);
+    assert.match(got.stderr, /\[P-13\] .*\(1h of 48h\)\n/);
+  });
+
+  test('a commit that does not have the same change is not asked about: the draft of an erratum does not start the 48 hours', async () => {
+    const server = await play({ world: withChange, head: 'q2', base: 'base', runs: { q2: [[run(hoursAgo(1))]], q1: [[run(hoursAgo(100))]] } });
+    const got = await go(server, withChange);
+    assert.match(got.stderr, /\[P-13\] .*\(1h of 48h\)\n/);
+    assert.equal(asked(server, withChange, 'q1'), 0);
+    assert.equal(lookups(server), 1);
+  });
+
+  test('no run on any of them: the 48 hours count from the head, as without the setting', async () => {
+    const server = await play({ world: withChange, head: 's3', runs: { s3: [[run(hoursAgo(1))]] } });
+    const got = await go(server, withChange);
+    assert.match(got.stderr, /\[P-13\] .*\(1h of 48h\)\n/);
+    assert.equal(asked(server, withChange, 's1'), 1);
+    assert.equal(asked(server, withChange, 's2'), 1);
+    const nothing = await play({ world: withChange, head: 's3' });
+    assert.match((await go(nothing, withChange)).stderr, /\(0h of 48h\)/);
+  });
+
+  test('a later first run on a commit with the same change does not move the start of the head', async () => {
+    const server = await play({ world: withChange, head: 's3', runs: { s3: [[run(hoursAgo(3))]], s1: [[run(hoursAgo(2))]] } });
+    assert.match((await go(server, withChange)).stderr, /\(3h of 48h\)/);
+  });
+
+  test('with head in the settings of the base nothing is looked up beyond the head, and the 48 hours count from it', async () => {
+    const server = await play({ world: withHead, head: 's3', runs: { s3: [[run(hoursAgo(1))]], s1: [[run(hoursAgo(100))]] } });
+    const got = await go(server, withHead);
+    assert.match(got.stderr, /\[P-13\] .*\(1h of 48h\)\n/);
+    assert.equal(lookups(server), 1);
+    assert.equal(asked(server, withHead, 's3'), 1);
+  });
+
+  test('a lookup that fails ends the run, as the lookup for the head does', async () => {
+    const failing = await play({ world: withChange, head: 's3', runs: { s3: [[run(hoursAgo(1))]] }, answer: { s1: { status: 500, body: {} } } });
+    assert.equal((await go(failing, withChange)).stderr, `Records integrity could not run: GET /repos/o/r/commits/${withChange.named.s1}/check-runs?check_name=Records%20integrity&filter=all&per_page=100 answered 500\n`);
+    const misfit = await play({ world: withChange, head: 's3', runs: { s3: [[run(hoursAgo(1))]] }, answer: { s2: { body: { check_runs: 'x' } } } });
+    assert.equal((await go(misfit, withChange)).stderr, `Records integrity could not run: the answer to /repos/o/r/commits/${withChange.named.s2}/check-runs?check_name=Records%20integrity&filter=all&per_page=100 is not what the check needs\n`);
+    const elsewhere = await play({ world: withChange, head: 's3', runs: { s3: [[run(hoursAgo(1))]] }, answer: { s1: { body: { check_runs: [] }, headers: { link: '<https://example.com/x?page=2>; rel="next"' } } } });
+    assert.equal((await go(elsewhere, withChange)).stderr, 'Records integrity could not run: the link to the next page is not the API\n');
+  });
+
+  test('a pull request of more than 100 commits is looked at as it was: only the head is asked about', async () => {
+    const server = await play({ world: withChange, head: 'c101', base: 'base', runs: { c101: [[run(hoursAgo(1))]], c0: [[run(hoursAgo(100))]] } });
+    const got = await go(server, withChange);
+    assert.match(got.stderr, /\[P-13\] .*\(1h of 48h\)\n/);
+    assert.equal(lookups(server), 1);
+  });
+
+  test('a pull request of exactly 100 commits is looked at: the other 99 are asked about besides the head', async () => {
+    const server = await play({ world: withChange, head: 'c99', base: 'base', runs: { c99: [[run(hoursAgo(1))]], c0: [[run(hoursAgo(100))]] } });
+    assert.deepEqual(await go(server, withChange), { code: 0, stdout: OK, stderr: '' });
+    assert.equal(lookups(server), 100);
+  });
+
+  test('what record-keeper needs prints about the same change is read strictly', () => {
+    const id = 'a'.repeat(40);
+    assert.deepEqual(readNeeds(`clock\nsame-change ${id}\nsame-change ${'b'.repeat(64)}\n`), { cited: [], clock: true, sameChange: [id, 'b'.repeat(64)] });
+    assert.deepEqual(readNeeds('clock\n'), { cited: [], clock: true });
+    for (const bad of [`same-change ${id.toUpperCase()}\n`, `same-change ${id.slice(1)}\n`, `same-change ${id}a\n`, 'same-change\n', `same-change  ${id}\n`, `same-change ${id} \n`, `xsame-change ${id}\n`, `same-change ${'a'.repeat(41)}\n`]) {
+      assert.throws(() => readNeeds(bad), (error) => error instanceof CannotRun && error.message === 'record-keeper needs printed something that is not a need', bad);
+    }
+    const many = Array.from({ length: 101 }, (_, i) => `same-change ${String(i).padStart(40, '0')}\n`).join('');
+    assert.throws(() => readNeeds(many), (error) => error.message === 'more than 100 commits with the same change to look up');
+    assert.equal(readNeeds(many.split('\n').slice(0, 100).join('\n')).sameChange.length, 100);
+  });
+});

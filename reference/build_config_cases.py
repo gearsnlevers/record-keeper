@@ -5,14 +5,14 @@ sys.path.insert(0, os.path.dirname(__file__))
 import config_ref as ref
 from commit_lib import build_repo
 
-D = {'folder': 'docs/decisions', 'sharedFolder': 'shared', 'extraKeys': [], 'owners': [], 'approvals': 2, 'witnesses': [], 'sharedChanges': 'refuse'}
+D = {'folder': 'docs/decisions', 'sharedFolder': 'shared', 'extraKeys': [], 'owners': [], 'approvals': 2, 'witnesses': [], 'sharedChanges': 'refuse', 'approvalCovers': 'head'}
 SP = '.github/record-keeper/settings.yml'
 
 
-def S(folder=None, shared=None, keys=None, owners=None, approvals=2, witnesses=None, sharing='refuse'):
+def S(folder=None, shared=None, keys=None, owners=None, approvals=2, witnesses=None, sharing='refuse', covers='head'):
     return {'folder': folder or D['folder'], 'sharedFolder': shared or D['sharedFolder'], 'extraKeys': list(keys or []),
             'owners': [{'login': l, 'id': i} for l, i in (owners or [])], 'approvals': approvals,
-            'witnesses': [{'login': l, 'id': i} for l, i in (witnesses or [])], 'sharedChanges': sharing}
+            'witnesses': [{'login': l, 'id': i} for l, i in (witnesses or [])], 'sharedChanges': sharing, 'approvalCovers': covers}
 
 
 texts = []
@@ -203,6 +203,31 @@ T('sc21-twice-the-same', 'shared-changes: allow\nshared-changes: allow\n', S(), 
 T('sc22-bad-leaves-the-rest', 'shared-folder: core\nshared-changes: deny\napprovals: 1\n', S(shared='core', approvals=1), [P(2, 'S-07', 'deny')], 'a bad value leaves the default for this key and the rest is read')
 T('sc23-key-case', 'Shared-changes: allow\nshared_changes: allow\n', S(), [P(1, 'S-05', 'Shared-changes'), P(2, 'S-05', 'shared_changes')], 'the key is compared exactly: other spellings are not settings')
 T('sc24-broken-line-counts-as-the-key', 'shared-changes: allow\nshared-changes: [a\n', S(), [P(1, 'S-04', 'shared-changes'), P(2, 'S-03', 'shared-changes: [a')], 'a line that is not in the subset still counts as a line of the key: the readable line is S-04, the broken one keeps its S-03, and the key has its default')
+# ---------------------------------------------------------------- approval-covers
+T('ac01-change', 'approval-covers: change\n', S(covers='change'), [], 'the value that lets an approval of an earlier commit count when the change is the same')
+T('ac02-head-explicit', 'approval-covers: head\n', S(), [], 'the default written out: the same settings as no line')
+T('ac03-quoted-values', "approval-covers: \"change\"\n", S(covers='change'), [], 'a double-quoted value is the same string')
+T('ac04-single-quoted-head', "approval-covers: 'head'\n", S(), [], 'a single-quoted value is the same string')
+T('ac05-comment-and-spaces', 'approval-covers:   change   # the owners agreed\n', S(covers='change'), [], 'spaces around the value and a comment after it')
+T('ac06-crlf', 'approval-covers: change\r\nfolder: docs/adr\r\n', S('docs/adr', covers='change'), [], 'line ends')
+T('ac07-beside-shared-changes', 'shared-changes: allow\napproval-covers: change\n', S(sharing='allow', covers='change'), [], 'the two last settings are independent')
+T('ac08-all-eight', 'folder: docs/adr\nshared-folder: core\nextra-keys: [repos]\nowners: [alice/1001]\napprovals: 1\nwitnesses: [carol/1003]\nshared-changes: allow\napproval-covers: change\n',
+  S('docs/adr', 'core', ['repos'], [('alice', 1001)], 1, [('carol', 1003)], 'allow', 'change'), [], 'every setting')
+T('ac09-other-word', 'approval-covers: earlier\n', S(), [P(1, 'S-07', 'earlier')], 'a word that is not one of the two values (it is the name of a result, not of a value)')
+T('ac10-capital', 'approval-covers: Change\n', S(), [P(1, 'S-07', 'Change')], 'the values are compared exactly')
+T('ac11-quoted-capital', 'approval-covers: "HEAD"\n', S(), [P(1, 'S-07', 'HEAD')], 'a quoted value is compared exactly too')
+T('ac12-empty-string', "approval-covers: ''\n", S(), [P(1, 'S-07', '')], 'an empty string is not a value')
+T('ac13-integer', 'approval-covers: 1\n', S(), [P(1, 'S-07', '1')], 'a number is not a value')
+T('ac14-change-with-a-space', 'approval-covers: "change "\n', S(), [P(1, 'S-07', 'change ')], 'a value with a space after it is not change')
+T('ac15-yes-is-not-in-the-subset', 'approval-covers: yes\n', S(), [P(1, 'S-03', 'approval-covers: yes')], 'yes is a word that YAML reads as a boolean: not in the subset, so S-03 and not S-07')
+T('ac16-list', 'approval-covers: [change]\n', S(), [P(1, 'S-06', 'approval-covers')], 'a list for a single value')
+T('ac17-empty-list', 'approval-covers: []\n', S(), [P(1, 'S-06', 'approval-covers')], 'the empty list too')
+T('ac18-no-value', 'approval-covers:\n', S(), [P(1, 'S-06', 'approval-covers')], 'no value is not a value')
+T('ac19-twice', 'approval-covers: change\napproval-covers: head\n', S(), [P(1, 'S-04', 'approval-covers'), P(2, 'S-04', 'approval-covers')], 'a key set twice takes its default, whichever values the lines have')
+T('ac20-twice-the-same', 'approval-covers: change\napproval-covers: change\n', S(), [P(1, 'S-04', 'approval-covers'), P(2, 'S-04', 'approval-covers')], 'the same value twice is still twice: head, not change')
+T('ac21-bad-leaves-the-rest', 'shared-folder: core\napproval-covers: both\napprovals: 1\n', S(shared='core', approvals=1), [P(2, 'S-07', 'both')], 'a bad value leaves the default for this key and the rest is read')
+T('ac22-key-case', 'Approval-covers: change\napproval_covers: change\n', S(), [P(1, 'S-05', 'Approval-covers'), P(2, 'S-05', 'approval_covers')], 'the key is compared exactly: other spellings are not settings')
+T('ac23-broken-line-counts-as-the-key', 'approval-covers: change\napproval-covers: [a\n', S(), [P(1, 'S-04', 'approval-covers'), P(2, 'S-03', 'approval-covers: [a')], 'a line that is not in the subset still counts as a line of the key: the readable line is S-04, the broken one keeps its S-03, and the key has its default')
 
 T('s04e-extra-keys-twice', 'extra-keys: [a]\nextra-keys: [b]\n', S(), [P(1, 'S-04', 'extra-keys'), P(2, 'S-04', 'extra-keys')], 'a list set twice')
 T('s04f-others-unaffected', 'folder: a\nshared-folder: s\nfolder: b\nextra-keys: [k]\n', S(None, 's', ['k']), [P(1, 'S-04', 'folder'), P(3, 'S-04', 'folder')], 'the other keys are read')
@@ -387,6 +412,8 @@ TR('t18-file-and-sibling-folder', [{'path': '.github/record-keeper/settings.yml'
 TR('t20-owners-in-a-tree', [{'path': SP, 'content': 'owners: [alice/1001, bob/1002]\napprovals: 2\n'}], S(owners=[('alice', 1001), ('bob', 1002)]), [], 'owners and approvals are read from a commit')
 TR('t21-shared-changes-in-a-tree', [{'path': SP, 'content': 'shared-folder: core\nshared-changes: allow\n'}], S(shared='core', sharing='allow'), [], 'the setting is read from a commit like the others')
 TR('t22-shared-changes-bad-in-a-tree', [{'path': SP, 'content': 'shared-changes: deny\n'}], S(), [P(1, 'S-07', 'deny')], 'a bad value in a commit: S-07 with the settings path as the file, and the default')
+TR('t23-approval-covers-in-a-tree', [{'path': SP, 'content': 'approvals: 1\napproval-covers: change\n'}], S(approvals=1, covers='change'), [], 'the setting is read from a commit like the others')
+TR('t24-approval-covers-bad-in-a-tree', [{'path': SP, 'content': 'approval-covers: both\n'}], S(), [P(1, 'S-07', 'both')], 'a bad value in a commit: S-07 with the settings path as the file, and the default')
 TR('t19-bad-utf8-file', [{'path': SP, 'content': b'folder: \xff\n'}], S(), [P(None, 'S-02', 'not UTF-8')], 'bytes that are not UTF-8, read from a blob')
 
 # ---------------------------------------------------------------- check against the reference

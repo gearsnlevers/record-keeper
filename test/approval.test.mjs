@@ -19,7 +19,7 @@ after(() => fs.rmSync(scratch, { recursive: true, force: true }));
 describe('the count of approvals', () => {
   for (const c of counts) {
     test(`${c.id}: ${c.expect.owners.map((o) => o.how).join(' ') || 'no owners'}`, () => {
-      assert.deepEqual(countApprovals({ owners: c.owners, needed: c.approvals, head: c.head, author: c.author, reviews: c.reviews }), c.expect, c.note);
+      assert.deepEqual(countApprovals({ owners: c.owners, needed: c.approvals, head: c.head, author: c.author, reviews: c.reviews, carried: c.carried }), c.expect, c.note);
     });
   }
 
@@ -42,8 +42,31 @@ describe('the count of approvals', () => {
   test('the result of the count does not depend on the order of the reviews', () => {
     for (const c of counts) {
       const reversed = [...c.reviews].reverse();
-      assert.deepEqual(countApprovals({ owners: c.owners, needed: c.approvals, head: c.head, author: c.author, reviews: reversed }), c.expect, c.id);
+      assert.deepEqual(countApprovals({ owners: c.owners, needed: c.approvals, head: c.head, author: c.author, reviews: reversed, carried: c.carried }), c.expect, c.id);
     }
+  });
+
+  test('no commit carries: the answer is the one of every case without a set of commits, for an empty set, a set and a list alike', () => {
+    for (const c of counts.filter((x) => x.carried === undefined)) {
+      for (const carried of [[], new Set(), new Set([c.head]), ['f'.repeat(c.head.length)]]) {
+        assert.deepEqual(countApprovals({ owners: c.owners, needed: c.approvals, head: c.head, author: c.author, reviews: c.reviews, carried }), c.expect, `${c.id} ${[...carried]}`);
+      }
+    }
+  });
+
+  test('a commit that carries is read as a list and as a set, and the set is not changed', () => {
+    const c = counts.find((x) => x.id === 'k01-carried');
+    const set = new Set(c.carried);
+    assert.deepEqual(countApprovals({ owners: c.owners, needed: c.approvals, head: c.head, author: c.author, reviews: c.reviews, carried: set }), c.expect);
+    assert.deepEqual([...set], c.carried);
+    assert.equal(countApprovals({ owners: c.owners, needed: c.approvals, head: c.head, author: c.author, reviews: c.reviews }).owners[0].how, 'earlier');
+  });
+
+  test('the cases of carried: every result of them is there, and none of them has the head among the commits it names for an owner who is not approved', () => {
+    const carried = counts.filter((c) => c.carried !== undefined);
+    assert.ok(carried.length >= 20);
+    assert.ok(carried.some((c) => c.expect.owners.some((o) => o.how === 'carried')));
+    for (const how of ['earlier', 'approved', 'author', 'changes', 'dismissed', 'other', 'none']) assert.ok(carried.some((c) => c.expect.owners.some((o) => o.how === how)), how);
   });
 
   test('the count does not change what it is given', () => {
