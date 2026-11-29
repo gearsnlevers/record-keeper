@@ -2,7 +2,7 @@
 It reads the two commits with git (ls-tree, cat-file, merge-base), judges the format with validate_ref/commit_ref (the references of the
 earlier pages), the seals with g1.py, and the settings with config_ref.py. It does not share code with the library.
 
-check_pr(repo, base, head) -> {'settings': [(line, rule, detail)], 'problems': [(file, rule, detail)], 'acts': [(kind, path)]}
+check_pr(repo, base, head, ..., since_change=None) -> {'settings': [(line, rule, detail)], 'problems': [(file, rule, detail)], 'acts': [(kind, path)]}
 with the lists in the order the page gives; line and file are None when there is none, detail is '' when there is none. The result also has
 'changed', the paths in which the head differs from the base, which the audit needs for the approvals that are carried (carried_commits)."""
 import hashlib, os, re, subprocess, sys
@@ -211,6 +211,7 @@ def judge_erratum(old, new, since, now, needs, assume=False):
         if key_text(old, k) != key_text(new, k): out.append(('P-12', k))
     if g1.seal_g1(new.data) != old.seal_text:
         needs['clock'] = True
+        needs['erratum'] = True
         if assume is True: pass   # the audit without evidence cannot read when the head was first seen
         elif since is None: out.append(('P-13', 'no clock'))
         else:
@@ -396,7 +397,16 @@ def carried_commits(repo, named, head, changed, ids):
     return out
 
 
-def check_pr(repo, base_rev, head_rev, cases=None, since=None, now=0, assume=False, root=False):
+def same_change_commits(repo, base, head, changed):
+    """The commits of the pull request that have the same change as the head (docs/errata-and-deviations.md, "The 48 hours"): of the commits that `head` has and
+    `base` has not, the head excluded, those that carry (carried_commits), at most 100 commits being looked at (more is none). Sorted ids."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+    own = subprocess.run(['git', '-C', repo, 'rev-list', base + '..' + head], env=env, capture_output=True, text=True).stdout.split()
+    if len(own) > 100: return []
+    return sorted(carried_commits(repo, head, head, changed, [c for c in own if c != head]))
+
+
+def check_pr(repo, base_rev, head_rev, cases=None, since=None, now=0, assume=False, root=False, since_change=None):
     base, be = read_commit(repo, base_rev)
     head, he = read_commit(repo, head_rev)
     env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
@@ -404,6 +414,7 @@ def check_pr(repo, base_rev, head_rev, cases=None, since=None, now=0, assume=Fal
         return {'settings': [], 'problems': [(None, 'P-09', '')], 'acts': [], 'needs': {'cases': [], 'clock': False}}
     settings, base_settings = config_ref.read_settings(repo, base)
     folder, shared, extra, shared_changes = settings['folder'], settings['sharedFolder'], settings['extraKeys'], settings['sharedChanges']
+    covers = settings['approvalCovers']
     prefix = folder + '/'
     leaves = lambda entries: {p: (m, s) for p, (m, t, s) in entries.items() if t != 'tree'}
     lb, lh = leaves(be), leaves(he)
@@ -422,7 +433,10 @@ def check_pr(repo, base_rev, head_rev, cases=None, since=None, now=0, assume=Fal
     for name in sorted(brec):
         if name not in hrec: problems.append((name, 'P-01', ''))
     sealed_kept = {n for n in brec if brec[n].readable and brec[n].sealed and n in hrec}
-    needs = {'cases': set(), 'clock': False}
+    needs = {'cases': set(), 'clock': False, 'erratum': False}
+    # with approval-covers: change the 48 hours of an erratum count from the earlier of the first run on the head and the first run on a commit of the pull
+    # request that has the same change (docs/errata-and-deviations.md); the seven days of the bar never do
+    erratum_since = since if covers != 'change' or since_change is None else (since_change if since is None else min(since, since_change))
     additions = {}
     for n in sorted(sealed_kept):
         got = compare(brec[n], hrec[n].data)
@@ -432,7 +446,7 @@ def check_pr(repo, base_rev, head_rev, cases=None, since=None, now=0, assume=Fal
             problems.append((n, got[0], got[1]))
             continue
         additions[n] = kind
-        found = judge_erratum(brec[n], hrec[n], since, now, needs, assume) if kind == 'erratum' else judge_deviation(repo, None if root else base, brec[n], hrec[n], cases, needs, assume)
+        found = judge_erratum(brec[n], hrec[n], erratum_since, now, needs, assume) if kind == 'erratum' else judge_deviation(repo, None if root else base, brec[n], hrec[n], cases, needs, assume)
         problems += [(n, r, d) for r, d in found]
     # a record that says it is accepted and has no seal or a seal of g1 that does not match can still gain a deviation note
     def unsealed_g1(r):
@@ -507,13 +521,15 @@ def check_pr(repo, base_rev, head_rev, cases=None, since=None, now=0, assume=Fal
             if any(file_related(f, p) for p in changed): acts.add((kind, f))
     if any(file_related(SKILL_PATH, p) for p in changed): acts.add(('instructions', SKILL_PATH))
     if any(file_related(AGENTS_PATH, p) for p in changed) and agents_changed(repo, lb, lh, changed): acts.add(('instructions', AGENTS_PATH))
+    same = same_change_commits(repo, base, head, changed) if covers == 'change' and needs['erratum'] and not root else []
     return {
         'settings': sorted(settings_out, key=lambda t: (t[0] is not None, t[0] or 0, t[1], t[2])),
         'problems': sorted(problems, key=lambda t: (t[0] is not None, t[0] or '', t[1], t[2])),
         'acts': sorted(acts, key=lambda t: (ACT_ORDER[t[0]], t[1])),
         'waived': sorted(waived),
         'changed': changed,
-        'needs': {'cases': sorted(needs['cases'], key=lambda t: (t[0] != 'issue', t[1])), 'clock': needs['clock'] or any(k == 'owners' or (k == 'amendment' and pth not in waived) for k, pth in acts)},
+        'needs': {'cases': sorted(needs['cases'], key=lambda t: (t[0] != 'issue', t[1])), 'clock': needs['clock'] or any(k == 'owners' or (k == 'amendment' and pth not in waived) for k, pth in acts),
+                  **({'sameChange': same} if same else {})},
     }
 
 

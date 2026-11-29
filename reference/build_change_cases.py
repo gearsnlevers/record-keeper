@@ -100,8 +100,10 @@ NOW = '2026-11-10T00:00:00Z'
 def epoch(text): return calendar.timegm(__import__('time').strptime(text, '%Y-%m-%dT%H:%M:%SZ'))
 
 
-def case(cid, note, changes=(), *, base='world', parent='child', problems=(), acts=(), settings=(), cases=None, since=None, now=NOW, needs=None):
-    CASES.append(dict(id=cid, note=note, base=base, parent=parent, changes=list(changes), cases=cases, since=since, now=now, needs=needs,
+def case(cid, note, changes=(), *, base='world', parent='child', problems=(), acts=(), settings=(), cases=None, since=None, now=NOW, needs=None, since_change=None, between=None):
+    """since_change: what --since-change holds. between: commits of the pull request between the base and the head, each as the changes that make its tree from the
+    tree of the base; needs['same'] then says which of them (by their position) `needs` names as having the same change as the head."""
+    CASES.append(dict(id=cid, note=note, base=base, parent=parent, changes=list(changes), cases=cases, since=since, now=now, needs=needs, since_change=since_change, between=between,
                       want=dict(problems=list(problems), acts=list(acts), settings=list(settings))))
 
 
@@ -1122,6 +1124,34 @@ case('sc20-allow-and-a-stale-head', 'allow, and the base is not an ancestor of t
 case('sc21-allow-and-no-change', 'allow and nothing changes: nothing to report.', base='shared-allowed', parent='same')
 
 
+# ---------------------------------------------------------------- ec: the 48 hours of an erratum follow the change (approval-covers: change)
+TREES['world-covers'] = {**TREES['world'], SET: 'approval-covers: change\n'}
+TREES['world-head'] = {**TREES['world'], SET: 'approval-covers: head\n'}
+ERR = [rput(2, fix(errata=txt([E1])))]
+DRAFT = [rput(2, fix(errata=txt([E1])) + '\n<!-- a draft -->\n')]
+LATE = '2026-11-09T23:00:00Z'             # the head was first seen an hour before NOW
+EC = dict(cases=[], clock=True)
+case('ec01-the-change-was-seen-three-days-ago', 'With change in the settings of the base, the head was first seen an hour ago and a commit with the same change three days ago: the 48 hours count from the earlier.',
+     ERR, base='world-covers', acts=[ER()], since=LATE, since_change=SINCE_OK, needs=EC)
+case('ec02-the-change-was-seen-later-than-the-head', 'A first run on the change that is later than the first run on the head does not move the start: it is the earlier of the two.',
+     ERR, base='world-covers', problems=[WAIT(1)], acts=[ER()], since=LATE, since_change='2026-11-09T23:30:00Z', needs=EC)
+case('ec03-exactly-48-hours-on-the-change', 'Exactly 48 hours from the first run on the change is enough.', ERR, base='world-covers', acts=[ER()], since=LATE, since_change=SINCE_EXACT, needs=EC)
+case('ec04-one-second-short-on-the-change', 'One second short of 48 hours from the first run on the change: 47 whole hours.', ERR, base='world-covers', problems=[WAIT(47)], acts=[ER()], since=LATE, since_change=SINCE_SHORT, needs=EC)
+case('ec05-head-ignores-the-time-of-the-change', 'With head in the settings of the base the time of the change is not read: the 48 hours count from the head.',
+     ERR, base='world-head', problems=[WAIT(1)], acts=[ER()], since=LATE, since_change=SINCE_OK, needs=EC)
+case('ec06-no-settings-ignore-the-time-of-the-change', 'Without the setting the time of the change is not read either.', ERR, base='world', problems=[WAIT(1)], acts=[ER()], since=LATE, since_change=SINCE_OK, needs=EC)
+case('ec07-the-time-of-the-change-without-a-time-for-the-head', 'No time for the head, and a time for the change: the change is the clock.', ERR, base='world-covers', acts=[ER()], since_change=SINCE_OK, needs=EC)
+case('ec08-no-time-at-all', 'With change and no time at all: no clock, as always.', ERR, base='world-covers', problems=[p(name(2), 'P-13', 'no clock')], acts=[ER()], needs=EC)
+case('ec09-the-draft-is-not-the-change', 'The pull request has a draft of the erratum, then the erratum, then the erratum again: the commit after the draft has the same change, the draft has not.',
+     ERR, base='world-covers', acts=[ER()], since=LATE, since_change=SINCE_OK, between=[DRAFT, ERR], needs=dict(cases=[], clock=True, same=[1]))
+case('ec10-two-commits-with-the-same-change', 'Two commits before the head with the same change: both are named.', ERR, base='world-covers', acts=[ER()], since=LATE, since_change=SINCE_OK, between=[ERR, ERR],
+     needs=dict(cases=[], clock=True, same=[0, 1]))
+case('ec11-a-draft-after-the-change', 'A commit with the change and then a draft, and the head has the change again: only the first is named.', ERR, base='world-covers', acts=[ER()], since=LATE, since_change=SINCE_OK,
+     between=[ERR, DRAFT], needs=dict(cases=[], clock=True, same=[0]))
+case('ec12-head-names-none', 'The same commits with head in the settings of the base: none is named.', ERR, base='world-head', problems=[WAIT(1)], acts=[ER()], since=LATE, between=[ERR, ERR], needs=EC)
+case('ec13-no-erratum-names-none', 'With change and an acceptance, not an erratum: none is named, and there is no clock to wait for.',
+     [rput(7, rec(7, 'accepted', True)), index(ROWS + [(7, 'accepted')])], base='world-covers', acts=[acc(7)], between=[[rput(7, rec(7, 'accepted', True)), index(ROWS + [(7, 'accepted')])]], needs=dict(cases=[], clock=False))
+
 def main():
     work = tempfile.mkdtemp(prefix='change-cases-')
     repo = os.path.join(work, 'r.git')
@@ -1146,14 +1176,22 @@ def main():
         head_tree = apply(TREES[c['base']], c['changes'])
         if c['parent'] == 'none': stream += stream_commit(f'h{i}', head_tree)
         elif c['parent'] == 'same': stream += stream_commit(f'h{i}', base_tree, f'b{i}')
-        elif c['parent'] != 'ahead': stream += stream_commit(f'h{i}', head_tree, f'b{i}')
+        elif c['parent'] != 'ahead':
+            parent = f'b{i}'
+            for k, chs in enumerate(c['between'] or []):
+                stream += stream_commit(f'm{i}_{k}', apply(TREES[c['base']], chs), parent)
+                parent = f'm{i}_{k}'
+            stream += stream_commit(f'h{i}', head_tree, parent)
     subprocess.run(['git', '-C', repo, 'fast-import', '--quiet'], input=stream, check=True, env=env)
     bad = 0
     out_cases = []
     for i, c in enumerate(CASES):
         since = None if c['since'] is None else epoch(c['since'])
-        got = check_ref.check_pr(repo, f'b{i}', f'h{i}', cases=c['cases'], since=since, now=epoch(c['now']))
-        if c['needs'] is not None and (sorted(got['needs']['cases']) != sorted(tuple(x) for x in c['needs']['cases']) or got['needs']['clock'] != c['needs']['clock']):
+        since_change = None if c['since_change'] is None else epoch(c['since_change'])
+        got = check_ref.check_pr(repo, f'b{i}', f'h{i}', cases=c['cases'], since=since, now=epoch(c['now']), since_change=since_change)
+        mids = [subprocess.run(['git', '-C', repo, 'rev-parse', f'm{i}_{k}'], check=True, capture_output=True, env=env, text=True).stdout.strip() for k in range(len(c['between'] or []))]
+        got['needs']['same'] = [mids.index(x) for x in got['needs'].pop('sameChange', [])]
+        if c['needs'] is not None and (sorted(got['needs']['cases']) != sorted(tuple(x) for x in c['needs']['cases']) or got['needs']['clock'] != c['needs']['clock'] or got['needs']['same'] != c['needs'].get('same', [])):
             bad += 1
             print('DIFFERENT needs', c['id'], 'want', c['needs'], 'got', got['needs'])
         want = c['want']
@@ -1187,8 +1225,9 @@ def main():
     for c, got in out_cases:
         doc['cases'].append({'id': c['id'], 'base': c['base'], **({'parent': c['parent']} if c['parent'] != 'child' else {}), 'changes': c['changes'],
                              **({'cases': c['cases']} if c['cases'] is not None else {}), **({'since': c['since']} if c['since'] is not None else {}),
-                             **({'now': c['now']} if (c['cases'] is not None or c['since'] is not None or c['needs'] is not None) else {}),
-                             **({'needs': {'cases': [{'kind': k, 'number': n} for k, n in got['needs']['cases']], 'clock': got['needs']['clock']}} if (got['needs']['cases'] or got['needs']['clock']) else {}),
+                             **({'sinceChange': c['since_change']} if c['since_change'] is not None else {}), **({'between': c['between']} if c['between'] else {}),
+                             **({'now': c['now']} if (c['cases'] is not None or c['since'] is not None or c['needs'] is not None or c['since_change'] is not None) else {}),
+                             **({'needs': {'cases': [{'kind': k, 'number': n} for k, n in got['needs']['cases']], 'clock': got['needs']['clock'], **({'sameChange': got['needs']['same']} if got['needs']['same'] else {})}} if (got['needs']['cases'] or got['needs']['clock']) else {}),
                              'expect': {'settings': [{'line': s[0], 'rule': s[1], **({'detail': s[2]} if s[2] else {})} for s in got['settings']],
                                         'problems': [jproblem(t) for t in got['problems']], 'acts': [{'kind': k, 'path': pth} for k, pth in got['acts']]},
                              'note': c['note']})

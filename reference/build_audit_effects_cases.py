@@ -481,11 +481,16 @@ merged('k16-the-pull-request-turns-the-setting-on', 'The settings of the first p
 merged('k17-the-pull-request-turns-the-setting-off', 'The settings of the first parent say change; the pull request takes the line away and changes the pin: the first parent decides, and the approval of b1 is carried for both acts.',
        entry(author=1001, head='@b2@', reviews=BOB_B1), PLAN('@m2@', '@c0@', 2, 0), CHANGE2, change=[SETCHANGE(None), PINCHG])
 EB = [commit('c0', dump(owned(approvals=2, covers='change'))), commit('b1', [ERRATUM], parents=['c0']), commit('m1', [EDIT4], parents=['c0']), commit('b2', [EDIT4], parents=['b1', 'm1']), commit('m2', [ERRATUM], message=PULL7, parents=['m1', 'b2'])]
-case('k11-an-erratum-needs-the-head', 'An erratum that changes the seal, 48 hours open: the owner approved b1 and the settings say change, but the erratum is met only by an approval of the head of the pull request, so the act is not met (1 of 2 approvals: the author).',
-     EB, frm='c0', evidence={'@m2@': entry(author=1001, head='@b2@', reviews=BOB_B1, started='2026-11-07T12:00:00Z')},
+case('k11-an-erratum-is-met-by-a-carried-approval', 'An erratum that changes the seal, 48 hours open: the owner approved b1, the settings say change, and the approval is carried, so the act is met as the other acts are.',
+     EB, frm='c0', evidence={'@m2@': entry(author=1001, head='@b2@', reviews=BOB_B1, started='2026-11-07T12:00:00Z')}, plan=PLAN('@m2@', '@c0@', 2, 0))
+case('k12-an-erratum-with-head-is-not-met', 'The same history with head in the settings of the first parent: the approval is of an earlier commit, and the act is not met (1 of 2 approvals: the author).',
+     [commit('c0', dump(owned(approvals=2))), *EB[1:]], frm='c0', evidence={'@m2@': entry(author=1001, head='@b2@', reviews=BOB_B1, started='2026-11-07T12:00:00Z')},
      plan=PLAN('@m2@', '@c0@', 2, 1, [OPEN([lv('@m2@', 'commit', name(2), 'A-03', f'erratum {D}/{name(2)}: 1 of 2 approvals')])]))
-case('k12-an-erratum-approved-at-the-head', 'The same, and the owner approved the head of the pull request: met.',
+case('k12a-an-erratum-approved-at-the-head', 'The owner approved the head of the pull request: met, whatever the setting says.',
      EB, frm='c0', evidence={'@m2@': entry(author=1001, head='@b2@', reviews=[rv(1002, commit_id='@b2@')], started='2026-11-07T12:00:00Z')}, plan=PLAN('@m2@', '@c0@', 2, 0))
+case('k12b-the-clock-is-the-one-of-the-evidence', 'The evidence says the check first ran two hours before the merge (the program of the audit writes the earliest first run of the commits that have the same change, docs/audit-run.md): P-13 counts from it, as for the pull request check.',
+     EB, frm='c0', evidence={'@m2@': entry(author=1001, head='@b2@', reviews=BOB_B1, started='2026-11-09T10:00:00Z')},
+     plan=PLAN('@m2@', '@c0@', 2, 1, [OPEN([lv('@m2@', 'commit', name(2), 'P-13', '2h of 48h')])]))
 SQ = [commit('c0', dump(owned(approvals=2, covers='change'))), commit('b1', [PINCHG], parents=['c0']), commit('m1', [EDIT4], parents=['c0']), commit('b2', [EDIT4], parents=['b1', 'm1']),
       commit('s1', [PINCHG], message='The change (#7)', parents=['m1'])]
 case('k13-a-squash-merge-whose-commits-are-not-in-the-clone', 'The pull request was squashed: the commit on main has the change, and the commits of the branch that the reviews name are not in the repository (the head of the pull request is a commit that it does not hold). Nothing is carried, and the act is not met.',

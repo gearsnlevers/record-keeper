@@ -1329,6 +1329,7 @@ function judgeErratum(before, after, { since, now, needs, assume }) {
   }
   if (seal(after.bytes) !== before.seal) {
     needs.clock = true;
+    needs.erratum = true;
     const elapsed = since === undefined ? null : Math.max(0, now - since);
     if (assume === true) { /* the audit without evidence cannot read when the head was first seen */ } else if (elapsed === null) found.push({ rule: 'P-13', detail: 'no clock' });
     else if (elapsed < WAIT_MS) found.push({ rule: 'P-13', detail: `${Math.floor(elapsed / 3_600_000)}h of 48h` });
@@ -1445,6 +1446,20 @@ function carriedCommits(repo, { named, headLeaves, changed, ids }) {
   return carried;
 }
 
+const MAX_SAME_CHANGE = 100;
+
+/**
+ * The commits of the pull request that have the same change as the head (docs/errata-and-deviations.md, "The 48 hours"): of the commits that the
+ * head has and the base has not, those that `carriedCommits` says hold the files of the change as the head holds them. At most
+ * 100 commits are looked at; a pull request with more has none (the 48 hours then count from the head, as without the setting).
+ * Returns the ids, in byte order, without the head.
+ */
+function sameChangeCommits(repo, base, head, headLeaves, changed) {
+  const own = runGit(['-C', repo, 'rev-list', `${base.commit}..${head.commit}`]).toString('utf8').split('\n').filter((id) => id !== '');
+  if (own.length > MAX_SAME_CHANGE) return [];
+  return [...carriedCommits(repo, { named: head.commit, headLeaves, changed, ids: own.filter((id) => id !== head.commit) })].sort(byBytes);
+}
+
 const sameDetail = ({ rule, detail }) => (rule.startsWith('V-') ? '' : detail ?? '');
 const identity = (problem) => JSON.stringify([problem.file, problem.rule, sameDetail(problem)]);
 
@@ -1454,9 +1469,11 @@ const identity = (problem) => JSON.stringify([problem.file, problem.rule, sameDe
  * acts that need the owners' approval, and the count of that approval (docs/approvals.md; null unless `reviews`, as `readReviews`
  * returns them, and the ID of the `author` of the pull request are given), and what the caller could still look up (`needs`:
  * the cited issues and pull requests, and whether the time since the head was first seen matters). With the setting `approval-covers: change`
- * in the settings of the base, and reviews are given, `approval` counts the approvals that are carried too (docs/approvals.md) and the result has
- * one more key, `approvalAtHead`: the count of the approvals of the head commit only, which meets the act `erratum`. With `head` there is no such
- * key and the result is what it always was. `cases` is what exists, as
+ * in the settings of the base, and reviews are given, `approval` counts the approvals that are carried too (docs/approvals.md); the amendment
+ * bar and the act `owners` count the approvals of the head commit only, whatever the setting. `sinceChange` (milliseconds) is when the check
+ * first ran on a commit of the pull request that has the same change as the head: with `change` the 48 hours of an erratum count from it when it
+ * is earlier than `since` (docs/errata-and-deviations.md); the seven days of the bar never do. With `change` and an erratum that changes the seal
+ * the `needs` have one more key, `sameChange`, when there are such commits: the commits of the pull request whose first run the caller should look up. `cases` is what exists, as
  * `readCases` returns it; `since` and `now` are milliseconds (docs/errata-and-deviations.md). Throws Unreadable.
  */
 export function checkChange(repo, baseRev, headRev, options = {}) {
@@ -1470,13 +1487,16 @@ export function checkChange(repo, baseRev, headRev, options = {}) {
  * docs/audit-effects.md). `reviewed` is the commit the reviews must name, when it is not `head`: the head of the pull request that was
  * squashed or rebased onto the branch.
  */
-export function judgeChange(repo, base, head, { author, reviews, reviewed, cases, since, now = Date.now(), assume = false, cache = new Map() } = {}) {
+export function judgeChange(repo, base, head, { author, reviews, reviewed, cases, since, sinceChange, now = Date.now(), assume = false, cache = new Map() } = {}) {
   const read = readSettings(base);
   const { folder, sharedFolder, extraKeys, sharedChanges, approvalCovers } = read.settings;
   const named = reviewed ?? head.commit;
   const countOf = (carried) => (reviews === undefined ? null : countApprovals({ owners: read.settings.owners, needed: read.settings.approvals, head: named, author, reviews, carried }));
   const approvalAtHead = countOf(undefined);
-  const needs = { cases: new Map(), clock: false };
+  // The 48 hours of an erratum follow the change, with `change` in the settings of the base: they count from the earliest first run on a commit of
+  // the pull request that has the same change as the head, when that is earlier than the first run on the head. The seven days of the bar do not.
+  const eratumSince = approvalCovers === 'change' && sinceChange !== undefined ? (since === undefined ? sinceChange : Math.min(since, sinceChange)) : since;
+  const needs = { cases: new Map(), clock: false, erratum: false };
   if (!base.empty && !isAncestor(repo, base.commit, head.commit)) return { folder, settings: [], problems: [{ file: null, rule: 'P-09' }], acts: [], approval: approvalAtHead, bars: [], needs: { cases: [], clock: false } };
   const leavesOfBase = base.leaves();
   const leavesOfHead = head.leaves();
@@ -1523,7 +1543,7 @@ export function judgeChange(repo, base, head, { author, reviews, reviewed, cases
     }
     additions.set(name, kind);
     const found = kind === 'erratum'
-      ? judgeErratum(before.get(name), after.get(name), { since, now, needs, assume })
+      ? judgeErratum(before.get(name), after.get(name), { since: eratumSince, now, needs, assume })
       : judgeDeviation(before.get(name), after.get(name), { repo, base: base.empty ? null : base.commit, cases, needs, assume });
     for (const problem of found) problems.push({ file: name, ...problem });
   }
@@ -1626,7 +1646,8 @@ export function judgeChange(repo, base, head, { author, reviews, reviewed, cases
   acts.sort((a, b) => ACT_ORDER.indexOf(a.kind) - ACT_ORDER.indexOf(b.kind) || byBytes(a.path, b.path));
   bars.sort((a, b) => ACT_ORDER.indexOf(a.kind) - ACT_ORDER.indexOf(b.kind) || byBytes(a.path, b.path));
   const wanted = [...needs.cases.values()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'issue' ? -1 : 1) || a.number - b.number);
-  return { folder, settings, problems, acts, approval, ...(carrying ? { approvalAtHead } : {}), bars, needs: { cases: wanted, clock: needs.clock } };
+  const sameChange = approvalCovers === 'change' && needs.erratum && !base.empty ? sameChangeCommits(repo, base, head, leavesOfHead, changed) : undefined;
+  return { folder, settings, problems, acts, approval, bars, needs: { cases: wanted, clock: needs.clock, ...(sameChange === undefined || sameChange.length === 0 ? {} : { sameChange }) } };
 }
 
 // ---- the owners' approval: docs/approvals.md --------------------------------------------------------------------------------
@@ -1708,10 +1729,9 @@ export function audit(repo, headRev, { from, since, evidence } = {}) {
         const reviews = given.reviews.filter((review) => review.at === null || review.at <= pull.mergedText);
         result = judgeChange(repo, base, commit, { assume: 'cases', author: pull.author, reviews, reviewed: pull.head, since: given.started ?? undefined, now: pull.merged, cache });
         for (const act of result.acts) {
-          if (actApproved(act, result.approval, result.bars, result.approvalAtHead)) continue;
+          if (actApproved(act, result.approval, result.bars)) continue;
           const bar = BAR_KINDS.has(act.kind) ? result.bars.find(({ kind, path: barPath }) => kind === act.kind && barPath === act.path) : null;
-          const counted = act.kind === 'erratum' ? (result.approvalAtHead ?? result.approval) : result.approval;
-          refused.push({ act, reason: bar ? bar.reason : `${counted.have} of ${counted.needed} approvals` });
+          refused.push({ act, reason: bar ? bar.reason : `${result.approval.have} of ${result.approval.needed} approvals` });
         }
       }
     }
@@ -1935,15 +1955,10 @@ export function amendmentBar({ owners, head, author, reviews, since, now, waived
   return { met: true };
 }
 
-/**
- * True when an act is met: an act of the bar by `bars` (as checkChange returns them), the act `erratum` by a met count of the approvals of the head
- * commit only (`approvalAtHead`, which is `approval` when `checkChange` gave none), any other by a met count of approvals (docs/approvals.md).
- */
-export function actApproved(act, approval, bars = [], approvalAtHead = approval) {
-  if (BAR_KINDS.has(act.kind)) return bars.some((bar) => bar.kind === act.kind && bar.path === act.path && bar.met);
-  const counted = act.kind === 'erratum' ? approvalAtHead : approval;
-  return counted !== null && counted.met;
-}
+/** True when an act is met: an act of the bar by `bars` (as checkChange returns them), any other by a met count of approvals. */
+export const actApproved = (act, approval, bars = []) => (BAR_KINDS.has(act.kind)
+  ? bars.some((bar) => bar.kind === act.kind && bar.path === act.path && bar.met)
+  : approval !== null && approval.met);
 
 // ---- the effects of the audit: docs/audit-effects.md ----------------------------------------------------------------------------
 
@@ -2265,12 +2280,15 @@ const USAGE = `Usage:
   record-keeper.mjs config --commit <revision> [--repo <path>]
                                             print the settings of a commit and what is wrong with its settings file
   record-keeper.mjs check-pr --base <revision> --head <revision> [--repo <path>] [--reviews <file> --author <id>]
-                             [--cases <file>] [--since <time>]
+                             [--cases <file>] [--since <time>] [--since-change <time>]
                                             judge the records folder of the head against the base, with the settings of the base;
                                             with the reviews of the pull request (a JSON file) and the ID of its author, also
                                             say whether the owners have approved the acts; with the issues and pull requests
                                             that exist (a JSON file) and the time the head was first seen (UTC, like
-                                            2026-11-07T15:50:34Z), also judge the deviation notes and the 48 hours of an erratum
+                                            2026-11-07T15:50:34Z), also judge the deviation notes and the 48 hours of an erratum;
+                                            with approval-covers: change in the settings of the base, --since-change is the time
+                                            a commit of the pull request with the same change was first seen, which the 48 hours
+                                            count from when it is earlier
   record-keeper.mjs audit --head <revision> [--from <commit> | --adopted] [--since <commit>] [--repo <path>] [--evidence <file>] [--json]
                                             read the whole history up to the head and report what the rules say of it:
                                             the commits after --from and --since are judged one by one, and the tip as it is;
@@ -2453,7 +2471,7 @@ function runConfig(args) {
 }
 
 function runCheckPr(args, readFile, now) {
-  const options = readOptions(args, ['--base', '--head', '--repo', '--reviews', '--author', '--cases', '--since']);
+  const options = readOptions(args, ['--base', '--head', '--repo', '--reviews', '--author', '--cases', '--since', '--since-change']);
   if (!options || options.rest.length > 0 || !options.values.has('--base') || !options.values.has('--head')) return usageError;
   const only = (name) => options.values.get(name)?.at(-1);
   const reviewsFile = only('--reviews');
@@ -2465,6 +2483,12 @@ function runCheckPr(args, readFile, now) {
     const since = readTime(sinceText);
     if (since === null) return usageError;
     given.since = since;
+  }
+  const sinceChangeText = only('--since-change');
+  if (sinceChangeText !== undefined) {
+    const sinceChange = readTime(sinceChangeText);
+    if (sinceChange === null) return usageError;
+    given.sinceChange = sinceChange;
   }
   const casesFile = only('--cases');
   if (casesFile !== undefined) {
@@ -2502,13 +2526,13 @@ function runCheckPr(args, readFile, now) {
     if (!(error instanceof Unreadable)) throw error;
     return { code: 2, stdout: '', stderr: `record-keeper: ${error.message}\n` };
   }
-  const { folder, settings, problems, acts, approval, approvalAtHead, bars } = result;
+  const { folder, settings, problems, acts, approval, bars } = result;
   const where = (file) => (file === null ? folder : path.join(folder, file));
   const lines = [
     ...settings.map(settingLine),
     ...problems.map(({ file, rule, detail }) => problemLine(where(file), rule, detail)),
   ];
-  const unmet = acts.filter((act) => !actApproved(act, approval, bars, approvalAtHead));
+  const unmet = acts.filter((act) => !actApproved(act, approval, bars));
   const actLines = unmet.map(({ kind, path: actPath }) => (BAR_KINDS.has(kind)
     ? `${printable(actPath)}: needs the amendment bar (${kind}): ${bars.find((bar) => bar.kind === kind && bar.path === actPath).reason}\n`
     : `${printable(actPath)}: needs the owners' approval (${kind})\n`));
@@ -2533,6 +2557,7 @@ function runNeeds(args) {
   }
   const lines = result.needs.cases.map(({ kind, number }) => `case ${kind} ${number}\n`);
   if (result.needs.clock) lines.push('clock\n');
+  for (const id of result.needs.sameChange ?? []) lines.push(`same-change ${id}\n`);
   return { code: 0, stdout: lines.join(''), stderr: '' };
 }
 

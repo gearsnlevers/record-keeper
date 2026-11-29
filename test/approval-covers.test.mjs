@@ -108,14 +108,7 @@ describe('with approval-covers: change, an approval of an earlier commit follows
     const got = judge(s, { reviews: BOB_APPROVED_P1(s) });
     assert.deepEqual(got.approval, { have: 2, needed: 2, met: true, owners: [{ login: 'alice', id: 1001, how: 'author' }, { login: 'bob', id: 1002, how: 'carried' }] });
     assert.deepEqual(got.acts, [{ kind: 'pin', path: PIN }]);
-    assert.equal(actApproved(got.acts[0], got.approval, got.bars, got.approvalAtHead), true);
-  });
-
-  test('the count of the approvals of the head commit alone is kept next to it', () => {
-    const s = story();
-    const got = judge(s, { reviews: BOB_APPROVED_P1(s) });
-    assert.deepEqual(got.approvalAtHead.owners.map(({ how }) => how), ['author', 'earlier']);
-    assert.equal(got.approvalAtHead.have, 1);
+    assert.equal(actApproved(got.acts[0], got.approval, got.bars), true);
   });
 
   test('the command prints the owner as carried and exits 0', () => {
@@ -171,8 +164,8 @@ describe('what does not carry', () => {
       const got = judge(s, { reviews: BOB_APPROVED_P1(s) });
       assert.deepEqual(hows(got), ['author', 'earlier']);
       assert.equal(got.approval.have, 1);
-      assert.equal('approvalAtHead' in got, false, 'with head the result has the keys it always had');
-      assert.equal(actApproved(got.acts[0], got.approval, got.bars, got.approvalAtHead), false);
+      assert.deepEqual(Object.keys(got), ['folder', 'settings', 'problems', 'acts', 'approval', 'bars', 'needs'], 'the result has the keys it always had');
+      assert.equal(actApproved(got.acts[0], got.approval, got.bars), false);
     }
   });
 
@@ -182,7 +175,7 @@ describe('what does not carry', () => {
     const p3 = s.commit('an edit after the approval', { [PIN]: 'version: 3\n' });
     const got = judge(s, { head: p3, reviews: BOB_APPROVED_P1(s) });
     assert.deepEqual(hows(got), ['author', 'earlier']);
-    assert.equal(actApproved(got.acts[0], got.approval, got.bars, got.approvalAtHead), false);
+    assert.equal(actApproved(got.acts[0], got.approval, got.bars), false);
   });
 
   test('a changed file that is not in the records folder, and one that is, edited after the approval', () => {
@@ -326,7 +319,6 @@ describe('the setting is read from the base', () => {
     const got = judge(s, { reviews: BOB_APPROVED_P1(s) });
     assert.deepEqual(hows(got), ['author', 'earlier']);
     assert.deepEqual(got.acts.map(({ kind }) => kind), ['settings', 'pin']);
-    assert.equal('approvalAtHead' in got, false);
     assert.equal(got.approval.have, 1);
   });
 
@@ -362,7 +354,7 @@ describe('the setting is read from the base', () => {
 /** The history of a change that has the act `kind`, from the cases of the change fixtures, with a commit on top of the approved head that changes nothing. */
 const cases = JSON.parse(fs.readFileSync(path.join(root, 'test/fixtures/change/cases.json'), 'utf8'));
 
-function acted(id, settings) {
+function acted(id, settings, { drafts = 0, after = 1 } = {}) {
   const c = cases.cases.find((x) => x.id === id);
   assert.ok(c, id);
   const files = {};
@@ -378,12 +370,16 @@ function acted(id, settings) {
     else if (change.remove !== undefined) changes[change.remove] = null;
     else assert.fail(`${id}: a change of another kind`);
   }
+  // a draft is a commit that changes the same files, with other content: it is not the change of the head
+  const drafted = [];
+  for (let i = 0; i < drafts; i += 1) drafted.push(r.commit('a draft', Object.fromEntries(Object.entries(changes).map(([file, content]) => [file, content === null ? null : `${content}\n<!-- draft ${i} -->\n`]))));
   const approved = r.commit('the change', changes);
-  const head = r.commit('nothing changes');
-  return { ...r, base: r.first, approved, head };
+  const later = [];
+  for (let i = 0; i < after; i += 1) later.push(r.commit('nothing changes'));
+  return { ...r, base: r.first, approved, head: later.at(-1) ?? approved, drafted, later };
 }
 
-describe('the acts that a carried approval does not meet', () => {
+describe('the acts that a carried approval meets and the acts that it does not', () => {
   const settings = (approvals) => `owners: [alice/1001, bob/1002]\napprovals: ${approvals}\napproval-covers: change\n`;
 
   test('an act that a carried approval meets: the acceptance of a record', () => {
@@ -391,28 +387,29 @@ describe('the acts that a carried approval does not meet', () => {
     const got = checkChange(s.dir, s.base, s.head, { author: 1001, reviews: [rv(1002, s.approved)] });
     assert.deepEqual(got.acts.map(({ kind }) => kind), ['accept']);
     assert.deepEqual(hows(got), ['author', 'carried']);
-    assert.equal(actApproved(got.acts[0], got.approval, got.bars, got.approvalAtHead), true);
+    assert.equal(actApproved(got.acts[0], got.approval, got.bars), true);
   });
 
-  test('an erratum is met by the approval of the head commit only: the count is carried and the act is not met, until the owner approves the head', () => {
-    const erratum = cases.cases.find((c) => c.id === 'r01-erratum');
-    assert.deepEqual([erratum.expect.problems, erratum.expect.acts.map(({ kind }) => kind)], [[], ['erratum']]);
-    const s = acted(erratum.id, settings(2));
+  test('an erratum is met by a carried approval, as the other acts are', () => {
+    const s = acted('r01-erratum', settings(2));
     const clock = { since: Date.parse('2026-11-07T00:00:00Z'), now: Date.parse('2026-11-10T00:00:00Z') };
     const got = checkChange(s.dir, s.base, s.head, { author: 1001, reviews: [rv(1002, s.approved)], ...clock });
     const act = got.acts.find(({ kind }) => kind === 'erratum');
     assert.ok(act);
+    assert.deepEqual(got.problems, []);
     assert.deepEqual(hows(got), ['author', 'carried']);
-    assert.equal(got.approval.met, true);
-    assert.equal(got.approvalAtHead.met, false);
-    assert.equal(actApproved(act, got.approval, got.bars, got.approvalAtHead), false);
+    assert.equal(actApproved(act, got.approval, got.bars), true);
     const file = path.join(scratch, 'erratum-reviews.json');
     fs.writeFileSync(file, JSON.stringify([{ id: 1, user: { id: 1002 }, state: 'APPROVED', commit_id: s.approved, submitted_at: T1 }]));
     const shown = run(['check-pr', '--repo', s.dir, '--base', s.base, '--head', s.head, '--reviews', file, '--author', '1001', '--since', '2026-11-07T00:00:00Z']);
-    assert.equal(shown.code, 1);
-    assert.match(shown.stderr, /needs the owners' approval \(erratum\)\napprovals: 2 of 2 \(alice\/1001: author, bob\/1002: carried\)\n/);
-    const headReviews = checkChange(s.dir, s.base, s.head, { author: 1001, reviews: [rv(1002, s.head)], ...clock });
-    assert.equal(actApproved(headReviews.acts.find(({ kind }) => kind === 'erratum'), headReviews.approval, headReviews.bars, headReviews.approvalAtHead), true);
+    assert.deepEqual(shown, { code: 0, stdout: 'approvals: 2 of 2 (alice/1001: author, bob/1002: carried)\ndocs/decisions: 0 problems, 1 act approved\n', stderr: '' });
+  });
+
+  test('with head the same erratum is not met by the approval of the commit before', () => {
+    const s = acted('r01-erratum', 'owners: [alice/1001, bob/1002]\napprovals: 2\n');
+    const got = checkChange(s.dir, s.base, s.head, { author: 1001, reviews: [rv(1002, s.approved)], since: Date.parse('2026-11-07T00:00:00Z'), now: Date.parse('2026-11-10T00:00:00Z') });
+    assert.deepEqual(hows(got), ['author', 'earlier']);
+    assert.equal(actApproved(got.acts.find(({ kind }) => kind === 'erratum'), got.approval, got.bars), false);
   });
 
   test('the amendment bar counts the head commit only: carried approvals do not meet it', () => {
@@ -432,14 +429,118 @@ describe('the acts that a carried approval does not meet', () => {
     assert.ok(got.acts.some(({ kind }) => kind === 'owners'));
     assert.equal(got.approval.met, true);
     assert.deepEqual(got.bars.map(({ kind, met, reason }) => [kind, met, reason]), [['owners', false, '0 of 2 owners']]);
-    assert.equal(actApproved(got.acts.find(({ kind }) => kind === 'owners'), got.approval, got.bars, got.approvalAtHead), false);
+    assert.equal(actApproved(got.acts.find(({ kind }) => kind === 'owners'), got.approval, got.bars), false);
+  });
+});
+
+describe('the 48 hours of an erratum follow the change, with approval-covers: change', () => {
+  const settings = 'owners: [alice/1001, bob/1002]\napprovals: 1\napproval-covers: change\n';
+  const NOW = Date.parse('2026-11-10T00:00:00Z');
+  const LATE = Date.parse('2026-11-09T23:00:00Z');
+  const EARLY = Date.parse('2026-11-07T00:00:00Z');
+  const erratum = (found) => found.problems.filter(({ rule }) => rule === 'P-13').map(({ detail }) => detail);
+  const needsOf = (s) => run(['needs', '--repo', s.dir, '--base', s.base, '--head', s.head]);
+
+  test('the first run on a commit with the same change is the start: the head was first seen an hour ago, the change two days before', () => {
+    const s = acted('r01-erratum', settings);
+    assert.deepEqual(erratum(checkChange(s.dir, s.base, s.head, { since: LATE, now: NOW })), ['1h of 48h']);
+    assert.deepEqual(erratum(checkChange(s.dir, s.base, s.head, { since: LATE, sinceChange: EARLY, now: NOW })), []);
+    assert.deepEqual(erratum(checkChange(s.dir, s.base, s.head, { since: LATE, sinceChange: NOW - 47 * 3_600_000, now: NOW })), ['47h of 48h']);
+    assert.deepEqual(erratum(checkChange(s.dir, s.base, s.head, { since: LATE, sinceChange: NOW - 48 * 3_600_000, now: NOW })), []);
+  });
+
+  test('it is the earlier of the two: a first run on the change that is later than the first run on the head does not move it', () => {
+    const s = acted('r01-erratum', settings);
+    assert.deepEqual(erratum(checkChange(s.dir, s.base, s.head, { since: LATE, sinceChange: NOW - 1_000, now: NOW })), ['1h of 48h']);
+    assert.deepEqual(erratum(checkChange(s.dir, s.base, s.head, { since: EARLY, sinceChange: LATE, now: NOW })), []);
+  });
+
+  test('without a time for the head, the time of the change is the clock; with neither it is no clock', () => {
+    const s = acted('r01-erratum', settings);
+    assert.deepEqual(erratum(checkChange(s.dir, s.base, s.head, { sinceChange: EARLY, now: NOW })), []);
+    assert.deepEqual(erratum(checkChange(s.dir, s.base, s.head, { now: NOW })), ['no clock']);
+  });
+
+  test('with head in the settings of the base the time of the change is not read, whatever is given', () => {
+    const s = acted('r01-erratum', 'owners: [alice/1001, bob/1002]\napprovals: 1\n');
+    assert.deepEqual(erratum(checkChange(s.dir, s.base, s.head, { since: LATE, sinceChange: EARLY, now: NOW })), ['1h of 48h']);
+    const t = acted('r01-erratum', 'owners: [alice/1001, bob/1002]\napprovals: 1\napproval-covers: head\n');
+    assert.deepEqual(erratum(checkChange(t.dir, t.base, t.head, { since: LATE, sinceChange: EARLY, now: NOW })), ['1h of 48h']);
+  });
+
+  test('a setting that the pull request itself turns on does not move the clock: the base decides', () => {
+    const s = acted('r01-erratum', 'owners: [alice/1001, bob/1002]\napprovals: 1\n');
+    s.checkout('feature');
+    s.commit('the settings of the pull request', { [SETTINGS_PATH]: settings });
+    const head = s.commit('and a push');
+    assert.deepEqual(erratum(checkChange(s.dir, s.base, head, { since: LATE, sinceChange: EARLY, now: NOW })), ['1h of 48h']);
+  });
+
+  test('the seven days of the amendment bar keep the first run on the head: the time of the change never moves them', () => {
+    const s = acted('z25-amendment-with-owners', 'owners: [alice/1001, bob/1002]\napprovals: 1\napproval-covers: change\n');
+    const reviews = [rv(1001, s.head, 'APPROVED', '2026-11-09T10:00:00Z'), rv(1002, s.head, 'APPROVED', '2026-11-09T10:00:00Z')];
+    const given = { author: 4242, reviews, now: NOW };
+    const byHead = checkChange(s.dir, s.base, s.head, { ...given, since: Date.parse('2026-11-09T09:00:00Z'), sinceChange: Date.parse('2026-10-01T00:00:00Z') });
+    assert.deepEqual(byHead.bars.map(({ kind, met, reason }) => [kind, met, reason]), [['amendment', false, '1h of 168h']]);
+    const owners = acted('w01-owner-added', 'owners: [alice/1001, bob/1002]\napprovals: 2\napproval-covers: change\n');
+    const own = checkChange(owners.dir, owners.base, owners.head, { author: 4242, reviews: [rv(1001, owners.head, 'APPROVED', '2026-11-09T10:00:00Z'), rv(1002, owners.head, 'APPROVED', '2026-11-09T10:00:00Z')], now: NOW, since: Date.parse('2026-11-09T09:00:00Z'), sinceChange: Date.parse('2026-10-01T00:00:00Z') });
+    assert.deepEqual(own.bars.map(({ kind, met, reason }) => [kind, met, reason]), [['owners', false, '1h of 168h']]);
+  });
+
+  test('needs names the commits of the pull request that have the same change, and not the head, a draft or the base', () => {
+    const s = acted('r01-erratum', settings, { drafts: 1, after: 2 });
+    assert.deepEqual(needsOf(s), { code: 0, stdout: `clock\nsame-change ${[s.approved, s.later[0]].sort().join('\nsame-change ')}\n`, stderr: '' });
+    assert.ok(![s.base, s.head, ...s.drafted].some((id) => needsOf(s).stdout.includes(`same-change ${id}`)));
+  });
+
+  test('needs names none with head, none without an erratum that changes the seal, and none for a pull request of more than 100 commits', () => {
+    const plain = acted('r01-erratum', 'owners: [alice/1001, bob/1002]\napprovals: 1\n', { after: 2 });
+    assert.deepEqual(needsOf(plain), { code: 0, stdout: 'clock\n', stderr: '' });
+    const accept = acted('w22-accept-with-owners', settings, { after: 2 });
+    assert.deepEqual(needsOf(accept), { code: 0, stdout: '', stderr: '' });
+    const some = acted('r01-erratum', settings, { after: 99 });
+    assert.equal(needsOf(some).stdout.split('\n').filter((line) => line.startsWith('same-change ')).length, 99);
+    const many = acted('r01-erratum', settings, { after: 100 });
+    assert.deepEqual(needsOf(many), { code: 0, stdout: 'clock\n', stderr: '' });
+  });
+
+  test('the commits that needs names are the ones that carry an approval', () => {
+    const s = acted('r01-erratum', settings, { drafts: 2, after: 3 });
+    const named = needsOf(s).stdout.split('\n').filter((line) => line.startsWith('same-change ')).map((line) => line.slice('same-change '.length));
+    const reviews = [...s.drafted, s.approved, ...s.later.slice(0, -1)].map((id) => rv(1002, id));
+    const got = checkChange(s.dir, s.base, s.head, { author: 4242, reviews: reviews.slice(0, 1), now: NOW });
+    assert.deepEqual(hows(got), ['none', 'earlier'], 'a draft is not carried');
+    for (const id of named) assert.deepEqual(hows(checkChange(s.dir, s.base, s.head, { author: 4242, reviews: [rv(1002, id)], now: NOW })), ['none', 'carried'], id);
+    assert.deepEqual(named, [s.approved, ...s.later.slice(0, -1)].sort());
+  });
+
+  test('a pull request with no commit of its own has none, and a first commit has none', () => {
+    const s = acted('r01-erratum', settings, { after: 0 });
+    assert.equal(s.head, s.approved);
+    assert.deepEqual(needsOf(s), { code: 0, stdout: 'clock\n', stderr: '' });
+  });
+
+  test('check-pr takes --since-change as a time, as it takes --since', () => {
+    const s = acted('r01-erratum', settings);
+    const args = ['check-pr', '--repo', s.dir, '--base', s.base, '--head', s.head];
+    const without = run([...args, '--since', new Date(Date.now() - 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z')]);
+    assert.match(without.stderr, /\[P-13\] .*\(1h of 48h\)\n/);
+    const given = run([...args, '--since', new Date(Date.now() - 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z'), '--since-change', '2026-11-07T00:00:00Z']);
+    assert.doesNotMatch(given.stderr, /P-13/);
+    assert.equal(given.stderr, "docs/decisions/0002-second.md: needs the owners' approval (erratum)\ndocs/decisions: 0 problems, 1 act\n");
+    for (const bad of ['yesterday', '2026-11-07', '2026-11-07T00:00:00.000Z', '2026-13-07T00:00:00Z', '']) {
+      const got = run([...args, '--since-change', bad]);
+      assert.equal(got.code, 2, bad);
+      assert.ok(got.stderr.startsWith('Usage:'), bad);
+    }
+    assert.match(run(['--help']).stdout, /\[--since <time>\] \[--since-change <time>\]/);
   });
 });
 
 describe('the audit judges the same rule at the first parent of each commit (A-03)', () => {
   const stamp = '2026-11-09T12:00:00Z';
-  const evidenceOf = (merge, { number = 7, author = 1001, head, reviews }) => readEvidence(Buffer.from(JSON.stringify({
-    [merge]: { pull: { number, user: { id: author }, head: { sha: head }, merged_at: stamp }, started: '2026-11-09T09:00:00Z', reviews },
+  const evidenceOf = (merge, { number = 7, author = 1001, head, reviews, started = '2026-11-09T09:00:00Z' }) => readEvidence(Buffer.from(JSON.stringify({
+    [merge]: { pull: { number, user: { id: author }, head: { sha: head }, merged_at: stamp }, started, reviews },
   })));
   const approvedAt = (user, commit) => ({ id: user * 10, user: { id: user }, state: 'APPROVED', commit_id: commit, submitted_at: '2026-11-09T10:00:00Z' });
   const detailsOf = (found) => found.violations.map(({ rule, detail }) => [rule, detail]);
@@ -481,11 +582,11 @@ describe('the audit judges the same rule at the first parent of each commit (A-0
     assert.notEqual(m1, squashed);
   });
 
-  test('the erratum of a merge commit is judged with the approvals of the head of the pull request only', () => {
-    const s = acted('w22-accept-with-owners', `${OWNERS}approval-covers: change\n`);
+  test('an erratum of a merge commit is met by the carried approval', () => {
+    const s = acted('r01-erratum', `${OWNERS}approval-covers: change\n`, { after: 1 });
     s.checkout('main');
     const merged = s.merge('feature', {}, 'Merge pull request #7 from a/feature');
-    const found = audit(s.dir, merged, { from: s.base, evidence: evidenceOf(merged, { head: s.head, reviews: [approvedAt(1002, s.approved)] }) });
+    const found = audit(s.dir, merged, { from: s.base, evidence: evidenceOf(merged, { head: s.head, reviews: [approvedAt(1002, s.approved)], started: '2026-11-07T00:00:00Z' }) });
     assert.deepEqual(detailsOf(found), []);
   });
 });

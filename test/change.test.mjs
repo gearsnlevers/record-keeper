@@ -69,7 +69,16 @@ function buildRepo(dir, list) {
     if (c.parent === 'ahead') stream.push(commitStream(`h${i}`, after), commitStream(`b${i}`, before, `h${i}`));
     else if (c.parent === 'none') stream.push(commitStream(`b${i}`, before), commitStream(`h${i}`, after));
     else if (c.parent === 'same') stream.push(commitStream(`b${i}`, before), commitStream(`h${i}`, before, `b${i}`));
-    else stream.push(commitStream(`b${i}`, before), commitStream(`h${i}`, after, `b${i}`));
+    else {
+      // the commits of the pull request between the base and the head, each as the changes that make its tree from the tree of the base
+      stream.push(commitStream(`b${i}`, before));
+      let parent = `b${i}`;
+      (c.between ?? []).forEach((changes, k) => {
+        stream.push(commitStream(`m${i}_${k}`, applyChanges(before, changes), parent));
+        parent = `m${i}_${k}`;
+      });
+      stream.push(commitStream(`h${i}`, after, parent));
+    }
   });
   git(dir, ['fast-import', '--quiet'], Buffer.concat(stream));
 }
@@ -79,7 +88,7 @@ const withDetail = (rule) => /^(?:P-0[2-7]|P-1[0-8]|T-0[23])$/.test(rule);
 const shownProblem = ({ file, rule, detail }) => ({ file, rule, ...(withDetail(rule) && detail ? { detail } : {}) });
 const shownSetting = ({ line, rule, detail }) => ({ line: line ?? null, rule, ...(detail ? { detail } : {}) });
 /** What a case gives besides the two commits: the issues and pull requests that exist, since when the head was seen, and now. */
-const optionsOf = (c) => ({ cases: c.cases, since: c.since === undefined ? undefined : Date.parse(c.since), now: Date.parse(c.now ?? '2026-11-10T00:00:00Z') });
+const optionsOf = (c) => ({ cases: c.cases, since: c.since === undefined ? undefined : Date.parse(c.since), sinceChange: c.sinceChange === undefined ? undefined : Date.parse(c.sinceChange), now: Date.parse(c.now ?? '2026-11-10T00:00:00Z') });
 const shown = (got) => ({ settings: got.settings.map(shownSetting), problems: got.problems.map(shownProblem), acts: got.acts });
 
 let big;
@@ -94,7 +103,9 @@ describe('the cases of the page', () => {
     test(`${c.id}: ${rules.length === 0 ? 'nothing' : rules.join(' ')}`, () => {
       const got = checkChange(big, `b${i}`, `h${i}`, optionsOf(c));
       assert.deepEqual(shown(got), c.expect, c.note);
-      assert.deepEqual(got.needs, { cases: c.needs?.cases ?? [], clock: c.needs?.clock ?? false }, c.note);
+      // `sameChange` names, by position, the commits of `between` that `needs` must name
+      const named = (c.needs?.sameChange ?? []).map((k) => git(big, ['rev-parse', `m${i}_${k}`]).toString('utf8').trim()).sort();
+      assert.deepEqual(got.needs, { cases: c.needs?.cases ?? [], clock: c.needs?.clock ?? false, ...(named.length > 0 ? { sameChange: named } : {}) }, c.note);
     });
   });
 

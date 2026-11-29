@@ -289,12 +289,12 @@ describe('the commands', () => {
   });
 });
 
-describe('the approvals that are carried (the cases k01 to k17)', () => {
-  const group = cases.filter((c) => /^k\d\d-/.test(c.id));
+describe('the approvals that are carried (the cases k01 to k17, with k12a and k12b)', () => {
+  const group = cases.filter((c) => /^k\d\d[ab]?-/.test(c.id));
   const violationsOf = (c) => c.expect.plan.run.violations;
 
   test('the group is there, and shows both outcomes: no violation for a merge commit whose approved commit is in the history, A-03 otherwise', () => {
-    assert.ok(group.length >= 17, `${group.length} cases`);
+    assert.ok(group.length >= 19, `${group.length} cases`);
     assert.ok(group.some((c) => violationsOf(c) === 0));
     assert.ok(group.some((c) => violationsOf(c) > 0));
     assert.equal(violationsOf(cases.find((c) => c.id === 'k01-a-merge-commit-carries-the-approval')), 0);
@@ -310,10 +310,10 @@ describe('the approvals that are carried (the cases k01 to k17)', () => {
     assert.deepEqual(carried.commits.slice(1), plain.commits.slice(1));
   });
 
-  test('every case of the group is a violation of A-03 or none', () => {
+  test('every case of the group is a violation of A-03 or none, but the one of the clock, which is P-13', () => {
     for (const c of group) {
       const rules = new Set(c.expect.plan.issues.map(({ title }) => /\[(A-\d\d|P-\d\d)\]/.exec(title)?.[1]));
-      assert.ok([...rules].every((rule) => rule === 'A-03'), `${c.id}: ${[...rules]}`);
+      assert.ok([...rules].every((rule) => rule === (c.id.startsWith('k12b-') ? 'P-13' : 'A-03')), `${c.id}: ${[...rules]}`);
     }
   });
 });
