@@ -15,3 +15,4 @@ The protocol has a generation, and a seal names the generation it was made under
 | # | Title | Status |
 | - | - | - |
 | 0001 | [Accepted records are sealed and change only by supersession or an approved erratum](0001-accepted-records-are-sealed-and-change-only-by-supersession-or-erratum.md) | accepted |
+| 0002 | [An approval can follow the change when a repository chooses it](0002-an-approval-can-follow-the-change-when-a-repository-chooses-it.md) | proposed |
