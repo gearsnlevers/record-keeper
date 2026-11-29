@@ -86,7 +86,7 @@ describe('the histories of the page', () => {
       assert.equal(got.judged, history.expect.judged, history.note);
       assert.deepEqual(got.violations.map(at), history.expect.violations, history.note);
       assert.deepEqual(got.excused.map((violation) => ({ ...at(violation), note: { ...violation.note, case: swap(violation.note.case) } })), history.expect.excused, history.note);
-      assert.deepEqual(got.acts.map((act) => ({ commit: labelOf(ids, act.commit), kind: act.kind, path: act.path, pull: act.pull })), history.expect.acts, history.note);
+      assert.deepEqual(got.acts.map((act) => ({ commit: labelOf(ids, act.commit), kind: act.kind, path: act.path, pull: act.pull, ...(act.sameChange === undefined ? {} : { sameChange: act.sameChange.map((id) => labelOf(ids, id)).sort() }) })), history.expect.acts, history.note);
       assert.deepEqual(got.cases.map((cited) => ({ commit: labelOf(ids, cited.commit), kind: cited.kind, number: cited.number })), history.expect.cases, history.note);
       assert.equal(got.head, head);
     });

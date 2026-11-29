@@ -94,7 +94,8 @@ def audit(repo, head_rev, from_=None, since=None, evidence=None):
             found.append({'commit': cid, 'kind': 'commit', 'file': name, 'rule': 'A-03', 'detail': '%s %s: %s' % (kind, p, reason)})
         for line, rule, detail in res['settings']: found.append({'commit': cid, 'kind': 'commit', 'file': None, 'rule': rule, 'detail': detail or '', 'line': line})
         for f, rule, detail in res['problems']: found.append({'commit': cid, 'kind': 'commit', 'file': f, 'rule': rule, 'detail': detail or ''})
-        for kind, p in res['acts']: acts.append({'commit': cid, 'kind': kind, 'path': p})
+        for kind, p in res['acts']:
+            acts.append({'commit': cid, 'kind': kind, 'path': p, **({'sameChange': res['needs']['sameChange']} if kind == 'erratum' and 'sameChange' in res['needs'] else {})})
         for kind, number in res['needs']['cases']: cites.append({'commit': cid, 'kind': kind, 'number': number})
 
     settings = config_ref.read_settings(repo, head)[0]

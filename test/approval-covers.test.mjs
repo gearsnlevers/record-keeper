@@ -582,11 +582,26 @@ describe('the audit judges the same rule at the first parent of each commit (A-0
     assert.notEqual(m1, squashed);
   });
 
-  test('an erratum of a merge commit is met by the carried approval', () => {
+  test('an erratum of a merge commit is met by the carried approval; the audit lists the commits of the pull request with the same change for it', () => {
     const s = acted('r01-erratum', `${OWNERS}approval-covers: change\n`, { after: 1 });
     s.checkout('main');
     const merged = s.merge('feature', {}, 'Merge pull request #7 from a/feature');
     const found = audit(s.dir, merged, { from: s.base, evidence: evidenceOf(merged, { head: s.head, reviews: [approvedAt(1002, s.approved)], started: '2026-11-07T00:00:00Z' }) });
     assert.deepEqual(detailsOf(found), []);
+    const act = found.acts.find(({ kind }) => kind === 'erratum');
+    assert.deepEqual(act.sameChange, [s.approved, s.head].sort(), 'the head of the pull request is one of them: the judged commit is the merge commit');
+    assert.deepEqual(Object.keys(act), ['commit', 'kind', 'path', 'sameChange', 'pull']);
+    const head = acted('r01-erratum', OWNERS, { after: 1 });
+    head.checkout('main');
+    const other = head.merge('feature', {}, 'Merge pull request #7 from a/feature');
+    assert.ok(audit(head.dir, other, { from: head.base }).acts.every((a) => !('sameChange' in a)), 'with head there is none');
+  });
+
+  test('a squash has no commits of its pull request in the history: no sameChange, and nothing else changes', () => {
+    const s = acted('r01-erratum', `${OWNERS}approval-covers: change\n`, { after: 1 });
+    const squashed = git(s.dir, ['commit-tree', `${s.head}^{tree}`, '-p', s.base, '-m', 'The erratum (#7)']);
+    git(s.dir, ['update-ref', 'refs/heads/main', squashed]);
+    const found = audit(s.dir, squashed, { from: s.base });
+    assert.deepEqual(found.acts.map(({ kind, sameChange }) => [kind, sameChange]), [['erratum', undefined]]);
   });
 });

@@ -30,7 +30,7 @@ def history(hid, note, commits, *, head=None, frm=None, since=None, judged, viol
 
 def v(c, rule, file=None, detail='', kind='commit', line=None): return (c, kind, file, rule, detail, line)
 def ex(c, rule, file, detail, note_file, number, case, kind='commit'): return (c, kind, file, rule, detail, None, note_file, number, case)
-def ac(c, kind, path, pull=None): return (c, kind, path, pull)
+def ac(c, kind, path, pull=None, same=None): return (c, kind, path, pull) if same is None else (c, kind, path, pull, tuple(sorted(same)))
 def cs(c, kind, number): return (c, kind, number)
 
 
@@ -90,7 +90,7 @@ def shown(result, ids):
     return dict(judged=result['judged'],
                 violations=[(to(q['commit']), q['kind'], q['file'], q['rule'], '' if q['rule'].startswith('V-') else swap(q['detail']), q.get('line')) for q in result['violations']],
                 excused=[(to(q['commit']), q['kind'], q['file'], q['rule'], '' if q['rule'].startswith('V-') else swap(q['detail']), q.get('line'), q['note']['file'], q['note']['number'], swap(q['note']['case'])) for q in result['excused']],
-                acts=[(to(a['commit']), a['kind'], a['path'], a['pull']) for a in result['acts']],
+                acts=[(to(a['commit']), a['kind'], a['path'], a['pull']) + ((tuple(sorted(to(x) for x in a['sameChange'])),) if 'sameChange' in a else ()) for a in result['acts']],
                 cases=[(to(c['commit']), c['kind'], c['number']) for c in result['cases']])
 
 
@@ -300,6 +300,26 @@ history('h57-shared-changes-allow-in-a-merge-commit-is-judged-by-the-first-paren
         head='c3', frm='c0', judged=2, acts=[ac('c3', 'settings', SETP, 9)])
 
 
+# ---- the commits of a pull request that have the same change, listed for an erratum (approval-covers: change, docs/audit-effects.md) ------------------------------
+def sl(n, status='accepted', **kw): return g1.seal_g1(rec(n, status, **kw).encode())
+def ent(n, prev_hash, prev_seal, seal, reason='Fixed a typo.', date='2026-11-08'):
+    return [f'### Erratum {n}', '', f'- date: {date}', f'- previous entry: {prev_hash}', f'- previous seal: {prev_seal}', f'- seal: {seal}', f'- reason: {reason}']
+EC1 = '- Effect 2, corrected.'
+ERRATUM = rput(2, rec(2, 'accepted', sl(2, consequences=EC1), consequences=EC1, errata=txt([ent(1, 'none', sl(2), sl(2, consequences=EC1))])))
+COVERS = lambda line: {**W, SETP: line}
+MERGE7 = 'Merge pull request #7 from a/b'
+MERGED_ERRATUM = lambda tree: [ROOT(tree), commit('b1', [ERRATUM], parents=['c0']), commit('m1', [EDIT3], parents=['c0']), commit('b2', [EDIT3], parents=['b1', 'm1']),
+                                  commit('m2', [ERRATUM], parents=['m1', 'b2'], message=MERGE7)]
+history('h60-erratum-merged-with-change-lists-the-commits-with-the-same-change', 'The settings of the first parent say approval-covers: change. An erratum is merged with a merge commit: the audit lists, with the act, the commits of the pull request that have the same change as the merge commit (b1, the commit before the merge of the base branch, and b2, the head of the pull request).',
+        MERGED_ERRATUM(COVERS('approval-covers: change\n')), head='m2', frm='c0', judged=2, acts=[ac('m2', 'erratum', f'{D}/{name(2)}', 7, same=['b1', 'b2'])])
+history('h61-the-same-with-head-lists-none', 'The same history with head in the settings of the first parent: the act has no list.', MERGED_ERRATUM(COVERS('approval-covers: head\n')), head='m2', frm='c0', judged=2, acts=[ac('m2', 'erratum', f'{D}/{name(2)}', 7)])
+history('h62-the-same-without-the-setting-lists-none', 'The same history with no settings file: the act has no list.', MERGED_ERRATUM(W), head='m2', frm='c0', judged=2, acts=[ac('m2', 'erratum', f'{D}/{name(2)}', 7)])
+history('h63-a-draft-is-not-the-change', 'The pull request has a draft of the erratum before the erratum: the draft does not have the change of the merge commit, so only the later commit is listed.',
+        [ROOT(COVERS('approval-covers: change\n')), commit('b1', [rput(2, rec(2, 'accepted', sl(2, consequences=EC1), consequences=EC1, errata=txt([ent(1, 'none', sl(2), sl(2, consequences=EC1))])).replace('- Effect 2, corrected.', '- Effect 2, drafted.'))], parents=['c0']),
+         commit('b2', [ERRATUM], parents=['b1']), commit('m2', [ERRATUM], parents=['c0', 'b2'], message=MERGE7)], head='m2', frm='c0', judged=1,
+        acts=[ac('m2', 'erratum', f'{D}/{name(2)}', 7, same=['b2'])])
+
+
 def run():
     work = tempfile.mkdtemp(prefix='audit-cases-')
     out, failed = [], 0
@@ -330,7 +350,7 @@ def run():
                                  'expect': {'judged': mine['judged'],
                                             'violations': [dict(commit=q[0], kind=q[1], file=q[2], rule=q[3], detail=q[4], **({'line': q[5]} if q[5] else {})) for q in mine['violations']],
                                             'excused': [dict(commit=q[0], kind=q[1], file=q[2], rule=q[3], detail=q[4], **({'line': q[5]} if q[5] else {}), note={'file': q[6], 'number': q[7], 'case': q[8]}) for q in mine['excused']],
-                                            'acts': [dict(commit=q[0], kind=q[1], path=q[2], pull=q[3]) for q in mine['acts']],
+                                            'acts': [dict(commit=q[0], kind=q[1], path=q[2], pull=q[3], **({'sameChange': list(q[4])} if len(q) > 4 else {})) for q in mine['acts']],
                                             'cases': [dict(commit=q[0], kind=q[1], number=q[2]) for q in mine['cases']]}})
     json.dump(doc, open(OUT, 'w'), indent=1, ensure_ascii=True)
     open(OUT, 'a').write('\n')

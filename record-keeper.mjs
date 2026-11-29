@@ -1741,7 +1741,7 @@ export function audit(repo, headRev, { from, since, evidence } = {}) {
     }
     for (const problem of result.settings) found.push({ commit: id, kind: 'commit', file: null, rule: problem.rule, detail: problem.detail ?? '', line: problem.line });
     for (const problem of result.problems) found.push({ commit: id, kind: 'commit', file: problem.file, rule: problem.rule, detail: problem.detail ?? '' });
-    for (const act of result.acts) acts.push({ commit: id, kind: act.kind, path: act.path });
+    for (const act of result.acts) acts.push({ commit: id, kind: act.kind, path: act.path, ...(act.kind === 'erratum' && result.needs.sameChange !== undefined ? { sameChange: result.needs.sameChange } : {}) });
     for (const cited of result.needs.cases) cases.push({ commit: id, kind: cited.kind, number: cited.number });
     previous = commit;
   }

@@ -1165,6 +1165,65 @@ describe('what the messages and the links look like', () => {
   });
 });
 
+describe('the start of an erratum follows the change, with approval-covers: change (docs/audit-run.md)', () => {
+  const run = (startedAt) => ({ name: 'Records integrity', app: { slug: 'github-actions' }, started_at: startedAt });
+  /** The history k11: an erratum merged with a merge commit; b2 is the head of the pull request, b1 the commit before the merge of the base branch. */
+  async function merged(id, runs, extra = {}) {
+    let s;
+    s = await scenario(id, {
+      over: (method, route) => {
+        const found = method === 'GET' ? /^\/repos\/o\/r\/commits\/([0-9a-f]+)\/check-runs$/.exec(route) : null;
+        if (!found) return undefined;
+        const label = Object.keys(s.ids).find((name) => s.ids[name] === found[1]);
+        return extra.answer?.[label] ?? { body: { total_count: 1, check_runs: runs[label] === undefined ? [] : [run(runs[label])] } };
+      },
+    });
+    return s;
+  }
+  const asked = (s) => s.server.requests.filter(({ path: route }) => route.endsWith('/check-runs')).map(({ path: route }) => Object.keys(s.ids).find((name) => route.includes(s.ids[name])));
+
+  test('the earliest first run on a commit with the same change is the start: the head ran two hours before the merge, the commit before the merge of the base branch two days before', async () => {
+    const s = await merged('k11-an-erratum-is-met-by-a-carried-approval', { b2: '2026-11-09T10:00:00Z', b1: '2026-11-07T00:00:00Z' });
+    const got = await runAudit(options(s.c, s.work, s.server, { dryRun: true }));
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(asked(s).sort(), ['b1', 'b2']);
+  });
+
+  test('without a run on that commit the start is the head, and the 48 hours fall short', async () => {
+    const s = await merged('k11-an-erratum-is-met-by-a-carried-approval', { b2: '2026-11-09T10:00:00Z' });
+    const got = await runAudit(options(s.c, s.work, s.server, { dryRun: true }));
+    assert.equal(got.code, 1);
+    assert.match(got.stderr, /\[P-13\] .*\(2h of 48h\)/);
+    assert.deepEqual(asked(s).sort(), ['b1', 'b2']);
+  });
+
+  test('a later run on that commit does not move the start', async () => {
+    const s = await merged('k11-an-erratum-is-met-by-a-carried-approval', { b2: '2026-11-09T10:00:00Z', b1: '2026-11-09T11:00:00Z' });
+    assert.match((await runAudit(options(s.c, s.work, s.server, { dryRun: true }))).stderr, /\(2h of 48h\)/);
+  });
+
+  test('a head on which the check never ran has no start, whatever the commit before it did: no clock', async () => {
+    const s = await merged('k11-an-erratum-is-met-by-a-carried-approval', { b1: '2026-11-01T00:00:00Z' });
+    const got = await runAudit(options(s.c, s.work, s.server, { dryRun: true }));
+    assert.equal(got.code, 1);
+    assert.match(got.stderr, /\[P-13\] .*\(no clock\)/);
+  });
+
+  test('with head in the settings of the first parent only the head is asked about', async () => {
+    const s = await merged('k12-an-erratum-with-head-is-not-met', { b2: '2026-11-09T10:00:00Z', b1: '2026-11-01T00:00:00Z' });
+    const got = await runAudit(options(s.c, s.work, s.server, { dryRun: true }));
+    assert.match(got.stderr, /\[P-13\] .*\(2h of 48h\)/);
+    assert.deepEqual(asked(s), ['b2']);
+  });
+
+  test('a lookup for a commit with the same change that fails ends the run', async () => {
+    const s = await merged('k11-an-erratum-is-met-by-a-carried-approval', { b2: '2026-11-09T10:00:00Z' }, { answer: { b1: { status: 500, body: {} } } });
+    const got = await runAudit(options(s.c, s.work, s.server, { dryRun: true }));
+    assert.equal(got.code, 2);
+    assert.match(got.stderr, /^Records audit could not run: GET \/repos\/o\/r\/commits\/[0-9a-f]{40}\/check-runs\?[^ ]+ answered 500\n$/);
+  });
+});
+
 describe('the push, to the end', () => {
   test('three attempts are made, no more and no fewer', async () => {
     const s = await scenario('b02-no-owner-approved');
