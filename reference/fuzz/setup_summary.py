@@ -23,10 +23,10 @@ for path in sorted(glob.glob(os.path.join(dir_, 'cmp-*.txt'))):
         print(text)
 
 # What a run must have reached: every finding, every topic that is checked and every topic that is not, every state of every part of the input, both sides of every limit.
-CODES = ['audit-dead', 'check-not-required', 'check-not-strict', 'bypass-always', 'codeowners-missing', 'codeowners-uncovered', 'owners-few', 'owner-mismatch', 'managed-differs', 'block-unusable', 'manifest-unreadable', 'pin-missing', 'pin-unusable',
+CODES = ['audit-dead', 'check-not-required', 'check-not-strict', 'bypass-always', 'pull-request-target-blocked', 'codeowners-missing', 'codeowners-uncovered', 'owners-few', 'owner-mismatch', 'managed-differs', 'block-unusable', 'manifest-unreadable', 'pin-missing', 'pin-unusable',
          'settings-missing', 'settings-unusable', 'secret-not-set', 'audit-workflow-missing', 'audit-record-unreadable', 'audit-record-future', 'single-owner', 'audit-not-yet', 'not-checked']
-TOPICS = ['github', 'repository', 'rules', 'branch protection', 'strict', 'bypass', 'accounts', 'codeowners', 'release', 'secret', 'audit', 'age']
-PASSED = ['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'pin', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit']
+TOPICS = ['github', 'repository', 'rules', 'branch protection', 'strict', 'bypass', 'actions policy', 'accounts', 'codeowners', 'release', 'secret', 'audit', 'age']
+PASSED = ['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'actions-policy', 'pin', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit']
 PATHS = ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml']
 REASONS = ['a pattern longer than 300 characters', 'a pattern that starts with !', 'a pattern with \\, [, ] or ?', 'a pattern with no name', 'a pattern with an empty part', 'a pattern with more than 12 parts', 'a pattern with ** inside a name',
            'an owner that is not @name, @org/team or an e-mail address']
@@ -40,7 +40,7 @@ WANTED += ['file not in the tree', 'file absent', 'file not a file', 'file with 
 WANTED += ['block not in the tree', 'block file absent', 'block file other', 'block file large', 'block no markers', 'block with another digest', 'block with another size', 'block as released', 'release has a block', 'release has no block']
 WANTED += ['block refused ' + why for why in ['partial-line', 'begin-without-end', 'end-without-begin', 'reversed', 'doubled']]
 WANTED += ['auditWorkflow file', 'auditWorkflow absent', 'auditWorkflow other', 'repo ok', 'repo not ok', 'rules ok', 'rules not ok', 'rules requiring 0', 'rules requiring 1', 'rules requiring 2 or more', 'rules entries 0', 'rules entries some']
-WANTED += ['not looked at bypass', 'not looked at own', 'not looked at secret', 'approvals 1, not a pull request: silent', 'approvals 1, pull request, base absent: said', 'approvals 1, pull request, base not-read: silent',
+WANTED += ['not looked at bypass', 'not looked at own', 'not looked at secret', 'not looked at actions policy', 'approvals 1, not a pull request: silent', 'approvals 1, pull request, base absent: said', 'approvals 1, pull request, base not-read: silent',
            'approvals 1, pull request, base other approvals: said', 'approvals 1, pull request, base same owners: silent', 'approvals 1, pull request, base other owners: said']
 WANTED += ['secret, event pull_request, secretSet %s: not looked at' % value for value in (True, False, None)]
 WANTED += ['secret, event %s, secretSet True: found fine' % event for event in ('schedule', 'workflow_dispatch', None)] + ['secret, event %s, secretSet False: not-set' % event for event in ('schedule', 'workflow_dispatch', None)]
@@ -53,6 +53,9 @@ WANTED += ['check-not-required notice, head pin read', 'check-not-required notic
 WANTED += ['lastRun not ok', 'lastRun unreadable', 'lastRun absent', 'lastRun record', 'record at not a time', 'record at in the future', 'record at exactly 5 minutes ahead', 'record at ahead within 5 minutes', 'record at dead',
            'record at exactly 48 hours', 'record at alive', 'age not read', 'age not ok', 'age none', 'age not a time', 'age dead', 'age exactly 48 hours', 'age young']
 WANTED += ['account not read', 'account not ok', 'account none', 'account same', 'account same but for the capitals', 'account another login', 'no finding', 'more than 5 findings', 'an error', 'two errors']
+WANTED += ['repo public True', 'repo public False', 'repo public left out', 'triggers left out', 'trigger absent', 'trigger other', 'trigger unreadable', 'trigger target', 'trigger none', 'several workflows start on the event', 'asked about the policies',
+           'policies left out', 'policies ok', 'policies refused', 'policies failed', 'policies list empty', 'policies list disabled', 'policies list evaluate', 'policies list active', 'policies list active+disabled+evaluate', 'policies list active+evaluate',
+           'policies list disabled+evaluate', 'policies list active+disabled', 'trigger text target', 'trigger text none', 'trigger text unreadable']
 WANTED += ['utc time', 'utc not a time', 'codeowners file with no rules', 'codeowners file with some rules', 'codeowners file with rules and unreadable lines', 'codeowners with carriage returns']
 WANTED += ['codeowners unreadable: ' + reason for reason in REASONS]
 WANTED += ['pattern anchored', 'pattern not anchored', 'pattern folder', 'pattern wild last part', 'pattern with **', 'pattern ending in **', 'pattern starting with **', 'pattern with no owner', 'pattern with several owners', 'owner team', 'owner email',

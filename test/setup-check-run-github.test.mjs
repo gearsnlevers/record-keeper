@@ -7,7 +7,7 @@ import path from 'node:path';
 import test, { after, describe } from 'node:test';
 import { runCli } from '../setup-check.mjs';
 import {
-  CHECK, COMMIT, FILES, NOW, REQUIRES, SECRET, TOKEN, actions, branchByProtection, branchByRuleset, check, cleanUp, commitOf, folder, guardedFetch, hoursAgo, installed, lastRunText, others, reads, releaseOf, requiring, ruleset, serve, tree, healthy, write,
+  CHECK, COMMIT, EVENTS, FILES, INTEGRITY, NOW, REQUIRES, SECRET, TOKEN, actions, branchByProtection, branchByRuleset, check, cleanUp, commitOf, folder, guardedFetch, hoursAgo, installed, lastRunText, others, reads, releaseOf, requiring, ruleset, serve, tree, healthy, write, policyOf,
 } from './setup-check-world.mjs';
 
 after(cleanUp);
@@ -925,6 +925,241 @@ describe('the record of the last run of the audit', () => {
     assert.equal(failed.state.requests.some((request) => request.path.endsWith('/commits')), false, 'a read that failed is not a record that is not there');
     const noBranch = await world((s) => { s.lastRun = null; s.commits = [commitOf(hoursAgo(1))]; });
     assert.equal((await check(noBranch.state, noBranch.dir)).found[0].startsWith('audit-not-yet'), true);
+  });
+});
+
+const root = new URL('..', import.meta.url).pathname;
+/** The working tree of an installation whose integrity workflow is the real one: it starts on pull_request_target. */
+const withIntegrity = (extra = {}) => tree({ ...installed(), [INTEGRITY]: fs.readFileSync(path.join(root, 'templates/workflows/records-integrity.yml'), 'utf8'), ...extra });
+const POLICIES = 'GET /repos/example/repo/actions/policies?has_parents=true&per_page=100';
+
+describe('the Actions policies of a public repository whose integrity workflow starts on pull_request_target', () => {
+  /** A world with the policies that the test gives, and a tree with the real integrity workflow. */
+  async function policed(policies, change) {
+    const state = healthy();
+    state.policies = policies;
+    if (change) change(state);
+    await serve(state);
+    return { state, dir: withIntegrity() };
+  }
+  const asked = (state) => state.requests.filter((request) => request.path.endsWith('/actions/policies') || request.path.includes('/actions/policies/'));
+
+  test('one request for the list, after the rules and before the owners, with the version of the API that has the policies and no other request with it', async () => {
+    const { state, dir } = await policed([policyOf(21201, { include: [INTEGRITY, '.github/workflows/records-setup-check.yml'] })]);
+    const got = await check(state, dir);
+    assert.equal(got.code, 0);
+    assert.deepEqual(got.found, []);
+    assert.deepEqual(got.report.passed, ['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'actions-policy', 'pin', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit']);
+    assert.deepEqual(reads(state).slice(0, 6), [
+      'GET /repos/example/repo',
+      'GET /repos/example/repo/rules/branches/main?per_page=100',
+      'GET /repos/example/repo/branches/main',
+      'GET /repos/example/repo/rulesets/4101',
+      `${POLICIES}`,
+      'GET /user/1001',
+    ]);
+    const policy = asked(state);
+    assert.equal(policy.length, 1, 'the policies are not read one by one');
+    assert.equal(policy[0].apiVersion, '2026-03-10');
+    assert.equal(policy[0].authorization, `Bearer ${TOKEN}`);
+    assert.equal(policy[0].accept, 'application/vnd.github+json');
+    assert.equal(policy[0].userAgent, 'record-keeper-setup-check');
+    for (const request of state.requests.filter((item) => item !== policy[0])) assert.equal(request.apiVersion, '2022-11-28', request.path);
+  });
+
+  test('the list has no conditions and no rules, and the check does not need them: a policy for another workflow is still an active policy', async () => {
+    const { state, dir } = await policed([policyOf(7, { include: ['.github/workflows/other.yml'], events: ['push'] })]);
+    const got = await check(state, dir);
+    assert.deepEqual(got.found, []);
+    assert.ok(got.report.passed.includes('actions-policy'));
+    assert.ok(!JSON.stringify(state.requests).includes('policies/7'));
+  });
+
+  test('no policy at all: the finding, a warning that does not fail the run, with the annotation of Actions', async () => {
+    const { state, dir } = await policed([]);
+    const got = await check(state, dir);
+    assert.equal(got.code, 0);
+    assert.deepEqual(got.found, [`pull-request-target-blocked ${INTEGRITY}`]);
+    assert.equal(got.report.findings[0].severity, 'warning');
+    assert.ok(!got.report.passed.includes('actions-policy'));
+    const plain = await check(state, dir, { json: false });
+    assert.match(plain.stdout, /^::warning title=pull-request-target-blocked::GitHub blocks the event pull_request_target in a public repository that has no active Actions policy, and this repository has none, so \.github\/workflows\/records-integrity\.yml cannot start\. /m);
+    assert.match(plain.stdout, /setup check: 0 errors, 1 warning, 0 notices\n$/);
+  });
+
+  test('only disabled policies: the same finding; a policy in evaluate mode: nothing is said, and it is looked at', async () => {
+    const disabled = await policed([policyOf(7, { enforcement: 'disabled' }), policyOf(9, { enforcement: 'disabled' })]);
+    assert.deepEqual((await check(disabled.state, disabled.dir)).found, [`pull-request-target-blocked ${INTEGRITY}`]);
+    const evaluating = await policed([policyOf(7, { enforcement: 'evaluate' })]);
+    const got = await check(evaluating.state, evaluating.dir);
+    assert.deepEqual(got.found, []);
+    assert.deepEqual(got.report.notLookedAt.map((item) => [item.topic, item.why]), [['actions policy', 'policy 7 is in evaluate mode']]);
+    assert.ok(!got.report.passed.includes('actions-policy'));
+  });
+
+  test('a repository that is not public is not asked, and neither is one that does not say, and neither is a repository with no such workflow', async () => {
+    for (const change of [(s) => { s.private = true; }, (s) => { s.private = true; s.visibility = 'internal'; }, (s) => { s.private = true; s.visibility = 'private'; }, (s) => { s.visibility = 'private'; }, (s) => { delete s.private; }]) {
+      const { state, dir } = await policed([], change);
+      const got = await check(state, dir);
+      assert.deepEqual(asked(state), []);
+      assert.ok(!got.found.some((line) => line.startsWith('pull-request-target-blocked')), got.found.join('|'));
+      assert.ok(!got.report.passed.includes('actions-policy'));
+      assert.deepEqual(got.report.notLookedAt, []);
+    }
+    const open = await policed([], (s) => { s.visibility = 'public'; });
+    assert.deepEqual((await check(open.state, open.dir)).found, [`pull-request-target-blocked ${INTEGRITY}`]);
+    const none = healthy();
+    none.policies = [];
+    await serve(none);
+    const got = await check(none, tree());
+    assert.deepEqual(asked(none), []);
+    assert.deepEqual(got.found, []);
+  });
+
+  test('a repository that could not be read, and --local: nothing is asked about the policies', async () => {
+    const { state, dir } = await policed([]);
+    state.fault = (entry) => (entry.path === '/repos/example/repo' ? { status: 502 } : undefined);
+    const failed = await check(state, dir);
+    assert.deepEqual(asked(state), []);
+    assert.ok(failed.found.some((line) => line.startsWith('not-checked repository')));
+    const local = await policed([]);
+    await check(local.state, local.dir, { argv: ['--local'] });
+    assert.deepEqual(local.state.requests, []);
+  });
+
+  for (const status of [401, 403, 404, 422]) {
+    test(`a ${status} for the list is a refusal: not looked at, no notice, no finding, no pass, and the run is silent in Actions`, async () => {
+      const { state, dir } = await policed([policyOf(7)], (s) => { s.fault = (entry) => (entry.path.endsWith('/actions/policies') ? { status, body: { message: 'Resource not accessible by integration' } } : undefined); });
+      const got = await check(state, dir);
+      assert.equal(got.code, 0, got.stderr);
+      assert.deepEqual(got.found, []);
+      assert.deepEqual(got.report.notLookedAt.map((item) => item.topic), ['actions policy']);
+      assert.equal(got.report.notLookedAt[0].why, `${POLICIES} answered ${status}`);
+      assert.ok(!got.report.passed.includes('actions-policy'));
+      assert.equal(asked(state).length, 1, 'a refusal is not repeated');
+      const quiet = await check(state, dir, { json: false });
+      assert.equal(quiet.stdout, 'setup check: 0 errors, 0 warnings, 0 notices\n');
+    });
+  }
+
+  test('the headers of the limit of requests make a 403 a failure and nothing else one: a 404 or a 401 that carries them is still a refusal', async () => {
+    for (const status of [401, 404, 422]) {
+      const { state, dir } = await policed([policyOf(7)], (s) => { s.fault = (entry) => (entry.path.endsWith('/actions/policies') ? { status, body: { message: 'x' }, headers: { 'x-ratelimit-remaining': '0', 'retry-after': '30' } } : undefined); });
+      const got = await check(state, dir);
+      assert.deepEqual(got.found, [], String(status));
+      assert.deepEqual(got.report.notLookedAt.map((item) => item.topic), ['actions policy']);
+    }
+  });
+
+  test('a repository that has no such endpoint is the same as a refusal', async () => {
+    const { state, dir } = await policed(null);
+    const got = await check(state, dir);
+    assert.deepEqual(got.found, []);
+    assert.deepEqual(got.report.notLookedAt.map((item) => item.topic), ['actions policy']);
+  });
+
+  for (const [what, fault, pattern] of [
+    ['a 500, three times', { status: 500, body: { message: 'Server Error' } }, /answered 500/],
+    ['a 400, which is what a version of the API that does not exist gets', { status: 400, body: { message: 'Not supported' } }, /answered 400/],
+    ['a 429', { status: 429, body: { message: 'slow down' } }, /answered 429/],
+    ['a 302', { status: 302, body: '', headers: { location: 'http://127.0.0.1:9/elsewhere' } }, /answered 302/],
+    ['a 403 that says the limit is used up', { status: 403, body: { message: 'rate limit' }, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1795003300' } }, /answered 403: the rate limit is used up/],
+    ['a 403 that asks to wait', { status: 403, body: { message: 'secondary rate limit' }, headers: { 'retry-after': '30' } }, /answered 403: GitHub asks to wait/],
+    ['an answer that is not JSON', { status: 200, body: 'not json' }, /is not JSON/],
+  ]) {
+    test(`${what} is a failure and not a refusal: a notice that says so, no finding and no pass`, async () => {
+      const { state, dir } = await policed([policyOf(7)], (s) => { s.fault = (entry) => (entry.path.endsWith('/actions/policies') ? fault : undefined); });
+      const got = await check(state, dir);
+      assert.equal(got.code, 0);
+      const notices = got.report.findings.filter((finding) => finding.code === 'not-checked' && finding.detail.startsWith('actions policy: '));
+      assert.equal(notices.length, 1, got.found.join(' | '));
+      assert.match(notices[0].detail, pattern);
+      assert.deepEqual(got.report.findings.filter((finding) => finding.severity !== 'notice'), []);
+      assert.deepEqual(got.report.notLookedAt, []);
+      assert.ok(!got.report.passed.includes('actions-policy'));
+      assert.ok(!got.asked.some((url) => !url.startsWith(state.url)), 'a redirect is never followed');
+    });
+  }
+
+  test('a server error that goes away is repeated like every other read', async () => {
+    const { state, dir } = await policed([policyOf(7)]);
+    let failures = 0;
+    state.fault = (entry) => (entry.path.endsWith('/actions/policies') && failures++ < 2 ? { status: 502 } : undefined);
+    const got = await check(state, dir);
+    assert.deepEqual(got.found, []);
+    assert.equal(asked(state).length, 3);
+    assert.ok(got.report.passed.includes('actions-policy'));
+  });
+
+  test('an answer that is not what the check needs is a failure: a notice', async () => {
+    for (const body of [[], { policies: {} }, { total_count: 1 }, { policies: [null] }, { policies: [{ id: 0, enforcement: 'active' }] }, { policies: [{ id: '7', enforcement: 'active' }] }, { policies: [{ id: 7, enforcement: 'paused' }] }, { policies: [{ id: 7 }] }, null]) {
+      const { state, dir } = await policed([policyOf(7)], (s) => { s.fault = (entry) => (entry.path.endsWith('/actions/policies') ? { status: 200, body } : undefined); });
+      const got = await check(state, dir);
+      assert.deepEqual(got.found, ['not-checked actions policy: the answer about the Actions policies is not what the check needs'], JSON.stringify(body));
+    }
+  });
+
+  test('the list is read page after page, and one policy that is active is enough wherever it stands', async () => {
+    const many = [...Array.from({ length: 4 }, (_, n) => policyOf(100 + n, { enforcement: 'disabled' })), policyOf(300)];
+    const { state, dir } = await policed(many, (s) => { s.pageSize = 2; });
+    const got = await check(state, dir);
+    assert.deepEqual(got.found, []);
+    assert.equal(asked(state).length, 3);
+    assert.ok(got.report.passed.includes('actions-policy'));
+    const none = await policed(many.map((policy) => ({ ...policy, enforcement: 'disabled' })), (s) => { s.pageSize = 2; });
+    assert.deepEqual((await check(none.state, none.dir)).found, [`pull-request-target-blocked ${INTEGRITY}`]);
+    assert.equal(asked(none.state).length, 3);
+  });
+
+  test('more than five pages of policies are a failure: a notice', async () => {
+    const many = Array.from({ length: 12 }, (_, n) => policyOf(100 + n, { enforcement: 'disabled' }));
+    const { state, dir } = await policed(many, (s) => { s.pageSize = 2; });
+    const got = await check(state, dir);
+    assert.deepEqual(got.found, ['not-checked actions policy: more than 5 pages of Actions policies']);
+  });
+
+  // a list that never ends is stopped by the timeout of the test: a program that follows it for ever fails the test and does not hang it
+  test('a list that points back to a page that was read is a failure, and so is a long name of a repository in a message that is cut', { timeout: 20000 }, async () => {
+    const { state, dir } = await policed([policyOf(7)]);
+    state.fault = (entry) => (entry.path.endsWith('/actions/policies') ? { status: 200, body: { policies: [{ id: 7, enforcement: 'disabled' }] }, headers: { link: `<${state.url}${entry.raw}${entry.search}>; rel="next"` } } : undefined);
+    const got = await check(state, dir);
+    assert.deepEqual(got.found, ['not-checked actions policy: the link to the next page goes back to a page that was read']);
+    assert.equal(asked(state).length, 1);
+    // a second page that points back to itself
+    const second = await policed([policyOf(7)]);
+    second.state.fault = (entry) => (entry.path.endsWith('/actions/policies')
+      ? { status: 200, body: { policies: [{ id: 7, enforcement: 'disabled' }] }, headers: { link: `<${second.state.url}${entry.raw}?has_parents=true&per_page=100&page=2>; rel="next"` } } : undefined);
+    assert.deepEqual((await check(second.state, second.dir)).found, ['not-checked actions policy: the link to the next page goes back to a page that was read']);
+    assert.equal(asked(second.state).length, 2);
+    // the name of the repository may be 201 characters, and a message says no more than 120 of the address
+    const long = `${'a'.repeat(100)}/${'b'.repeat(100)}`;
+    const other = healthy();
+    other.repo = long;
+    other.source = 'example/kit';
+    other.rules = [...others(4101, long), requiring(4101, { repo: long })];
+    other.rulesets = new Map([[4101, ruleset(4101, { repo: long })]]);
+    other.policies = [];
+    other.fault = (entry) => (entry.path.endsWith('/actions/policies') ? { status: 403 } : undefined);
+    await serve(other);
+    const refused = await check(other, withIntegrity(), { argv: ['--repo', long] });
+    const route = `/repos/${long}/actions/policies?has_parents=true&per_page=100`;
+    assert.ok(route.length > 120);
+    assert.deepEqual(refused.report.notLookedAt.map((item) => item.why), [`GET ${route.slice(0, 120)} answered 403`]);
+  });
+
+  test('the token goes only to the API, and the secret of the updater is never sent', async () => {
+    const { state, dir } = await policed([policyOf(7)]);
+    const got = await check(state, dir, { env: { RECORD_KEEPER_TOKEN: SECRET }, json: false });
+    assert.equal(got.code, 0);
+    for (const request of state.requests) assert.ok(!JSON.stringify(request.headers).includes(SECRET));
+    assert.ok(got.asked.every((url) => url.startsWith(state.url)));
+  });
+
+  test('a pull request is told the finding too, and the events of a workflow are not asked about', async () => {
+    const { state, dir } = await policed([]);
+    const got = await check(state, dir, { env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_BASE_REF: 'main' } });
+    assert.deepEqual(got.found, [`pull-request-target-blocked ${INTEGRITY}`]);
+    assert.equal(EVENTS.length, 36);
   });
 });
 

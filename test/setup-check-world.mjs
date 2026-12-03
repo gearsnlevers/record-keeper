@@ -90,6 +90,32 @@ export const commitOf = (date) => ({
   commit: { author: { name: 'A Person', email: 'a@example.com', date }, committer: { name: 'A Person', email: 'a@example.com', date }, message: 'Add the audit', tree: { sha: COMMIT }, comment_count: 0 },
   parents: [],
 });
+/**
+ * The 36 events that an Actions policy may allow (the enum of `restrict_action_events` in the description of the REST API for the version 2026-03-10), written out here and
+ * not read from anywhere, so that a test of the check does not agree with itself.
+ */
+export const EVENTS = ['branch_protection_rule', 'check_run', 'check_suite', 'create', 'delete', 'deployment', 'deployment_status', 'discussion', 'discussion_comment', 'fork', 'gollum', 'image_version', 'issue_comment',
+  'issues', 'label', 'merge_group', 'milestone', 'page_build', 'project', 'project_card', 'project_column', 'public', 'pull_request', 'pull_request_review', 'pull_request_review_comment',
+  'pull_request_target', 'push', 'registry_package', 'release', 'repository_dispatch', 'schedule', 'status', 'watch', 'workflow_call', 'workflow_dispatch', 'workflow_run'];
+export const INTEGRITY = '.github/workflows/records-integrity.yml';
+/** A policy of a repository as `GET /repos/{repo}/actions/policies/{id}` gives it (read once from GitHub, with made-up names and numbers). The list gives it without `conditions` and `rules`. */
+export const policyOf = (id, options = {}) => {
+  const { name = `policy ${id}`, enforcement = 'active', include = [INTEGRITY], exclude = [], events = EVENTS, repo = 'example/repo', conditions, rules } = options;
+  return {
+    id,
+    name,
+    target: 'actions',
+    source_type: 'Repository',
+    source: repo,
+    enforcement,
+    conditions: conditions === undefined ? { workflow_path: { exclude, include } } : conditions,
+    rules: rules === undefined ? [{ type: 'restrict_action_events', parameters: { allowed_events: events } }] : rules,
+    node_id: `MDE0OkFjdGlvbnNSdWxlc2V0${id}`,
+    created_at: '2026-12-03T07:27:20.187-07:00',
+    updated_at: '2026-12-03T07:27:20.338-07:00',
+    _links: { self: { href: `https://api.github.com/repos/${repo}/actions/policies/${id}` }, html: { href: `https://github.com/${repo}/settings/actions/rules/${id}` } },
+  };
+};
 export const lastRunText = (at, extra = {}) => `${JSON.stringify({ at, head: 'b2'.repeat(20), from: 'c3'.repeat(20), judged: 19, violations: 0, excused: 0, ...extra })}\n`;
 export const hoursAgo = (hours) => new Date(NOW - hours * 3600 * 1000).toISOString().replace('.000Z', 'Z');
 
@@ -99,8 +125,9 @@ export const FILES = {
   '.claude/skills/record-a-decision/SKILL.md': '---\nname: record-a-decision\n---\nthe skill, 1\n',
   '.github/record-keeper/record-keeper.mjs': '// rules 1\n',
   '.github/record-keeper/setup-check.mjs': '// setup check 1\n',
-  '.github/workflows/records-audit.yml': 'name: Records audit\n',
-  '.github/workflows/records-setup-check.yml': 'name: Records setup check\n',
+  // a workflow file has an `on:`, and neither of these starts on pull_request_target: the setup check reads the triggers of the workflows of the kit
+  '.github/workflows/records-audit.yml': 'name: Records audit\non:\n  workflow_dispatch:\n',
+  '.github/workflows/records-setup-check.yml': 'name: Records setup check\non:\n  workflow_dispatch:\n',
 };
 /** The block of the release v1.0.0 (the text between the markers, the markers included), and the AGENTS.md of a repository that adopted it, with text of its own around it. */
 export const BLOCK = '<!-- record-keeper:begin -->\nrule one\n<!-- record-keeper:end -->';
@@ -129,6 +156,9 @@ export function healthy() {
     rulesets: new Map([[4101, ruleset(4101)]]),
     branchBody: branchByRuleset(),
     users: new Map([[1001, 'alice'], [1002, 'Bob']]),
+    private: false,
+    visibility: undefined,
+    policies: null,
     lastRun: lastRunText(hoursAgo(3)),
     settingsAt: new Map(),
     pinAt: new Map(),
@@ -209,10 +239,19 @@ function route(state, entry, origin) {
   if (method !== 'GET') return { status: 405, body: { message: 'Method Not Allowed' } };
   const repo = `/repos/${state.repo}`;
   const source = `/repos/${state.source}`;
-  if (where === repo) return { body: { id: 1, name: 'repo', full_name: state.repo, private: false, default_branch: state.branch, permissions: undefined } };
+  if (where === repo) return { body: { id: 1, name: 'repo', full_name: state.repo, private: state.private, ...(state.visibility === undefined ? {} : { visibility: state.visibility }), default_branch: state.branch, permissions: undefined } };
+  // the Actions policies: `state.policies` is null where the repository has no such endpoint (a 404), or a list of policies as `policyOf` makes them; the list leaves out the conditions and the rules
+  if (where === `${repo}/actions/policies`) {
+    if (state.policies === null) return undefined;
+    const items = state.policies.map(({ conditions, rules, ...item }) => item);
+    const page = paged(items, entry, origin, state.pageSize);
+    return { body: { total_count: items.length, policies: page.body }, headers: page.headers };
+  }
+  let found = new RegExp(`^${repo}/actions/policies/(\\d+)$`).exec(where);
+  if (found) return state.policies?.some((policy) => policy.id === Number(found[1])) ? { body: state.policies.find((policy) => policy.id === Number(found[1])) } : undefined;
   if (where === `${repo}/rules/branches/${state.branch}`) return paged(state.rules, entry, origin, state.pageSize);
   if (where === `${repo}/branches/${state.branch}`) return { body: state.branchBody };
-  let found = new RegExp(`^${repo}/rulesets/(\\d+)$`).exec(where);
+  found = new RegExp(`^${repo}/rulesets/(\\d+)$`).exec(where);
   if (found) return state.rulesets.has(Number(found[1])) ? { body: state.rulesets.get(Number(found[1])) } : undefined;
   found = /^\/user\/(\d+)$/.exec(where);
   if (found) return state.users.has(Number(found[1])) ? { body: { login: state.users.get(Number(found[1])), id: Number(found[1]), type: 'User', site_admin: false } } : undefined;
