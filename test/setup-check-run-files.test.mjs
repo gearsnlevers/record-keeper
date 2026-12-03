@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { runCli } from '../setup-check.mjs';
 import { renderPin } from '../updater.mjs';
 import {
-  AGENTS, BLOCK, COMMIT, FILES, NOW, REQUIRES, actions, check, cleanUp, folder, healthy, installed, releaseOf, reads, serve, tree, write,
+  AGENTS, BLOCK, COMMIT, FILES, INTEGRITY, NOW, REQUIRES, actions, check, cleanUp, folder, healthy, installed, releaseOf, reads, serve, tree, write,
 } from './setup-check-world.mjs';
 
 after(cleanUp);
@@ -479,6 +479,84 @@ describe('the environment that the workflow gives', () => {
     assert.equal(JSON.parse(early.stdout).at, '2020-01-02T00:00:00Z');
     const late = await runCli(['--repo', state.repo, '--root', dir, '--json', '--now', '2020-01-03T00:00:01Z'], actions(state), { fetch: globalThis.fetch });
     assert.deepEqual(JSON.parse(late.stdout).findings.map((finding) => finding.code), ['audit-dead']);
+  });
+});
+
+describe('the workflows of the kit: what each state of each file says about pull_request_target', () => {
+  const WORKFLOWS = ['records-integrity.yml', 'records-audit.yml', 'records-setup-check.yml', 'records-updater.yml'].map((name) => `.github/workflows/${name}`);
+  const TARGET = 'name: x\non:\n  pull_request_target:\n    types: [opened]\n';
+  const topics = (got) => got.report.notLookedAt.filter((item) => item.topic === 'actions policy');
+  /** A repository that has no policy, with one of the workflows of the kit in the state that `content` says. */
+  async function with1(file, content) {
+    const state = healthy();
+    state.policies = [];
+    await serve(state);
+    const dir = tree({ ...installed(), [file]: typeof content === 'function' ? null : content });
+    if (typeof content === 'function') content(dir, file);
+    return { state, got: await check(state, dir) };
+  }
+  const policies = (state) => state.requests.filter((request) => request.path.endsWith('/actions/policies')).length;
+
+  for (const file of WORKFLOWS) {
+    test(`${file}: a workflow that starts on the event is told, and one that does not is not`, async () => {
+      const yes = await with1(file, TARGET);
+      assert.ok(yes.got.found.includes(`pull-request-target-blocked ${file}`), yes.got.found.join('|'));
+      assert.equal(policies(yes.state), 1);
+      const no = await with1(file, 'name: x\non:\n  push:\n  pull_request:\n');
+      assert.ok(!no.got.found.some((line) => line.startsWith('pull-request-target-blocked')));
+      assert.equal(policies(no.state), 0);
+    });
+
+    test(`${file}: a file that is a link, a folder, too large, not text or with a control character is not read, and is not looked at`, async () => {
+      for (const [how, make] of [
+        ['a link', (dir, relative) => { write(dir, 'real.yml', TARGET); fs.rmSync(path.join(dir, relative), { force: true }); fs.symlinkSync(path.join(dir, 'real.yml'), path.join(dir, relative)); }],
+        ['a folder', (dir, relative) => { fs.rmSync(path.join(dir, relative), { force: true }); fs.mkdirSync(path.join(dir, relative)); }],
+      ]) {
+        const got = await with1(file, make);
+        assert.ok(!got.got.found.some((line) => line.startsWith('pull-request-target-blocked')), `${how}: ${got.got.found.join('|')}`);
+        assert.equal(policies(got.state), 0, how);
+      }
+      for (const [how, bytes] of [
+        ['too large', Buffer.from(`${TARGET}${'# x\n'.repeat(20000)}`)],
+        ['not UTF-8', Buffer.concat([Buffer.from(TARGET), Buffer.from([0xff, 0xfe, 0x0a])])],
+        ['with a control character', Buffer.from(`${TARGET}\u0007\n`)],
+        ['with a byte order mark', Buffer.from(`\ufeff${TARGET}`)],
+      ]) {
+        const got = await with1(file, bytes);
+        assert.ok(!got.got.found.some((line) => line.startsWith('pull-request-target-blocked')), how);
+        assert.equal(topics(got.got).length, 1, how);
+        assert.match(topics(got.got)[0].why, new RegExp(`^${file.replace(/[.]/g, '\\.')}: the triggers of the workflow are not read exactly$`), how);
+      }
+    });
+  }
+
+  test('a file at the limit of 64 KiB is read, and one byte more is not', async () => {
+    const pad = (size) => `${TARGET}#${'x'.repeat(size - TARGET.length - 2)}\n`;
+    assert.equal(Buffer.byteLength(pad(64 * 1024)), 64 * 1024);
+    const exact = await with1(INTEGRITY, pad(64 * 1024));
+    assert.ok(exact.got.found.includes(`pull-request-target-blocked ${INTEGRITY}`));
+    const over = await with1(INTEGRITY, pad(64 * 1024 + 1));
+    assert.ok(!over.got.found.some((line) => line.startsWith('pull-request-target-blocked')));
+    assert.equal(topics(over.got).length, 1);
+  });
+
+  test('a file that is absent is no trigger and is not said (the audit workflow that is absent is another finding)', async () => {
+    const state = healthy();
+    state.policies = [];
+    await serve(state);
+    const got = await check(state, tree(installed()));
+    assert.deepEqual(got.report.notLookedAt, []);
+    assert.equal(policies(state), 0);
+  });
+
+  test('--local reads no workflow for the policy and asks nothing', async () => {
+    const state = healthy();
+    state.policies = [];
+    await serve(state);
+    const dir = tree({ ...installed(), [INTEGRITY]: TARGET });
+    const got = await check(state, dir, { argv: ['--local'] });
+    assert.deepEqual(got.found, ['not-checked github: the command line says --local']);
+    assert.deepEqual(got.report.notLookedAt, []);
   });
 });
 

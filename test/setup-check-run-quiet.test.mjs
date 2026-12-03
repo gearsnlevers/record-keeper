@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { runCli } from '../setup-check.mjs';
 import { parseSettings } from '../record-keeper.mjs';
 import {
-  BLOCK, NOW, actions, check, cleanUp, folder, guardedFetch, healthy, installed, reads, ruleset, serve, tree,
+  BLOCK, INTEGRITY, NOW, actions, check, cleanUp, folder, guardedFetch, healthy, installed, policyOf, reads, ruleset, serve, tree,
 } from './setup-check-world.mjs';
 
 after(cleanUp);
@@ -37,7 +37,7 @@ const annotations = (stdout) => stdout.split('\n').filter((line) => line.startsW
 function kit() {
   const text = fs.readFileSync(path.join(root, SETTINGS), 'utf8');
   const { settings } = parseSettings(Buffer.from(text));
-  const files = { [SETTINGS]: text, 'install.json': fs.readFileSync(path.join(root, 'install.json'), 'utf8'), '.github/workflows/records-audit.yml': 'name: Records audit\n', '.github/CODEOWNERS': '/.github/ @a\n' };
+  const files = { [SETTINGS]: text, 'install.json': fs.readFileSync(path.join(root, 'install.json'), 'utf8'), '.github/workflows/records-audit.yml': 'name: Records audit\non:\n  workflow_dispatch:\n', '.github/CODEOWNERS': '/.github/ @a\n' };
   return { files, owners: settings.owners, approvals: settings.approvals };
 }
 
@@ -296,5 +296,51 @@ describe('the files of the agents are as quiet as the rest of a healthy installa
     assert.match(got.stdout, /Repair or take out the two marker lines and the text between them by hand, and run the updater with --target set to the pinned version \(docs\/agent-files\.md of the kit\)\.\n/);
     assert.match(got.stdout, /setup check: 0 errors, 1 warning, 0 notices\n$/);
     assert.match(got.summary, /\| warning \| `block-unusable` \|/);
+  });
+});
+
+describe('a public repository whose integrity workflow starts on pull_request_target', () => {
+  const real = () => tree({ ...installed(), [INTEGRITY]: fs.readFileSync(path.join(root, 'templates/workflows/records-integrity.yml'), 'utf8') });
+
+  for (const event of ['schedule', 'workflow_dispatch', 'pull_request']) {
+    test(`${event}, with the Actions policies refused to the token: no annotation, nothing on the error output, the status 0, and the summary says what it did not look at`, async () => {
+      const state = await world((s) => { s.policies = [policyOf(7)]; s.fault = (entry) => (entry.path.endsWith('/actions/policies') ? { status: 403, body: { message: 'Resource not accessible by integration' } } : undefined); });
+      const got = await run(state, real(), { GITHUB_EVENT_NAME: event, GITHUB_BASE_REF: event === 'pull_request' ? 'main' : undefined });
+      assert.equal(got.stdout, SILENT);
+      assert.equal(got.stderr, '');
+      assert.equal(got.code, 0);
+      assert.match(got.summary, /\n- `actions policy`: not looked at\\: whether the repository has an active Actions policy/);
+      assert.ok(!got.summary.includes('`actions-policy`'), 'it is not found fine either');
+      assert.match(got.summary, /\*\*0 errors, 0 warnings, 0 notices\*\*/);
+    });
+  }
+
+  test('with an active policy: no annotation, and it is found fine', async () => {
+    const state = await world((s) => { s.policies = [policyOf(7)]; });
+    const got = await run(state, real(), { GITHUB_EVENT_NAME: 'schedule' });
+    assert.equal(got.stdout, SILENT);
+    assert.match(got.summary, /Checked, and fine: [^\n]*`actions-policy`/);
+    assert.ok(!got.summary.includes('actions policy'));
+  });
+
+  test('with no policy: the one warning that a person can mend is said, and the run stays green', async () => {
+    const state = await world((s) => { s.policies = []; });
+    const got = await run(state, real(), { GITHUB_EVENT_NAME: 'schedule' });
+    assert.deepEqual(annotations(got.stdout).map((line) => /^::(\w+) title=([a-z-]+)::/.exec(line).slice(1).join(' ')), ['warning pull-request-target-blocked']);
+    assert.match(got.stdout, /setup check: 0 errors, 1 warning, 0 notices\n$/);
+    assert.equal(got.code, 0);
+    assert.match(got.summary, /\| warning \| `pull-request-target-blocked` \|/);
+  });
+
+  test('outside Actions the refusal is one plain line, and the count is still nothing; with --json it is in notLookedAt', async () => {
+    const state = await world((s) => { s.policies = null; });
+    const got = await runCli(['--repo', state.repo, '--root', real()], actions(state, { GITHUB_ACTIONS: undefined, GITHUB_EVENT_NAME: undefined }), { fetch: guardedFetch([]), now: () => NOW });
+    const lines = got.stdout.split('\n').filter((line) => line.startsWith('not looked at'));
+    assert.equal(lines.length, 1, got.stdout);
+    assert.match(lines[0], /^not looked at: whether the repository has an active Actions policy, which the workflows of the kit that start on pull_request_target need \(GET \/repos\/example\/repo\/actions\/policies\?has_parents=true&per_page=100 answered 404\)\. The check does not guess/);
+    assert.match(got.stdout, /setup check: 0 errors, 0 warnings, 0 notices\n$/);
+    const json = await check(state, real(), { env: { GITHUB_EVENT_NAME: 'schedule' } });
+    assert.deepEqual(json.report.findings, []);
+    assert.deepEqual(json.report.notLookedAt.map((item) => item.topic), ['actions policy']);
   });
 });

@@ -1,5 +1,5 @@
-"""Generates inputs for the differential fuzz of the core of the setup check (docs/setup-check.md): random decisions, random CODEOWNERS files with paths, and random
-times, each with the answer of the Python reference (setup_ref.py). Usage: setup_fuzz.py <count> <seed> <out.jsonl>
+"""Generates inputs for the differential fuzz of the core of the setup check (docs/setup-check.md): random decisions, random CODEOWNERS files with paths, random
+times and random workflow files (the reader of their triggers), each with the answer of the Python reference (setup_ref.py). Usage: setup_fuzz.py <count> <seed> <out.jsonl>
 
 It does not draw its inputs blindly. A decision starts from a repository in which nothing is wrong and is then damaged at random in the places the page lists, with
 the edges of every limit (48 hours to the second, five minutes to the second, 30 owners, 8 paths) chosen more often than chance would; the CODEOWNERS files are made of
@@ -27,6 +27,19 @@ PATHS = ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', '.gi
 LOGINS = ['alice', 'bob', 'carol', 'dave-1', 'eve', 'Frank', 'g', 'h-h']
 WHY = ['GET /x answered 403', 'GET /y answered 502: bad', 'the answer is not what the check needs', 'timeout', 'x\ny', '::error::z']
 HEX = '0123456789abcdef'
+WORKFLOWS = ['.github/workflows/records-audit.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml']
+TRIGGER_BASES = [
+    'name: Records integrity\n\n# It runs on pull_request_target.\non:\n  pull_request_target:\n    types: [opened, synchronize, edited]\n\npermissions: {}\n\njobs:\n  check:\n    name: x\n    steps:\n      - run: echo "on: pull_request_target"\n',
+    'name: Records setup check\n\n# (pull_request, never pull_request_target)\non:\n  schedule:\n    - cron: \'37 7 * * *\'\n  workflow_dispatch:\n  pull_request:\n    paths:\n      - \'.github/x\'\n\npermissions:\n  contents: read\n',
+    'name: Records audit\non:\n  schedule:\n    - cron: \'17 3 * * *\'\n  push:\n    branches: [main]\n  workflow_dispatch:\n    inputs:\n      dry-run:\n        description: pull_request_target\n        type: boolean\n',
+    'on: pull_request_target\n', 'on: push # c\n', 'on: [push, pull_request_target]\n', 'on: [ push , pull_request ]\n', 'on:\n  - push\n  - pull_request_target\n', 'on:\n  # c\n  - push # d\n  - pull_request\n',
+    'on:\n  push:\n  pull_request:\n', '"on":\n  pull_request_target:\n', "'on':\n  'pull_request_target':\n  \"push\":\n", '---\non:\n  pull_request_target:\n    types: [x]\n', 'on :\n  pull_request_target :\n', 'on:   # c\n    pull_request_target:\n      a: b\n    push:\n',
+    'name: x\njobs:\n  a:\n    steps:\n      - run: |\n          on:\n            pull_request_target:\n', '', '# only a comment\n', '---\n---\non:\n  push:\n', '--- # c\non: [push]\n---\n',
+]
+TRIGGER_LINES = ['# pull_request_target', '  # on:', 'on:', 'on: pull_request_target', '---', '--- # c', '...', '%YAML 1.2', '\t', '  \tx: y', '  pull_request_target:', '  push:', '- x', '  - pull_request_target', 'name: x', 'foo bar', '"on": 1', "on: 'x'", '    deeper: pull_request_target',
+                 '  push: # pull_request_target', 'on: [push,', '  push:x', '', '   ', '#', 'x: |', '  on:', 'jobs: {}', '"q": 1', "'q': 2", '"a\\b": 1', '  "pull_request_target":', "  'pull_request_target' :", '  ? x', '  -', 'on: *a', 'on: {a: b}', 'on: "x"', 'on: # it\'s',
+                 '    - push', '      - pull_request', '  pull_request_target: # x', 'on: []', 'on: [a, , b]']
+TRIGGER_CHARS = [' ', ':', '#', '-', '"', "'", '[', ']', ',', '\t', '\r', '\u2028', 'x', '_', '{', '*']
 
 
 def sha(r):
@@ -240,6 +253,13 @@ def gen_github(r, owners):
         github['rules'] = {'ok': True, 'rules': rules}
     else:
         github['rules'] = {'ok': False, 'why': r.choice(WHY)}
+    if github['repo']['ok']:
+        github['repo']['public'] = r.choice([True, True, True, False])
+        if maybe(r, 0.08):
+            del github['repo']['public']
+    policies = gen_policies(r)
+    if policies is not None:
+        github['policies'] = policies
     github['classic'] = r.choices([{'ok': True, 'requires': False}, {'ok': True, 'requires': True}, {'ok': False, 'why': r.choice(WHY)}], [70, 15, 15])[0]
     bypass = {}
     for rule in github['rules'].get('rules', []):
@@ -293,6 +313,47 @@ def gen_github(r, owners):
         else:
             github['age'] = {'ok': True, 'at': when(r)}
     return github
+
+
+def gen_trigger_text(r):
+    """A workflow file for the reader of the triggers: one of the shapes that matter, with a few random edits (a line put in, taken out or moved, an indent that changes, a character that is another)."""
+    lines = r.choice(TRIGGER_BASES).split('\n')
+    for _ in range(r.choice([0, 0, 1, 1, 2, 3, 5])):
+        roll = r.random()
+        at = r.randint(0, len(lines))
+        if roll < 0.30:
+            lines.insert(at, r.choice(TRIGGER_LINES))
+        elif roll < 0.42 and lines:
+            del lines[min(at, len(lines) - 1)]
+        elif roll < 0.50 and lines:
+            lines.append(lines[min(at, len(lines) - 1)])
+        elif roll < 0.64 and lines:
+            index = min(at, len(lines) - 1)
+            lines[index] = (' ' * r.randint(1, 3) + lines[index]) if maybe(r, 0.6) else lines[index].lstrip(' ')[: max(0, len(lines[index]))]
+        elif roll < 0.74 and lines:
+            index = min(at, len(lines) - 1)
+            lines[index] = lines[index] + r.choice(['\r', ' ', ' # c', '#c', ' \t'])
+        elif lines:
+            index = min(at, len(lines) - 1)
+            text = lines[index]
+            position = r.randint(0, len(text))
+            lines[index] = text[:position] + r.choice(TRIGGER_CHARS) + text[position + (1 if maybe(r, 0.5) else 0):]
+    return '\n'.join(lines)
+
+
+def gen_policies(r):
+    """The list of the Actions policies as the runner reads it, or a read that failed or was refused; left out (None) when it was not asked for."""
+    roll = r.random()
+    if roll < 0.08:
+        return None
+    if roll < 0.16:
+        return {'ok': False, 'why': r.choice(WHY), 'refused': True}
+    if roll < 0.24:
+        return r.choice([{'ok': False, 'why': r.choice(WHY)}, {'ok': False, 'why': r.choice(WHY), 'refused': False}])
+    kind = r.choice(['none', 'disabled', 'evaluate', 'active', 'mixed', 'mixed'])
+    pool = {'none': [], 'disabled': ['disabled'], 'evaluate': ['evaluate'], 'active': ['active'], 'mixed': ['active', 'evaluate', 'disabled']}[kind]
+    listed = [{'id': 100 + n, 'enforcement': r.choice(pool)} for n in range(r.choice([0, 1, 2, 3, 5] if pool else [0]))]
+    return {'ok': True, 'list': listed}
 
 
 def gen_base(r, settings):
@@ -365,6 +426,10 @@ def gen_decision(r):
         'tree': gen_tree(r, release), 'auditWorkflow': r.choices(['file', 'absent', 'other'], [88, 8, 4])[0],
         'github': github,
     }
+    # what the workflows of the kit say of pull_request_target: left out when it was not asked for
+    if maybe(r, 0.85):
+        weights = r.choice([[1, 1, 1, 1, 10], [1, 1, 1, 1, 3], [1, 1, 2, 5, 3]])
+        decision['triggers'] = {path: r.choices(['absent', 'other', 'unreadable', 'target', 'none'], weights)[0] for path in WORKFLOWS}
     # the pin of the base of a pull request, which the runner reads only for one finding: left out when it was not asked for
     if maybe(r, 0.75):
         decision['basePin'] = {'state': r.choice(['not-read', 'absent', 'absent', 'present'])}
@@ -386,6 +451,9 @@ def classify(item, expect):
     kind = item['kind']
     if kind == 'utc':
         hits.add('utc ' + ('time' if expect is not None else 'not a time'))
+        return hits
+    if kind == 'trigger':
+        hits.add('trigger text ' + expect)
         return hits
     if kind == 'codeowners':
         parsed = ref.parse_codeowners(item['text'])
@@ -619,6 +687,25 @@ def classify(item, expect):
                 else:
                     kinds.add('account another login')
             hits.update(kinds)
+    g = inp['github']
+    if g is not None and g['repo']['ok']:
+        hits.add('repo public ' + ('left out' if 'public' not in g['repo'] else str(g['repo']['public'])))
+    if 'triggers' not in inp:
+        hits.add('triggers left out')
+    else:
+        for state in set(inp['triggers'].values()):
+            hits.add('trigger ' + state)
+        targets = [place for place, state in inp['triggers'].items() if state == 'target']
+        if len(targets) > 1:
+            hits.add('several workflows start on the event')
+    if g is not None:
+        policies = g.get('policies')
+        hits.add('policies ' + ('left out' if policies is None else 'ok' if policies['ok'] else 'refused' if policies.get('refused') is True else 'failed'))
+        if policies is not None and policies['ok']:
+            states = {policy['enforcement'] for policy in policies['list']}
+            hits.add('policies list ' + ('empty' if not policies['list'] else '+'.join(sorted(states))))
+    if g is not None and g['repo']['ok'] and g['repo'].get('public') is True and 'triggers' in inp and any(state == 'target' for state in inp['triggers'].values()):
+        hits.add('asked about the policies')
     if len(answer['findings']) > 5:
         hits.add('more than 5 findings')
     if not answer['findings']:
@@ -636,10 +723,13 @@ def main():
     r = random.Random(seed)
     with open(out, 'w') as handle:
         for i in range(count):
-            roll = i % 8
+            roll = i % 10
             if roll < 5:
                 item = {'kind': 'decision', 'input': gen_decision(r)}
                 expect = ref.decide(item['input'])
+            elif roll >= 8:
+                item = {'kind': 'trigger', 'text': gen_trigger_text(r)}
+                expect = ref.uses_pull_request_target(item['text'])
             elif roll < 7:
                 text, paths = ownership(r)
                 parsed = ref.parse_codeowners(text)
