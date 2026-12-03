@@ -247,6 +247,9 @@ const T1 = '2026-11-01T09:00:00Z';
 const T2 = '2026-11-02T09:00:00Z';
 let written = 0;
 
+// The last line of a failed check when an approval is missing (docs/approvals.md#what-it-prints): written out here, so that a change of the words is a change of a test.
+const HINT = 'a review does not start this check: after the approval, press Re-run on this run, or push, or edit the pull request\n';
+
 /** Runs check-pr on the case `id`, with reviews written as JSON to a file; `reviews` get the head id by default. */
 function go(id, { reviews, author = 4242, extra = [] } = {}) {
   const i = index.get(id);
@@ -271,7 +274,72 @@ describe('the command check-pr with reviews', () => {
     const got = go('w22-accept-with-owners', { reviews: approve(1002), author: 4242 });
     assert.equal(got.code, 1);
     assert.equal(got.stdout, '');
-    assert.equal(got.stderr, "docs/decisions/0007-seventh.md: needs the owners' approval (accept)\napprovals: 1 of 2 (alice/1001: none, bob/1002: approved)\ndocs/decisions: 0 problems, 1 act\n");
+    assert.equal(got.stderr, "docs/decisions/0007-seventh.md: needs the owners' approval (accept)\napprovals: 1 of 2 (alice/1001: none, bob/1002: approved)\ndocs/decisions: 0 problems, 1 act\n" + HINT);
+  });
+
+  test('a review does not start the check: an act that is not approved ends the output with a line that says so, on the error output only', () => {
+    const got = go('w22-accept-with-owners', { reviews: approve(1002), author: 4242 });
+    assert.equal(got.code, 1);
+    assert.equal(got.stdout, '');
+    assert.ok(got.stderr.endsWith(`docs/decisions: 0 problems, 1 act\n${HINT}`), got.stderr);
+    assert.equal(got.stderr.split(HINT).length, 2);
+    assert.ok(HINT.length <= 201 && HINT.indexOf('\n') === HINT.length - 1, 'one line of about 200 characters at most');
+  });
+
+  test('a problem and an act that is not approved: the line is there too', () => {
+    const got = go('w23-accept-and-a-problem', { reviews: approve(1002), author: 4242 });
+    assert.equal(got.code, 1);
+    assert.match(got.stderr, /\[P-02\]/);
+    assert.ok(got.stderr.endsWith(`docs/decisions: 1 problem, 1 act\n${HINT}`), got.stderr);
+  });
+
+  test('where no review or time can help, or nothing is missing, the line is not there', () => {
+    const cases = {
+      'no reviews were given': go('w22-accept-with-owners'),
+      'no reviews were given, the bar': go('z25-amendment-with-owners'),
+      'no owners': go('c01-new-accepted-record', { reviews: approve(1001) }),
+      'no owners, the bar': go('w13-owners-named-first-time', { reviews: approve(1001) }),
+      'the owners approved and the clock was not given': go('w01-owner-added', { reviews: approve(1001, 1002) }),
+    };
+    for (const [why, got] of Object.entries(cases)) {
+      assert.equal(got.code, 1, why);
+      assert.ok(!got.stderr.includes('does not start'), `${why}: ${got.stderr}`);
+    }
+  });
+
+  /** A repository of two commits, `base` and `head`, from trees, and the file of the reviews `of` the head commit; returns the arguments of check-pr. */
+  function built(name, base, head, of) {
+    const where = path.join(scratch, `${name}.git`);
+    git(scratch, ['init', '-q', '--bare', where]);
+    git(where, ['fast-import', '--quiet'], Buffer.concat([commitStream('base', base), commitStream('head', head, 'base')]));
+    const file = path.join(scratch, `${name}.json`);
+    fs.writeFileSync(file, JSON.stringify(of(git(where, ['rev-parse', 'head']).toString('utf8').trim())));
+    return ['check-pr', '--repo', where, '--base', 'base', '--head', 'head', '--reviews', file, '--author', '4242'];
+  }
+  const settingsOf = (tree, content) => applyChanges(tree, [{ write: SETTINGS_PATH, content }]);
+
+  test('one act waits for a review and another only for the clock: the line is there', () => {
+    const base = settingsOf(treeOf(change.trees.owned), 'owners: [alice/1001, bob/1002]\napprovals: 3\n');
+    const head = settingsOf(base, 'owners: [alice/1001, bob/1002, carol/1003]\napprovals: 3\n');
+    const got = run(built('mixed', base, head, approve(1001, 1002)));
+    assert.equal(got.code, 1);
+    assert.equal(got.stderr, `${SETTINGS_PATH}: needs the owners' approval (settings)\n${SETTINGS_PATH}: needs the amendment bar (owners): no clock\napprovals: 2 of 3 (alice/1001: approved, bob/1002: approved)\ndocs/decisions: 0 problems, 2 acts\n${HINT}`);
+  });
+
+  test('one owner is enough to be waited for: the line is there with one owner', () => {
+    const base = treeOf(change.trees['owned-one']);
+    const head = settingsOf(base, 'owners: [alice/1001]\napprovals: 1\napproval-covers: change\n');
+    const got = run(built('one-owner', base, head, () => []));
+    assert.equal(got.code, 1);
+    assert.equal(got.stderr, `${SETTINGS_PATH}: needs the owners' approval (settings)\napprovals: 0 of 1 (alice/1001: none)\ndocs/decisions: 0 problems, 1 act\n${HINT}`);
+  });
+
+  test('two acts of the bar, one waived by its record and one that has no clock: the reason of the one that is not met, and no line', () => {
+    const changes = [...change.cases.find((c) => c.id === 'z26-amendment-with-emergency-and-owners').changes, change.cases.find((c) => c.id === 'z11-amendment-and-table').changes.find((c) => c.write === 'docs/decisions/README.md')];
+    const base = treeOf(change.trees[change.cases.find((c) => c.id === 'z26-amendment-with-emergency-and-owners').base]);
+    const got = run(built('two-bars', base, applyChanges(base, changes), approve(1001, 1002)));
+    assert.equal(got.code, 1);
+    assert.equal(got.stderr, 'docs/decisions/README.md: needs the amendment bar (amendment): no clock\napprovals: 2 of 1 (alice/1001: approved, bob/1002: approved)\ndocs/decisions/0007-seventh.md: the seven days were waived by the record (emergency)\ndocs/decisions: 0 problems, 2 acts\n');
   });
 
   test('an approval of an earlier commit is named as such', () => {
@@ -371,6 +439,7 @@ describe('the command check-pr with reviews', () => {
     assert.equal(got.code, 1);
     assert.match(got.stderr, /\[P-09\]/);
     assert.doesNotMatch(got.stderr, /approvals:/);
+    assert.ok(!got.stderr.includes('does not start'), got.stderr);
   });
 });
 
@@ -450,6 +519,17 @@ describe('a real process', () => {
     assert.equal(result.stdout.toString(), 'approvals: 2 of 2 (alice/1001: author, bob/1002: approved)\ndocs/decisions: 0 problems, 1 act approved\n');
     assert.equal(result.stderr.toString(), '');
   });
+
+  test('a failed check: exit 1, nothing on the standard output, and the line about the review last on the error output', () => {
+    const i = index.get('w22-accept-with-owners');
+    const file = path.join(scratch, 'real-red.json');
+    fs.writeFileSync(file, '[]');
+    const program = path.join(root, 'record-keeper.mjs');
+    const result = spawnSync(process.execPath, [program, 'check-pr', '--repo', repo, '--base', `b${i}`, '--head', `h${i}`, '--reviews', file, '--author', '4242'], { env: CLEAN });
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout.toString(), '');
+    assert.equal(result.stderr.toString(), `docs/decisions/0007-seventh.md: needs the owners' approval (accept)\napprovals: 0 of 2 (alice/1001: none, bob/1002: none)\ndocs/decisions: 0 problems, 1 act\n${HINT}`);
+  });
 });
 
 describe('the command check-pr and the bar', () => {
@@ -464,13 +544,13 @@ describe('the command check-pr and the bar', () => {
   test('the hours of the wait are named', () => {
     const got = go('w01-owner-added', { reviews: at(T1)(1001, 1002), extra: ['--since', '2026-10-30T00:00:00Z'] });
     assert.equal(got.code, 1);
-    assert.equal(got.stderr, `${SETTINGS_PATH}: needs the amendment bar (owners): 57h of 168h\napprovals: 2 of 2 (alice/1001: approved, bob/1002: approved)\ndocs/decisions: 0 problems, 2 acts\n`);
+    assert.equal(got.stderr, `${SETTINGS_PATH}: needs the amendment bar (owners): 57h of 168h\napprovals: 2 of 2 (alice/1001: approved, bob/1002: approved)\ndocs/decisions: 0 problems, 2 acts\n${HINT}`);
   });
 
   test('one owner of two is not the bar, though approvals is 1 and the ordinary act is met', () => {
     const got = go('z25-amendment-with-owners', { reviews: at(T1)(1001), extra: ['--since', T0] });
     assert.equal(got.code, 1);
-    assert.equal(got.stderr, 'docs/decisions/0007-seventh.md: needs the amendment bar (amendment): 1 of 2 owners\napprovals: 1 of 1 (alice/1001: approved, bob/1002: none)\ndocs/decisions: 0 problems, 1 act\n');
+    assert.equal(got.stderr, 'docs/decisions/0007-seventh.md: needs the amendment bar (amendment): 1 of 2 owners\napprovals: 1 of 1 (alice/1001: approved, bob/1002: none)\ndocs/decisions: 0 problems, 1 act\n' + HINT);
   });
 
   test('without reviews every act of the bar says so', () => {
@@ -484,7 +564,7 @@ describe('the command check-pr and the bar', () => {
     const met = go('z25-amendment-with-owners', { reviews: at(T1)(1001, 1002), extra: ['--since', T0] });
     assert.deepEqual(met, { code: 0, stdout: 'approvals: 2 of 1 (alice/1001: approved, bob/1002: approved)\ndocs/decisions: 0 problems, 1 act approved\n', stderr: '' });
     const table = go('z27-table-change-with-owners', { reviews: at(T1)(1001, 1002), extra: ['--since', '2026-10-31T00:00:00Z'] });
-    assert.equal(table.stderr, 'docs/decisions/README.md: needs the amendment bar (amendment): 33h of 168h\napprovals: 2 of 1 (alice/1001: approved, bob/1002: approved)\ndocs/decisions: 0 problems, 1 act\n');
+    assert.equal(table.stderr, 'docs/decisions/README.md: needs the amendment bar (amendment): 33h of 168h\napprovals: 2 of 1 (alice/1001: approved, bob/1002: approved)\ndocs/decisions: 0 problems, 1 act\n' + HINT);
   });
 
   test('the reason of the record waives the seven days, says so, and still needs every owner', () => {
@@ -492,7 +572,7 @@ describe('the command check-pr and the bar', () => {
     assert.deepEqual(waived, { code: 0, stdout: 'approvals: 2 of 1 (alice/1001: approved, bob/1002: approved)\ndocs/decisions/0007-seventh.md: the seven days were waived by the record (emergency)\ndocs/decisions: 0 problems, 1 act approved\n', stderr: '' });
     const one = go('z26-amendment-with-emergency-and-owners', { reviews: at(T1)(1002) });
     assert.equal(one.code, 1);
-    assert.equal(one.stderr, 'docs/decisions/0007-seventh.md: needs the amendment bar (amendment): 1 of 2 owners\napprovals: 1 of 1 (alice/1001: none, bob/1002: approved)\ndocs/decisions: 0 problems, 1 act\n');
+    assert.equal(one.stderr, 'docs/decisions/0007-seventh.md: needs the amendment bar (amendment): 1 of 2 owners\napprovals: 1 of 1 (alice/1001: none, bob/1002: approved)\ndocs/decisions: 0 problems, 1 act\n' + HINT);
     assert.doesNotMatch(one.stderr, /waived/);
   });
 
