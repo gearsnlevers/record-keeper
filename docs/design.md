@@ -1,6 +1,6 @@
 # Record Keeper: design
 
-Status: the design as it was decided (written 2026-10-28, revised 2026-10-29 after a threat review). The kit is released and v1.3.0 is the current release: layers 1 to 4 below are built, and the pages that follow this one say what the released kit does. The reaction, the compactor and the shared records are later and not built. Decision [0001](decisions/0001-accepted-records-are-sealed-and-change-only-by-supersession-or-erratum.md) is the protocol; this page is how the kit enforces it.
+Status: the design as it was decided (written 2026-10-28, revised 2026-10-29 after a threat review). The kit is released and v1.3.0 is the current release: layers 1 to 4 below are built, and the pages that follow this one say what the released kit does. The reaction, the compactor and the shared records are later and not built. Decision [0002](decisions/0002-an-approval-can-follow-the-change-when-a-repository-chooses-it.md) is the protocol (it replaces decision 0001 in full); this page is how the kit enforces it.
 
 ## Why
 
@@ -30,7 +30,7 @@ It is not a replacement for review. It checks whether a record is what was accep
 
 ## The protocol
 
-Decided in record 0001; in short:
+Decided in record 0002, which replaces record 0001 in full; in short:
 
 - A record is `proposed`, then `accepted` by the maintainers. Only an accepted record binds. A record is `accepted` exactly when it carries a seal that verifies, and a sealed record is never `proposed` again.
 - Accepting writes a seal, with the generation of the protocol it was made under (`seal: sha256-g1:…`): a SHA-256 over the **sealed region**, the whole record except the keys `status`, `date` and `seal` and the sections `Known deviations` and `Errata`. The seal is a front matter key, so it travels with a record that is copied to another repository.
@@ -81,7 +81,7 @@ Layers 1 and 2 are the ones that cost a contributor something. Layers 3 and 4 ex
 - Its token is read-only (`contents: read`, `pull-requests: read`). It reports through the status of its own job, so it needs nothing else.
 - For every record it compares base and head. A record that is `accepted` at the base must have an unchanged sealed region and an unchanged `seal:`, unless the pull request is an erratum whose chain is valid. A new record may be `proposed` freely. A record that becomes `accepted` must carry a seal equal to the hash of its sealed region. Deleting, renaming, renumbering and moving a record back from `accepted` are failures.
 - It also runs the format validation on the head: names and numbers, front matter, section order, length, credentials, and an index that lists every record with its status.
-- A status that becomes `superseded by NNNN` must meet the vouching rule of record 0001 (the successor exists, is accepted and sealed, has a higher number and lists this record), and a record that arrives `accepted`, new or copied, is an acceptance.
+- A status that becomes `superseded by NNNN` must meet the vouching rule of record 0002 (the successor exists, is accepted and sealed, has a higher number and lists this record), and a record that arrives `accepted`, new or copied, is an acceptance.
 - The name of the check, `Records integrity`, is stable, because a repository requires it by name.
 
 **The check is hardened against the people it judges** (from the "Threat review"):
