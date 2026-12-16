@@ -1,10 +1,11 @@
 ---
-status: proposed
-date: 2026-11-28
+status: accepted
+date: 2026-11-29
 decision-makers:
   - maintainers
 supersedes:
   - 0001
+seal: sha256-g1:f1de81c075042e5353e4fde9785d3855420db4deef274dcc22b16037bdb3f395
 ---
 
 # An approval can follow the change when a repository chooses it
