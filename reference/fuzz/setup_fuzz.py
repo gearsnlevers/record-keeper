@@ -18,16 +18,16 @@ import setup_ref as ref  # noqa: E402
 HOUR = 3600 * 1000
 NOW = calendar.timegm((2026, 11, 18, 12, 0, 0)) * 1000
 CHECK = 'Records integrity'
-SEGMENTS = ['.github', 'workflows', 'records-audit.yml', 'records-integrity.yml', 'records-updater.yml', 'records-setup-check.yml', 'record-keeper', 'record-keeper.yml', 'settings.yml', 'docs', 'a', 'b', 'x.md']
+SEGMENTS = ['.github', 'workflows', 'records-audit.yml', 'records-integrity.yml', 'records-updater.yml', 'records-setup-check.yml', 'records-review-signal.yml', 'records-rerun.yml', 'record-keeper', 'record-keeper.yml', 'settings.yml', 'docs', 'a', 'b', 'x.md']
 GLOBS = ['*', '**', 'records-*.yml', '*.yml', '*.md', 'record-*', 'a*', '*b', '*a*b*', 'settings.*']
 OWNERS = ['@a', '@b', '@org/team', 'x@example.com', '@alice-1']
 BAD_OWNERS = ['alice', '@', '@-x', '@a/', 'a@b', '@' + 'a' * 40]
 BAD_PATTERNS = ['!x', '/a[b]', '/a?', 'a\\b', '/', '//', '/a//b', '/a**b', '**b', '/' + '/'.join(['a'] * 13), 'a' * 301, '/a[']
-PATHS = ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml']
+PATHS = ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml']
 LOGINS = ['alice', 'bob', 'carol', 'dave-1', 'eve', 'Frank', 'g', 'h-h']
 WHY = ['GET /x answered 403', 'GET /y answered 502: bad', 'the answer is not what the check needs', 'timeout', 'x\ny', '::error::z']
 HEX = '0123456789abcdef'
-WORKFLOWS = ['.github/workflows/records-audit.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml']
+WORKFLOWS = ['.github/workflows/records-audit.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml']
 TRIGGER_BASES = [
     'name: Records integrity\n\n# It runs on pull_request_target.\non:\n  pull_request_target:\n    types: [opened, synchronize, edited]\n\npermissions: {}\n\njobs:\n  check:\n    name: x\n    steps:\n      - run: echo "on: pull_request_target"\n',
     'name: Records setup check\n\n# (pull_request, never pull_request_target)\non:\n  schedule:\n    - cron: \'37 7 * * *\'\n  workflow_dispatch:\n  pull_request:\n    paths:\n      - \'.github/x\'\n\npermissions:\n  contents: read\n',

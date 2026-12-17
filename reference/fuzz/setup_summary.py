@@ -27,7 +27,7 @@ CODES = ['audit-dead', 'check-not-required', 'check-not-strict', 'bypass-always'
          'settings-missing', 'settings-unusable', 'secret-not-set', 'audit-workflow-missing', 'audit-record-unreadable', 'audit-record-future', 'single-owner', 'audit-not-yet', 'not-checked']
 TOPICS = ['github', 'repository', 'rules', 'branch protection', 'strict', 'bypass', 'actions policy', 'accounts', 'codeowners', 'release', 'secret', 'audit', 'age']
 PASSED = ['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'actions-policy', 'pin', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit']
-PATHS = ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml']
+PATHS = ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml']
 REASONS = ['a pattern longer than 300 characters', 'a pattern that starts with !', 'a pattern with \\, [, ] or ?', 'a pattern with no name', 'a pattern with an empty part', 'a pattern with more than 12 parts', 'a pattern with ** inside a name',
            'an owner that is not @name, @org/team or an e-mail address']
 WANTED = ['finding ' + code for code in CODES] + ['not-checked ' + topic for topic in TOPICS] + ['passed ' + topic for topic in PASSED]

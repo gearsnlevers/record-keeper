@@ -152,9 +152,9 @@ describe('what the decision does with its limits', () => {
     assert.equal(BOUNDS.list, 8);
   });
 
-  test('the files that CODEOWNERS must give an owner are the settings, the pin and the four workflows of the kit', () => {
+  test('the files that CODEOWNERS must give an owner are the settings, the pin and the six workflows of the kit', () => {
     assert.deepEqual(COVERED, ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', ...WORKFLOW_FILES]);
-    assert.equal(WORKFLOW_FILES.length, 4);
+    assert.equal(WORKFLOW_FILES.length, 6);
     assert.ok(COVERED.includes(AUDIT_WORKFLOW));
     assert.deepEqual(CODEOWNERS_PLACES, ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS']);
     assert.equal(CHECK, 'Records integrity');
@@ -236,7 +236,7 @@ describe('the triggers of a workflow', () => {
   test('the fixtures show all three answers, and the real workflows of the kit are read as they should be', () => {
     assert.deepEqual([...new Set(triggers.map((c) => c.expect))].sort(), ['none', 'target', 'unreadable']);
     // the files that this repository installs, as they are: only the integrity workflow starts on the event (the setup check says in a comment that it never does)
-    const files = { 'records-integrity.yml': 'target', 'records-audit.yml': 'none', 'records-setup-check.yml': 'none', 'records-updater.yml': 'none' };
+    const files = { 'records-integrity.yml': 'target', 'records-audit.yml': 'none', 'records-setup-check.yml': 'none', 'records-updater.yml': 'none', 'records-review-signal.yml': 'none', 'records-rerun.yml': 'none' };
     for (const [name, expect] of Object.entries(files)) {
       assert.equal(usesPullRequestTarget(fs.readFileSync(path.join(root, 'templates/workflows', name), 'utf8')), expect, `templates/${name}`);
       if (fs.existsSync(path.join(root, '.github/workflows', name))) assert.equal(usesPullRequestTarget(fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8')), expect, `.github/${name}`);

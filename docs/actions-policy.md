@@ -75,6 +75,8 @@ gh api --method DELETE /repos/OWNER/REPO/actions/policies/POLICY_ID -H 'X-GitHub
 | `records-audit.yml` | `schedule`, `push`, `workflow_dispatch` |
 | `records-setup-check.yml` | `schedule`, `workflow_dispatch`, `pull_request` |
 | `records-updater.yml` | `schedule`, `workflow_dispatch` |
+| `records-review-signal.yml` | `pull_request_review` |
+| `records-rerun.yml` | `workflow_run` |
 
 The template above lists all 36 so that nobody has to keep this table in step with the workflows.
 
@@ -84,7 +86,7 @@ The ruleset that the kit asks for requires the check `Records integrity` ([what 
 
 ## What the setup check says
 
-The finding `pull-request-target-blocked` ([the setup check](setup-check.md#the-findings)) is made when all of this holds: the repository is **public**; a workflow of the kit in the working tree **starts on `pull_request_target`** (the check reads the `on:` of the four workflows of the kit exactly, not their text: [how](setup-check.md#the-triggers-of-a-workflow)); and the list of the Actions policies of the repository was read and holds **no active policy** (and none in `evaluate` mode, which may count). It is a **warning**, one for the repository, with the paths of the workflows.
+The finding `pull-request-target-blocked` ([the setup check](setup-check.md#the-findings)) is made when all of this holds: the repository is **public**; a workflow of the kit in the working tree **starts on `pull_request_target`** (the check reads the `on:` of the six workflows of the kit exactly, not their text: [how](setup-check.md#the-triggers-of-a-workflow)); and the list of the Actions policies of the repository was read and holds **no active policy** (and none in `evaluate` mode, which may count). It is a **warning**, one for the repository, with the paths of the workflows.
 
 **What it does not say.** A repository that has an active policy is never told, even if no policy names the workflow or none lists the event: the check does not read the policies one by one, because GitHub does not define which policy is applicable and one repository ran workflows that its policy did not name ([above](#what-github-does)). "Policies exist and none names the workflow" is not a warning. `actions-policy` in "checked, and fine" says only that the list holds an active policy, not that the policy lists the event for the workflow ([the pitfall](#the-pitfall)).
 

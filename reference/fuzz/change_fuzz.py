@@ -17,9 +17,10 @@ def name(n, slug=None): return f'{n:04d}-{slug or SLUGS[(n - 1) % len(SLUGS)]}.m
 # The files that may stand in a repository: the guarded ones (docs/protected-files.md), where the kit keeps them and where a repository that installs it does,
 # and one that is not guarded. Written out and not built, like the lists of the reference.
 GUARDED = ['.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml',
-           'record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs',
+           '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml',
+           'record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs', 'rerun.mjs',
            '.github/record-keeper/record-keeper.mjs', '.github/record-keeper/check-pull-request.mjs', '.github/record-keeper/run-audit.mjs',
-           '.github/record-keeper/setup-check.mjs', '.github/record-keeper/updater.mjs']
+           '.github/record-keeper/setup-check.mjs', '.github/record-keeper/updater.mjs', '.github/record-keeper/rerun.mjs']
 # The files that agents read (docs/agent-files.md): the skill is guarded like a workflow, AGENTS.md only where its block is.
 SKILL = '.claude/skills/record-a-decision/SKILL.md'
 BLK = '<!-- record-keeper:begin -->\nrule one\n<!-- record-keeper:end -->'
@@ -268,7 +269,7 @@ def mutate(rng, folder, files):
                 else: f[path] = cur.replace('\r\n', '\n') if '\r\n' in cur else cur.replace('\n', '\r\n')
         elif what == 'workflow':
             wfname = rng.choice(['a.yml', 'b.yaml', 'c.YML', 'records-integrity.yaml', 'Records_Integrity.yml', 'records integrity.yml', 'sub/d.yml', 'e.txt', 'test.yml', 'recordſ-integrity.yml',
-                                 'records-updater.yml', 'records-setup-check.yml', 'records-updater.yaml', 'records-audit.yml', 'records-integrity.yml'])
+                                 'records-updater.yml', 'records-setup-check.yml', 'records-updater.yaml', 'records-audit.yml', 'records-integrity.yml', 'records-rerun.yml', 'records-review-signal.yml', 'records-rerun.yaml', 'records-rerun-2.yml'])
             body = rng.choice(['name: Test\n', 'name: Records integrity\n', '# records-integrity\n', 'x: RECORDS_INTEGRITY\n', 'Records  integrity\n', 'records\nintegrity\n', 'recordsintegrity\n', 'RECORDſ INTEGRITY\n', 'name: \u00e9 Records integrity\n', ''])
             mode = rng.choice(['100644', '100644', '100755'])
             if rng.random() < 0.15: f.pop(f'.github/workflows/{wfname}', None)

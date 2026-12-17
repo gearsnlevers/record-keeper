@@ -1026,13 +1026,17 @@ export const PIN_PATH = '.github/record-keeper.yml';
  * guarded in both places they can stand: at the root, where the kit keeps them, and in `.github/record-keeper/`, where a repository that installs
  * the kit keeps them (docs/install.md). The workflows stand at the same paths in both.
  */
+/** The workflow that runs the check again when an owner reviews (docs/rerun.md). */
+const RERUN_WORKFLOW = '.github/workflows/records-rerun.yml';
 export const WORKFLOW_FILES = [
   '.github/workflows/records-integrity.yml',
   '.github/workflows/records-audit.yml',
   '.github/workflows/records-setup-check.yml',
   '.github/workflows/records-updater.yml',
+  '.github/workflows/records-review-signal.yml',
+  RERUN_WORKFLOW,
 ];
-const PROGRAMS = ['record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs'];
+const PROGRAMS = ['record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs', 'rerun.mjs'];
 export const CODE_FILES = [...PROGRAMS, ...PROGRAMS.map((name) => `.github/record-keeper/${name}`)];
 /**
  * The files that agents read (docs/agent-files.md): the skill, which is a managed file and guarded like a workflow file, and AGENTS.md, of which only the block between the
@@ -2470,7 +2474,10 @@ function runConfig(args) {
   return read.problems.length === 0 ? { code: 0, stdout: shown + count, stderr: '' } : { code: 1, stdout: shown, stderr: read.problems.map(settingLine).join('') + count };
 }
 
-/** What a failed check says last when an approval is missing: the pull request check starts on no review, so the owner's approval is read by the next run only. */
+/**
+ * What a failed check says last when an approval is missing: the pull request check starts on no review, so the owner's approval is read by the next run only.
+ * Not said where the base has the workflow of the re-run, which runs the check again when an owner reviews (docs/rerun.md).
+ */
 const REVIEW_HINT = 'a review does not start this check: after the approval, press Re-run on this run, or push, or edit the pull request\n';
 
 function runCheckPr(args, readFile, now) {
@@ -2540,14 +2547,16 @@ function runCheckPr(args, readFile, now) {
   const actLines = unmet.map((act) => (BAR_KINDS.has(act.kind)
     ? `${printable(act.path)}: needs the amendment bar (${act.kind}): ${barOf(act).reason}\n`
     : `${printable(act.path)}: needs the owners' approval (${act.kind})\n`));
-  // The last line, when what is missing is an approval or the end of the seven days, and an owner could still give it: a review starts no run (docs/approvals.md).
+  // The last line, when what is missing is an approval or the end of the seven days, and an owner could still give it: a review starts no run, unless the re-run is installed (docs/approvals.md).
   const waiting = approval !== null && approval.owners.length > 0 && unmet.some((act) => !BAR_KINDS.has(act.kind) || barOf(act).reason !== 'no clock');
+  // The base is read through git, as the settings are: a regular file at the path of the workflow is the re-run; a folder, a link or nothing is not.
+  const rerunInstalled = waiting && ['file', 'executable'].includes(openCommit(only('--repo') ?? '.', only('--base')).kind(RERUN_WORKFLOW));
   const waiverLines = bars.filter((bar) => bar.met && bar.waived).map((bar) => `${printable(bar.path)}: the seven days were waived by the record (emergency)\n`);
   const owners = approval?.owners.map(({ login, id, how }) => `${printable(login)}/${id}: ${how}`).join(', ');
   const approvalLine = approval && acts.length > 0 ? `approvals: ${approval.have} of ${approval.needed} (${owners === '' ? 'no owners' : owners})\n` : '';
   const count = `${folder}: ${problemWord(lines.length)}${acts.length > 0 ? `, ${acts.length} act${acts.length === 1 ? '' : 's'}${unmet.length === 0 ? ' approved' : ''}` : ''}\n`;
   if (lines.length === 0 && unmet.length === 0) return { code: 0, stdout: approvalLine + waiverLines.join('') + count, stderr: '' };
-  return { code: 1, stdout: '', stderr: lines.join('') + actLines.join('') + approvalLine + waiverLines.join('') + count + (waiting ? REVIEW_HINT : '') };
+  return { code: 1, stdout: '', stderr: lines.join('') + actLines.join('') + approvalLine + waiverLines.join('') + count + (waiting && !rerunInstalled ? REVIEW_HINT : '') };
 }
 
 function runNeeds(args) {

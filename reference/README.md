@@ -26,6 +26,7 @@ This folder is how the kit is checked against something other than itself. It is
 | [setup check](../docs/setup-check.md) (the core: what is wrong with an installation, the syntax of `CODEOWNERS` that is read, UTC times, the reader of the triggers of a workflow) | `setup_ref.py` | `build_setup_cases.py` | `test/fixtures/setup` | `fuzz/setup_fuzz.py`, `setup_compare.mjs`, `setup_batch.sh`, `setup_summary.py`, `setup_coverage.mjs` |
 | [the files that agents read](../docs/agent-files.md) (the block of AGENTS.md: where it is, what the file becomes when a block is put into it, whether what agents read changed) | `agent_ref.py` | `build_agent_cases.py` | `test/fixtures/agent` | `fuzz/agent_fuzz.py`, `agent_compare.mjs`, `agent_batch.sh`, `agent_summary.py`, `agent_coverage.mjs` |
 | [adopting records that already exist](../docs/install.md#adopting-with-records-that-already-exist) (`seal --adopt`: which records get a seal line, where it goes, what is listed and left as it is) | `adopt_ref.py` (on `g1.py` and `validate_ref.py`) | `build_adopt_cases.py` | `test/fixtures/adopt` | none yet |
+| [the re-run of the check when an owner reviews](../docs/rerun.md) (the core: whether an owner has a review that counts, which run of the check is run again) | `rerun_ref.py` | `build_rerun_cases.py` | `test/fixtures/rerun` | |
 
 ## The rules for changing any of it
 

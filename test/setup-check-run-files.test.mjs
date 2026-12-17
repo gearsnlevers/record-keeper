@@ -186,7 +186,7 @@ describe('CODEOWNERS', () => {
     assert.deepEqual(await located({ '.github/CODEOWNERS': COVERS, CODEOWNERS: NOT, 'docs/CODEOWNERS': NOT }), []);
     assert.deepEqual(await located({ CODEOWNERS: COVERS, 'docs/CODEOWNERS': NOT }), []);
     assert.deepEqual(await located({ 'docs/CODEOWNERS': COVERS }), []);
-    assert.deepEqual(await located({ '.github/CODEOWNERS': NOT, CODEOWNERS: COVERS, 'docs/CODEOWNERS': COVERS }), ['codeowners-uncovered .github/record-keeper/settings.yml, .github/record-keeper.yml, .github/workflows/records-integrity.yml, .github/workflows/records-audit.yml, .github/workflows/records-setup-check.yml, .github/workflows/records-updater.yml']);
+    assert.deepEqual(await located({ '.github/CODEOWNERS': NOT, CODEOWNERS: COVERS, 'docs/CODEOWNERS': COVERS }), ['codeowners-uncovered .github/record-keeper/settings.yml, .github/record-keeper.yml, .github/workflows/records-integrity.yml, .github/workflows/records-audit.yml, .github/workflows/records-setup-check.yml, .github/workflows/records-updater.yml, .github/workflows/records-review-signal.yml, .github/workflows/records-rerun.yml']);
   });
 
   test('no file in any of the three places', async () => {
@@ -483,7 +483,7 @@ describe('the environment that the workflow gives', () => {
 });
 
 describe('the workflows of the kit: what each state of each file says about pull_request_target', () => {
-  const WORKFLOWS = ['records-integrity.yml', 'records-audit.yml', 'records-setup-check.yml', 'records-updater.yml'].map((name) => `.github/workflows/${name}`);
+  const WORKFLOWS = ['records-integrity.yml', 'records-audit.yml', 'records-setup-check.yml', 'records-updater.yml', 'records-review-signal.yml', 'records-rerun.yml'].map((name) => `.github/workflows/${name}`);
   const TARGET = 'name: x\non:\n  pull_request_target:\n    types: [opened]\n';
   const topics = (got) => got.report.notLookedAt.filter((item) => item.topic === 'actions policy');
   /** A repository that has no policy, with one of the workflows of the kit in the state that `content` says. */

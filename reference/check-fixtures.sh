@@ -38,4 +38,5 @@ file update build_update_cases.py "$root/test/fixtures/update/cases.json"
 file setup build_setup_cases.py "$root/test/fixtures/setup/cases.json"
 file agent build_agent_cases.py "$root/test/fixtures/agent/cases.json"
 file adopt build_adopt_cases.py "$root/test/fixtures/adopt/cases.json"
+file rerun build_rerun_cases.py "$root/test/fixtures/rerun/cases.json"
 exit $failed
