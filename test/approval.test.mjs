@@ -334,6 +334,52 @@ describe('the command check-pr with reviews', () => {
     assert.equal(got.stderr, `${SETTINGS_PATH}: needs the owners' approval (settings)\napprovals: 0 of 1 (alice/1001: none)\ndocs/decisions: 0 problems, 1 act\n${HINT}`);
   });
 
+  describe('the line is left out where the base has the workflow of the re-run', () => {
+    const RERUN = '.github/workflows/records-rerun.yml';
+    const without = () => treeOf(change.trees['owned-one']);
+    const gets = (tree, changes) => applyChanges(tree, changes);
+    const waits = (name, base, head) => run(built(name, base, head, () => []));
+    const waiting = `${SETTINGS_PATH}: needs the owners' approval (settings)\napprovals: 0 of 1 (alice/1001: none)\ndocs/decisions: 0 problems, 1 act\n`;
+
+    test('a regular file at the path in the base: no line, and the rest of the output is the same', () => {
+      const base = gets(without(), [{ write: RERUN, content: 'name: Records re-run\n' }]);
+      const got = waits('rerun-file', base, settingsOf(base, 'owners: [alice/1001]\napprovals: 1\napproval-covers: change\n'));
+      assert.deepEqual(got, { code: 1, stdout: '', stderr: waiting });
+    });
+
+    test('an executable file at the path in the base is the workflow too', () => {
+      const base = gets(without(), [{ write: RERUN, content: 'name: Records re-run\n', mode: '100755' }]);
+      const got = waits('rerun-executable', base, settingsOf(base, 'owners: [alice/1001]\napprovals: 1\napproval-covers: change\n'));
+      assert.equal(got.stderr, waiting);
+    });
+
+    test('the base decides, not the head: a change that adds the workflow still has the line, and one that removes it has none', () => {
+      const bare = without();
+      const adds = waits('rerun-added', bare, gets(settingsOf(bare, 'owners: [alice/1001]\napprovals: 1\napproval-covers: change\n'), [{ write: RERUN, content: 'name: Records re-run\n' }]));
+      assert.ok(adds.stderr.endsWith(`docs/decisions: 0 problems, 2 acts\n${HINT}`), adds.stderr);
+      const base = gets(bare, [{ write: RERUN, content: 'name: Records re-run\n' }]);
+      const removes = waits('rerun-removed', base, gets(settingsOf(base, 'owners: [alice/1001]\napprovals: 1\napproval-covers: change\n'), [{ remove: RERUN }]));
+      assert.ok(removes.stderr.endsWith('docs/decisions: 0 problems, 2 acts\n'), removes.stderr);
+    });
+
+    test('what is not that file at that path leaves the line: a link, a folder, another name, another folder, another case', () => {
+      const head = (base) => settingsOf(base, 'owners: [alice/1001]\napprovals: 1\napproval-covers: change\n');
+      const others = {
+        'a link': gets(without(), [{ symlink: RERUN, target: 'elsewhere.yml' }]),
+        'a folder': gets(without(), [{ write: `${RERUN}/x.yml`, content: 'x\n' }]),
+        'the other extension': gets(without(), [{ write: '.github/workflows/records-rerun.yaml', content: 'name: Records re-run\n' }]),
+        'another name': gets(without(), [{ write: '.github/workflows/records-rerun-2.yml', content: 'name: Records re-run\n' }]),
+        'the signal alone': gets(without(), [{ write: '.github/workflows/records-review-signal.yml', content: 'name: Records review signal\n' }]),
+        'another folder': gets(without(), [{ write: '.github/records-rerun.yml', content: 'name: Records re-run\n' }]),
+        'the name in capitals': gets(without(), [{ write: '.github/workflows/RECORDS-RERUN.yml', content: 'name: Records re-run\n' }]),
+      };
+      for (const [why, base] of Object.entries(others)) {
+        const got = waits(`rerun-not-${why.replaceAll(' ', '-')}`, base, head(base));
+        assert.ok(got.stderr.endsWith(`docs/decisions: 0 problems, 1 act\n${HINT}`), `${why}: ${got.stderr}`);
+      }
+    });
+  });
+
   test('two acts of the bar, one waived by its record and one that has no clock: the reason of the one that is not met, and no line', () => {
     const changes = [...change.cases.find((c) => c.id === 'z26-amendment-with-emergency-and-owners').changes, change.cases.find((c) => c.id === 'z11-amendment-and-table').changes.find((c) => c.write === 'docs/decisions/README.md')];
     const base = treeOf(change.trees[change.cases.find((c) => c.id === 'z26-amendment-with-emergency-and-owners').base]);
