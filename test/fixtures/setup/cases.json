@@ -10344,7 +10344,7 @@
      {
       "code": "codeowners-uncovered",
       "severity": "warning",
-      "detail": ".github/record-keeper/settings.yml, .github/record-keeper.yml, .github/workflows/records-integrity.yml, .github/workflows/records-audit.yml, .github/workflows/records-setup-check.yml, .github/workflows/records-updater.yml"
+      "detail": ".github/record-keeper/settings.yml, .github/record-keeper.yml, .github/workflows/records-integrity.yml, .github/workflows/records-audit.yml, .github/workflows/records-setup-check.yml, .github/workflows/records-updater.yml, .github/workflows/records-review-signal.yml, .github/workflows/records-rerun.yml"
      }
     ],
     "passed": [
@@ -31657,7 +31657,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -31844,7 +31846,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -32041,7 +32045,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -32242,7 +32248,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -32447,7 +32455,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -32639,7 +32649,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -32843,7 +32855,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -33043,7 +33057,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -33231,7 +33247,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -33422,7 +33440,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -33615,7 +33635,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -33803,7 +33825,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -33995,7 +34019,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -34180,7 +34206,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -34280,7 +34308,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -34467,7 +34497,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -34654,7 +34686,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "none",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -34840,7 +34874,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "unreadable",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -35031,7 +35067,9 @@
      ".github/workflows/records-audit.yml": "target",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -35228,7 +35266,9 @@
      ".github/workflows/records-audit.yml": "unreadable",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "unreadable",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -35424,7 +35464,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "unreadable",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -35615,7 +35657,9 @@
      ".github/workflows/records-audit.yml": "other",
      ".github/workflows/records-integrity.yml": "absent",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -35796,7 +35840,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -35991,7 +36037,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "unreadable",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -36182,7 +36230,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "unreadable",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -36377,7 +36427,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -36560,7 +36612,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -36759,7 +36813,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "none",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -37106,7 +37162,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {
@@ -37626,7 +37684,9 @@
      ".github/workflows/records-audit.yml": "none",
      ".github/workflows/records-integrity.yml": "target",
      ".github/workflows/records-setup-check.yml": "none",
-     ".github/workflows/records-updater.yml": "none"
+     ".github/workflows/records-updater.yml": "none",
+     ".github/workflows/records-review-signal.yml": "none",
+     ".github/workflows/records-rerun.yml": "none"
     }
    },
    "expect": {

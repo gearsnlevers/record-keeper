@@ -1031,8 +1031,10 @@ export const WORKFLOW_FILES = [
   '.github/workflows/records-audit.yml',
   '.github/workflows/records-setup-check.yml',
   '.github/workflows/records-updater.yml',
+  '.github/workflows/records-review-signal.yml',
+  '.github/workflows/records-rerun.yml',
 ];
-const PROGRAMS = ['record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs'];
+const PROGRAMS = ['record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs', 'rerun.mjs'];
 export const CODE_FILES = [...PROGRAMS, ...PROGRAMS.map((name) => `.github/record-keeper/${name}`)];
 /**
  * The files that agents read (docs/agent-files.md): the skill, which is a managed file and guarded like a workflow file, and AGENTS.md, of which only the block between the

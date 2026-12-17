@@ -1437,6 +1437,76 @@
     "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
    }
   ],
+  "kit-rerun": [
+   {
+    "path": ".github/record-keeper/check-pull-request.mjs",
+    "content": "// the program\n"
+   },
+   {
+    "path": ".github/record-keeper/record-keeper.mjs",
+    "content": "// the rules\n"
+   },
+   {
+    "path": ".github/record-keeper/rerun.mjs",
+    "content": "// the re-run\n"
+   },
+   {
+    "path": ".github/record-keeper/run-audit.mjs",
+    "content": "// the audit run\n"
+   },
+   {
+    "path": ".github/record-keeper/settings.yml",
+    "content": "owners: [alice/1001]\n"
+   },
+   {
+    "path": ".github/workflows/records-audit.yml",
+    "content": "name: Records audit\n"
+   },
+   {
+    "path": ".github/workflows/records-integrity.yml",
+    "content": "name: Records integrity\n"
+   },
+   {
+    "path": ".github/workflows/records-rerun.yml",
+    "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+   },
+   {
+    "path": ".github/workflows/records-review-signal.yml",
+    "content": "name: Records review signal\n"
+   },
+   {
+    "path": "docs/decisions/0001-first.md",
+    "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+   },
+   {
+    "path": "docs/decisions/0002-second.md",
+    "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+   },
+   {
+    "path": "docs/decisions/0003-third.md",
+    "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+   },
+   {
+    "path": "docs/decisions/0004-fourth.md",
+    "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+   },
+   {
+    "path": "docs/decisions/0005-fifth.md",
+    "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+   },
+   {
+    "path": "docs/decisions/0006-sixth.md",
+    "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+   },
+   {
+    "path": "docs/decisions/README.md",
+    "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+   },
+   {
+    "path": "docs/decisions/template.md",
+    "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+   }
+  ],
   "proto": [
    {
     "path": "docs/decisions/0001-first.md",
@@ -6066,6 +6136,14 @@
      },
      {
       "kind": "workflow",
+      "path": ".github/workflows/records-rerun.yml"
+     },
+     {
+      "kind": "workflow",
+      "path": ".github/workflows/records-review-signal.yml"
+     },
+     {
+      "kind": "workflow",
       "path": ".github/workflows/records-setup-check.yml"
      },
      {
@@ -6079,6 +6157,10 @@
      {
       "kind": "code",
       "path": ".github/record-keeper/record-keeper.mjs"
+     },
+     {
+      "kind": "code",
+      "path": ".github/record-keeper/rerun.mjs"
      },
      {
       "kind": "code",
@@ -6126,6 +6208,10 @@
      {
       "kind": "code",
       "path": ".github/record-keeper/record-keeper.mjs"
+     },
+     {
+      "kind": "code",
+      "path": ".github/record-keeper/rerun.mjs"
      },
      {
       "kind": "code",
@@ -7327,6 +7413,10 @@
      {
       "kind": "code",
       "path": ".github/record-keeper/record-keeper.mjs"
+     },
+     {
+      "kind": "code",
+      "path": ".github/record-keeper/rerun.mjs"
      },
      {
       "kind": "code",
@@ -12268,6 +12358,14 @@
      },
      {
       "kind": "workflow",
+      "path": ".github/workflows/records-rerun.yml"
+     },
+     {
+      "kind": "workflow",
+      "path": ".github/workflows/records-review-signal.yml"
+     },
+     {
+      "kind": "workflow",
       "path": ".github/workflows/records-setup-check.yml"
      },
      {
@@ -13265,6 +13363,14 @@
      },
      {
       "kind": "workflow",
+      "path": ".github/workflows/records-rerun.yml"
+     },
+     {
+      "kind": "workflow",
+      "path": ".github/workflows/records-review-signal.yml"
+     },
+     {
+      "kind": "workflow",
       "path": ".github/workflows/records-setup-check.yml"
      },
      {
@@ -13278,6 +13384,10 @@
      {
       "kind": "code",
       "path": ".github/record-keeper/record-keeper.mjs"
+     },
+     {
+      "kind": "code",
+      "path": ".github/record-keeper/rerun.mjs"
      },
      {
       "kind": "code",
@@ -13367,6 +13477,289 @@
     "acts": []
    },
    "note": "A guarded name below another folder of .github is not guarded."
+  },
+  {
+   "id": "y51-the-two-workflows-of-the-rerun-are-acts",
+   "base": "kit-installed",
+   "changes": [
+    {
+     "write": ".github/workflows/records-rerun.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/records-review-signal.yml",
+     "content": "name: Records review signal\n"
+    }
+   ],
+   "expect": {
+    "settings": [],
+    "problems": [],
+    "acts": [
+     {
+      "kind": "workflow",
+      "path": ".github/workflows/records-rerun.yml"
+     },
+     {
+      "kind": "workflow",
+      "path": ".github/workflows/records-review-signal.yml"
+     }
+    ]
+   },
+   "note": "The two workflows of the re-run are added, and the one that runs the check again says the name of that workflow: neither is P-15, each is one act."
+  },
+  {
+   "id": "y52-the-workflows-of-the-rerun-edited-and-deleted",
+   "base": "kit-rerun",
+   "changes": [
+    {
+     "write": ".github/workflows/records-rerun.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n# changed\n"
+    },
+    {
+     "remove": ".github/workflows/records-review-signal.yml"
+    }
+   ],
+   "expect": {
+    "settings": [],
+    "problems": [],
+    "acts": [
+     {
+      "kind": "workflow",
+      "path": ".github/workflows/records-rerun.yml"
+     },
+     {
+      "kind": "workflow",
+      "path": ".github/workflows/records-review-signal.yml"
+     }
+    ]
+   },
+   "note": "The workflow of the re-run is edited and the one that signals a review is deleted: an act each, and the name of the check in the first is no problem."
+  },
+  {
+   "id": "y53-the-program-of-the-rerun-is-guarded-in-both-places",
+   "base": "kit-installed",
+   "changes": [
+    {
+     "write": ".github/record-keeper/rerun.mjs",
+     "content": "// the re-run\n"
+    },
+    {
+     "write": "rerun.mjs",
+     "content": "// the re-run\n"
+    }
+   ],
+   "expect": {
+    "settings": [],
+    "problems": [],
+    "acts": [
+     {
+      "kind": "code",
+      "path": ".github/record-keeper/rerun.mjs"
+     },
+     {
+      "kind": "code",
+      "path": "rerun.mjs"
+     }
+    ]
+   },
+   "note": "The program of the re-run is added where the kit keeps it and where a repository that installs the kit keeps it: two acts, the folder first."
+  },
+  {
+   "id": "y54-the-program-of-the-rerun-edited",
+   "base": "kit-rerun",
+   "changes": [
+    {
+     "write": ".github/record-keeper/rerun.mjs",
+     "content": "// the re-run, changed\n"
+    }
+   ],
+   "expect": {
+    "settings": [],
+    "problems": [],
+    "acts": [
+     {
+      "kind": "code",
+      "path": ".github/record-keeper/rerun.mjs"
+     }
+    ]
+   },
+   "note": "The program of the re-run is edited where a repository that installs the kit keeps it: one act."
+  },
+  {
+   "id": "y55-lookalikes-of-the-workflow-of-the-rerun-are-refused",
+   "base": "kit-installed",
+   "changes": [
+    {
+     "write": ".github/workflows/records-rerun-2.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/records-rerun-3.YML",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/records-rerun.yaml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/Records-Rerun.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/records-review-signal.yaml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/Records-Review-Signal.YML",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/records-rerun.yml.bak",
+     "content": "x\n"
+    }
+   ],
+   "expect": {
+    "settings": [],
+    "problems": [
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/Records-Rerun.yml"
+     },
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/Records-Review-Signal.YML"
+     },
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/records-rerun-2.yml"
+     },
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/records-rerun-3.YML"
+     },
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/records-rerun.yaml"
+     },
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/records-review-signal.yaml"
+     }
+    ],
+    "acts": []
+   },
+   "note": "Copies of the workflow of the re-run with another name, another extension or the extension in capitals are not the kit's: each says the name of the check and is P-15 (no two names of this case differ only in case, which some file systems cannot hold, and the kit's own file is not in its base)."
+  },
+  {
+   "id": "y55b-lookalikes-beside-the-workflow-of-the-rerun",
+   "base": "kit-rerun",
+   "changes": [
+    {
+     "write": ".github/workflows/records-rerun-2.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/records-rerun.yaml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/records-review-signal.yaml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/records-rerun.yml.bak",
+     "content": "x\n"
+    }
+   ],
+   "expect": {
+    "settings": [],
+    "problems": [
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/records-rerun-2.yml"
+     },
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/records-rerun.yaml"
+     },
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/records-review-signal.yaml"
+     }
+    ],
+    "acts": []
+   },
+   "note": "Copies with another name and another extension are P-15 also when the kit's own file is there, and the kit's file that stays is no act."
+  },
+  {
+   "id": "y56-the-rerun-and-a-lookalike-together",
+   "base": "kit-rerun",
+   "changes": [
+    {
+     "write": ".github/workflows/records-rerun.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n# changed\n"
+    },
+    {
+     "write": ".github/workflows/other-rerun.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    }
+   ],
+   "expect": {
+    "settings": [],
+    "problems": [
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/other-rerun.yml"
+     }
+    ],
+    "acts": [
+     {
+      "kind": "workflow",
+      "path": ".github/workflows/records-rerun.yml"
+     }
+    ]
+   },
+   "note": "The workflow of the re-run is edited and a copy of it is added: the edit is an act and is not P-15, the copy is P-15."
+  },
+  {
+   "id": "y57-a-workflow-that-names-the-check-with-the-name-of-the-rerun",
+   "base": "kit-rerun",
+   "changes": [
+    {
+     "write": ".github/workflows/sub/records-rerun.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": "docs/records-rerun.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/x.yml",
+     "content": "name: x\n# records-integrity.yml\n"
+    }
+   ],
+   "expect": {
+    "settings": [],
+    "problems": [
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/x.yml"
+     }
+    ],
+    "acts": []
+   },
+   "note": "A workflow of a repository that is named like the re-run workflow but sits in another folder is not a workflow: no problem; and one that says the name of the check in the folder is P-15."
   },
   {
    "id": "z01-amendment",

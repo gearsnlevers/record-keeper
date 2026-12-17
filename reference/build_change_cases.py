@@ -110,10 +110,10 @@ def case(cid, note, changes=(), *, base='world', parent='child', problems=(), ac
 def p(file, rule, detail=''): return (file, rule, detail)
 def a(kind, path): return (kind, path)
 def acc(n): return a('accept', f'{D}/{name(n)}')
-# The files of the check (docs/protected-files.md), as acts, in the order of their paths: the four workflows, and the five programs where a repository
+# The files of the check (docs/protected-files.md), as acts, in the order of their paths: the six workflows, and the six programs where a repository
 # that installs the kit keeps them. The programs are written out here and not built from a list.
-ALL_WORKFLOWS = [a('workflow', f'.github/workflows/records-{n}.yml') for n in ('audit', 'integrity', 'setup-check', 'updater')]
-INSTALLED_CODE = [a('code', f'.github/record-keeper/{n}') for n in ('check-pull-request.mjs', 'record-keeper.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs')]
+ALL_WORKFLOWS = [a('workflow', f'.github/workflows/records-{n}.yml') for n in ('audit', 'integrity', 'rerun', 'review-signal', 'setup-check', 'updater')]
+INSTALLED_CODE = [a('code', f'.github/record-keeper/{n}') for n in ('check-pull-request.mjs', 'record-keeper.mjs', 'rerun.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs')]
 ER2 = a('erratum', f'{D}/{name(2)}')
 DV2 = a('deviation', f'{D}/{name(2)}')
 
@@ -818,6 +818,30 @@ case('y49-folder-of-the-kit-removed', 'Everything in the folder is deleted: the 
      changes=[drop(RKI), drop(CPI), drop(RAI), drop(SET)], acts=[a('settings', SET), a('owners', SET), CI(CPI), CI(RKI), CI(RAI)])
 case('y50-a-guarded-name-in-another-folder', 'A guarded name below another folder of .github is not guarded.', base='kit-installed',
      changes=[put('.github/other/record-keeper.mjs', 'x\n'), put('.github/workflows/sub/records-updater.yml', 'x\n'), put('docs/updater.mjs', 'x\n')])
+
+# ---- the re-run of the check when an owner reviews: docs/rerun.md --------------------------------------------------------------------------------------
+RR, RS = '.github/workflows/records-rerun.yml', '.github/workflows/records-review-signal.yml'
+RRI = IK + 'rerun.mjs'
+RERUN_TEXT = 'name: Records re-run\n# it runs the workflow records-integrity.yml again\n'
+TREES['kit-rerun'] = {**TREES['kit-installed'], RR: RERUN_TEXT, RS: 'name: Records review signal\n', RRI: '// the re-run\n'}
+case('y51-the-two-workflows-of-the-rerun-are-acts', 'The two workflows of the re-run are added, and the one that runs the check again says the name of that workflow: neither is P-15, each is one act.', base='kit-installed',
+     changes=[put(RR, RERUN_TEXT), put(RS, 'name: Records review signal\n')], acts=[a('workflow', RR), a('workflow', RS)])
+case('y52-the-workflows-of-the-rerun-edited-and-deleted', 'The workflow of the re-run is edited and the one that signals a review is deleted: an act each, and the name of the check in the first is no problem.', base='kit-rerun',
+     changes=[put(RR, RERUN_TEXT + '# changed\n'), drop(RS)], acts=[a('workflow', RR), a('workflow', RS)])
+case('y53-the-program-of-the-rerun-is-guarded-in-both-places', 'The program of the re-run is added where the kit keeps it and where a repository that installs the kit keeps it: two acts, the folder first.', base='kit-installed',
+     changes=[put(RRI, '// the re-run\n'), put('rerun.mjs', '// the re-run\n')], acts=[CI(RRI), a('code', 'rerun.mjs')])
+case('y54-the-program-of-the-rerun-edited', 'The program of the re-run is edited where a repository that installs the kit keeps it: one act.', base='kit-rerun', changes=[put(RRI, '// the re-run, changed\n')], acts=[CI(RRI)])
+case('y55-lookalikes-of-the-workflow-of-the-rerun-are-refused', 'Copies of the workflow of the re-run with another name, another extension or the extension in capitals are not the kit\'s: each says the name of the check and is P-15 (no two names of this case differ only in case, which some file systems cannot hold, and the kit\'s own file is not in its base).', base='kit-installed',
+     changes=[put('.github/workflows/records-rerun-2.yml', RERUN_TEXT), put('.github/workflows/records-rerun-3.YML', RERUN_TEXT), put('.github/workflows/records-rerun.yaml', RERUN_TEXT), put('.github/workflows/Records-Rerun.yml', RERUN_TEXT),
+              put('.github/workflows/records-review-signal.yaml', RERUN_TEXT), put('.github/workflows/Records-Review-Signal.YML', RERUN_TEXT), put('.github/workflows/records-rerun.yml.bak', 'x\n')],
+     problems=[P15('.github/workflows/Records-Rerun.yml'), P15('.github/workflows/Records-Review-Signal.YML'), P15('.github/workflows/records-rerun-2.yml'), P15('.github/workflows/records-rerun-3.YML'), P15('.github/workflows/records-rerun.yaml'), P15('.github/workflows/records-review-signal.yaml')])
+case('y55b-lookalikes-beside-the-workflow-of-the-rerun', 'Copies with another name and another extension are P-15 also when the kit\'s own file is there, and the kit\'s file that stays is no act.', base='kit-rerun',
+     changes=[put('.github/workflows/records-rerun-2.yml', RERUN_TEXT), put('.github/workflows/records-rerun.yaml', RERUN_TEXT), put('.github/workflows/records-review-signal.yaml', RERUN_TEXT), put('.github/workflows/records-rerun.yml.bak', 'x\n')],
+     problems=[P15('.github/workflows/records-rerun-2.yml'), P15('.github/workflows/records-rerun.yaml'), P15('.github/workflows/records-review-signal.yaml')])
+case('y56-the-rerun-and-a-lookalike-together', 'The workflow of the re-run is edited and a copy of it is added: the edit is an act and is not P-15, the copy is P-15.', base='kit-rerun',
+     changes=[put(RR, RERUN_TEXT + '# changed\n'), put('.github/workflows/other-rerun.yml', RERUN_TEXT)], problems=[P15('.github/workflows/other-rerun.yml')], acts=[a('workflow', RR)])
+case('y57-a-workflow-that-names-the-check-with-the-name-of-the-rerun', 'A workflow of a repository that is named like the re-run workflow but sits in another folder is not a workflow: no problem; and one that says the name of the check in the folder is P-15.', base='kit-rerun',
+     changes=[put('.github/workflows/sub/records-rerun.yml', RERUN_TEXT), put('docs/records-rerun.yml', RERUN_TEXT), put('.github/workflows/x.yml', 'name: x\n# records-integrity.yml\n')], problems=[P15('.github/workflows/x.yml')])
 
 # ---- the bar for an amendment (M2.7b): docs/amendments.md -----------------------------------------------------------------------------
 def readme_gens(rows, gens, prose='Some words about the records.', eol='\n', extra=()):

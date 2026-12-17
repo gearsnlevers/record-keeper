@@ -21,6 +21,8 @@ AUDIT = '.github/workflows/records-audit.yml'
 INTEGRITY = '.github/workflows/records-integrity.yml'
 SETUP = '.github/workflows/records-setup-check.yml'
 UPDATER = '.github/workflows/records-updater.yml'
+REVIEW = '.github/workflows/records-review-signal.yml'
+RERUN = '.github/workflows/records-rerun.yml'
 SETTINGS = '.github/record-keeper/settings.yml'
 PIN = '.github/record-keeper.yml'
 CHECK = 'Records integrity'
@@ -250,7 +252,7 @@ case('c-7', 'an owner that is not a name: the line is not read', lambda s: s['co
      [('not-checked', 'codeowners: .github/CODEOWNERS line 1: an owner that is not @name, @org/team or an e-mail address')], without('codeowners'))
 case('c-8', 'teams and e-mail addresses are owners', lambda s: s['codeowners'].update({'text': '/.github/ @example/maintainers dev@example.com # the kit\n'}))
 case('c-9', 'nothing is owned', lambda s: s['codeowners'].update({'text': '# empty\n\n'}),
-     [('codeowners-uncovered', '.github/record-keeper/settings.yml, .github/record-keeper.yml, .github/workflows/records-integrity.yml, .github/workflows/records-audit.yml, .github/workflows/records-setup-check.yml, .github/workflows/records-updater.yml')],
+     [('codeowners-uncovered', '.github/record-keeper/settings.yml, .github/record-keeper.yml, .github/workflows/records-integrity.yml, .github/workflows/records-audit.yml, .github/workflows/records-setup-check.yml, .github/workflows/records-updater.yml, .github/workflows/records-review-signal.yml, .github/workflows/records-rerun.yml')],
      without('codeowners'))
 case('c-10', 'CODEOWNERS at the root is read', lambda s: s['codeowners'].update({'path': 'CODEOWNERS', 'text': '/.github/ @alice\n'}))
 case('c-11', 'the first unreadable line is the one that is said', lambda s: s['codeowners'].update({'text': '\n!x @a\n/y[ @a\n'}),
@@ -475,7 +477,7 @@ def policy(id, enforcement='active'):
 def publicly(state):
     """A public repository whose integrity workflow starts on pull_request_target, and one active policy (what was read on GitHub: a policy of two workflows)."""
     g(state)['repo']['public'] = True
-    state['triggers'] = {AUDIT: 'none', INTEGRITY: 'target', SETUP: 'none', UPDATER: 'none'}
+    state['triggers'] = {AUDIT: 'none', INTEGRITY: 'target', SETUP: 'none', UPDATER: 'none', REVIEW: 'none', RERUN: 'none'}
     g(state)['policies'] = {'ok': True, 'list': [policy(21201)]}
 
 
@@ -495,9 +497,9 @@ def policies(*items):
 
 def triggered(**states):
     def edit(state):
-        state['triggers'] = {AUDIT: 'none', INTEGRITY: 'target', SETUP: 'none', UPDATER: 'none'}
+        state['triggers'] = {AUDIT: 'none', INTEGRITY: 'target', SETUP: 'none', UPDATER: 'none', REVIEW: 'none', RERUN: 'none'}
         for key, value in states.items():
-            state['triggers'][{'audit': AUDIT, 'integrity': INTEGRITY, 'setup': SETUP, 'updater': UPDATER}[key]] = value
+            state['triggers'][{'audit': AUDIT, 'integrity': INTEGRITY, 'setup': SETUP, 'updater': UPDATER, 'review': REVIEW, 'rerun': RERUN}[key]] = value
     return edit
 
 

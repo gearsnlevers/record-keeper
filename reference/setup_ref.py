@@ -26,6 +26,8 @@ COVERED = [
     '.github/workflows/records-audit.yml',
     '.github/workflows/records-setup-check.yml',
     '.github/workflows/records-updater.yml',
+    '.github/workflows/records-review-signal.yml',
+    '.github/workflows/records-rerun.yml',
 ]
 MAX_AGE_MS = 48 * 3600 * 1000
 SKEW_MS = 5 * 60 * 1000

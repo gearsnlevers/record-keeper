@@ -20,11 +20,12 @@ ACT_ORDER = {'accept': 0, 'erratum': 1, 'deviation': 2, 'settings': 3, 'owners':
 WORKFLOW_FILES = [
     '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml',
     '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml',
+    '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml',
 ]
 CODE_FILES = [
-    'record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs',
+    'record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs', 'rerun.mjs',
     '.github/record-keeper/record-keeper.mjs', '.github/record-keeper/check-pull-request.mjs', '.github/record-keeper/run-audit.mjs',
-    '.github/record-keeper/setup-check.mjs', '.github/record-keeper/updater.mjs',
+    '.github/record-keeper/setup-check.mjs', '.github/record-keeper/updater.mjs', '.github/record-keeper/rerun.mjs',
 ]
 # The files that agents read (docs/agent-files.md): the skill is guarded like a workflow file, and AGENTS.md only where its block is.
 SKILL_PATH = '.claude/skills/record-a-decision/SKILL.md'
