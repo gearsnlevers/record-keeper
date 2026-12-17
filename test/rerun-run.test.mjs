@@ -31,7 +31,7 @@ after(() => {
 
 // The environment of a program that a test starts has nothing of the runner that runs the test (on GitHub it says GITHUB_ACTIONS and more).
 const CLEAN = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_') && !name.startsWith('GITHUB_') && !name.endsWith('RECORD_KEEPER_TOKEN')));
-const TOKEN = 'ghs_testtoken1234567890';
+const TOKEN = 'a-test-token-1234567890';
 const HEAD = '0123456789abcdef0123456789abcdef01234567';
 const MOVED = 'fedcba9876543210fedcba9876543210fedcba98';
 const NOW = Date.parse('2026-12-03T21:01:24Z');
@@ -786,7 +786,7 @@ describe('the owners of the default branch', () => {
 describe('what the program is given', () => {
   test('no token, or one with white space, ends the call before any request', async () => {
     const server = await serve(github());
-    for (const token of [undefined, '', 'a b', ' ghs_x', 'ghs_x\n', 5]) {
+    for (const token of [undefined, '', 'a b', ' x-token', 'x-token\n', 5]) {
       const got = await rerun({ repo: 'o/r', headSha: HEAD, token, api: server.url, cwd: checkout(), now: () => NOW });
       assert.deepEqual(got, { code: 2, stdout: '', stderr: cannot('no token') }, String(token));
     }
