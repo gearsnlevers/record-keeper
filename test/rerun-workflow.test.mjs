@@ -107,7 +107,8 @@ function lintRerun(text, program) {
   if (JSON.stringify(envs) !== JSON.stringify(['GITHUB_TOKEN', 'HEAD_SHA'])) found.push(`environment: ${envs.join(',')}`);
   if (code.filter((line) => line.includes('github.token')).length !== 1) found.push('github.token');
   if (code.some((line) => /^\s*(token|repository|fetch-depth|path|submodules):/.test(line))) found.push('another input of an action');
-  if (!/records-integrity\.yml/.test(text)) found.push('it does not say which workflow it runs again');
+  if (!/the integrity workflow/.test(text)) found.push('it does not say which workflow it runs again');
+  if (/records[ _-]?integrity/i.test(text)) found.push('it names the pull request check, which the check of a change refuses in a new workflow');
   return found;
 }
 
@@ -261,8 +262,11 @@ for (const variant of RERUN) {
       assert.equal((codeOf(workflow).join('\n').match(/write/g) ?? []).length, 1);
     });
 
-    test('says which workflow it runs again, as the check of a change finds it among the workflows of the kit', () => {
-      assert.match(workflow, /records-integrity\.yml/);
+    // The check of a change runs the code of the default branch, which does not list a new workflow of the kit yet, so it refuses a new workflow whose text names the check (P-15):
+    // the text says "the integrity workflow", and the program holds the name of the file.
+    test('says which workflow it runs again without naming the check, and is among the workflows of the kit', () => {
+      assert.match(workflow, /the integrity workflow/);
+      assert.doesNotMatch(workflow, /records[ _-]?integrity/i);
       assert.ok(WORKFLOW_FILES.includes('.github/workflows/records-rerun.yml'));
     });
   });
@@ -327,7 +331,8 @@ for (const variant of RERUN) {
       ['the repository not quoted', damage('"$GITHUB_REPOSITORY"', '$GITHUB_REPOSITORY'), /does not call/],
       ['an environment with another variable', damage('          GITHUB_TOKEN: ${{ github.token }}', '          GITHUB_TOKEN: ${{ github.token }}\n          GH_TOKEN: x'), /environment/],
       ['an environment without the commit', damage('          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}\n', ''), /environment|does not call/],
-      ['no mention of the workflow that is run again', workflow.replaceAll('records-integrity.yml', 'the check'), /does not say which workflow/],
+      ['no mention of the workflow that is run again', workflow.replaceAll('the integrity workflow', 'the check'), /does not say which workflow/],
+      ['the name of the check in a comment', damage('# the runs of the integrity workflow)', '# the runs of records-integrity.yml)'), /names the pull request check/],
     ];
     for (const [name, text, expected] of cases) {
       test(`${name} is found`, () => {
