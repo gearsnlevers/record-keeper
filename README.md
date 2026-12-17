@@ -44,6 +44,9 @@ node setup-check.mjs --repo <owner/name> [--json]
                                                # what the setup check workflow runs: read the working tree and GitHub (the read-only token of the workflow),
                                                # and say what is wrong with the installation of the kit, as annotations; fails only for a dead audit or a check that is not required
 node setup-check.mjs --local                   # the same, from the files only, before anything is pushed
+node rerun.mjs --repo <owner/name> --head-sha <sha>
+                                               # what the re-run workflow runs: when an owner has reviewed the pull request of that commit, ask GitHub to run
+                                               # the latest run of the check again
 node tools/build-release-manifest.mjs --version <semver> --tag <tag> --commit <id> --out <file>
                                                # write the manifest of a release: the digest of every file of install.json
 node tools/build-release-manifest.mjs --verify <manifest>
@@ -53,7 +56,7 @@ npm test                                       # the library, the command line, 
 
 These are the paths of this repository, which keeps its programs at its root. A repository that installs the kit keeps them in `.github/record-keeper/`, next to its settings ([docs/install.md](docs/install.md)): `node .github/record-keeper/record-keeper.mjs validate`.
 
-It needs Node.js 22 or later and has no dependencies. `record-keeper.mjs` has no network code and writes a file only for `seal --adopt --write`, which adds one line to a record; `check-pull-request.mjs` only reads from GitHub and adds git objects and two refs to the clone it runs in; `run-audit.mjs` writes the incident issues of the repository and the branch `record-keeper/log`; `updater.mjs` writes the branch `record-keeper/update` and one pull request, and, by hand with `--local`, the files of a release into a working tree; `setup-check.mjs` reads the working tree and GitHub with a token that can only read, and writes nothing but the job summary. The updater is written to run on its own: it imports nothing of the kit. The setup check imports the updater, the rules file and the audit program, which stand next to it.
+It needs Node.js 22 or later and has no dependencies. `record-keeper.mjs` has no network code and writes a file only for `seal --adopt --write`, which adds one line to a record; `check-pull-request.mjs` only reads from GitHub and adds git objects and two refs to the clone it runs in; `run-audit.mjs` writes the incident issues of the repository and the branch `record-keeper/log`; `updater.mjs` writes the branch `record-keeper/update` and one pull request, and, by hand with `--local`, the files of a release into a working tree; `setup-check.mjs` reads the working tree and GitHub with a token that can only read, and writes nothing but the job summary; `rerun.mjs` reads GitHub and writes one thing, the request to run the check again. The updater is written to run on its own: it imports nothing of the kit. The setup check imports the updater, the rules file and the audit program, which stand next to it.
 
 - [docs/design.md](docs/design.md): what it is, the layers, how a pull request is checked, the audit, delivery, adoption, and what is decided and what is open.
 - [docs/decisions/](docs/decisions/README.md): the decisions of the kit itself. Record 0002 is the protocol.
@@ -77,6 +80,7 @@ It needs Node.js 22 or later and has no dependencies. `record-keeper.mjs` has no
 - [docs/setup-check.md](docs/setup-check.md): the setup check: every finding with its code and its severity, what fails a run (a dead audit, a check that is not required) and what does not, what it reads and with which token, the part of `CODEOWNERS` it reads, the workflow, and what has not been tried, with [fixtures](test/fixtures/setup/README.md).
 - [docs/agent-files.md](docs/agent-files.md): the files that agents read: the skill `record-a-decision`, the block of `AGENTS.md` that the updater rewrites between two markers (and never anything else in the file), `CLAUDE.md`, how the check, the audit and the setup check guard them, with [fixtures](test/fixtures/agent/README.md).
 - [docs/actions-policy.md](docs/actions-policy.md): GitHub's default Actions policy, which blocks the event `pull_request_target` in a public repository that has no active Actions policy, and with it the check `Records integrity`: how to recognise it, who mends it, the policy and the call of the API with the complete list of events, the pitfall, what was measured and what GitHub's pages confirm, and what the setup check says of it.
+- [docs/rerun.md](docs/rerun.md): the re-run of the check when an owner reviews: the two workflows and the program, what each may do, what was measured on GitHub and what was not, with [fixtures](test/fixtures/rerun/README.md).
 - [docs/workflow.md](docs/workflow.md): the `Records integrity` workflow: what it reads from GitHub, what it runs, when it cannot run, and what a repository must set for it to mean anything.
 - [reference/](reference/README.md): the second implementations of the pages in Python and Node, the generators of the fixtures, the fuzz and the mutation scripts. Not part of the kit; `npm test` does not run it.
 
