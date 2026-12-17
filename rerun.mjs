@@ -61,9 +61,13 @@ export function decide({ owners, reviews }) {
  * identifier when both began in the same second). Returns the run, or null.
  */
 export function chooseRun(runs, { head, number }) {
-  const mine = runs.filter((run) => run.event === WORKFLOW_EVENT && run.head === head && (run.pulls.length === 0 || run.pulls.includes(number)));
-  const newest = (a, b) => (a.created === b.created ? b.id - a.id : a.created < b.created ? 1 : -1);
-  return mine.sort(newest)[0] ?? null;
+  const later = (a, b) => (a.created === b.created ? a.id > b.id : a.created > b.created);
+  let newest = null;
+  for (const run of runs) {
+    if (run.event !== WORKFLOW_EVENT || run.head !== head || !(run.pulls.length === 0 || run.pulls.includes(number))) continue;
+    if (newest === null || later(run, newest)) newest = run;
+  }
+  return newest;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -153,14 +157,14 @@ function readOwners(cwd) {
     stat = fs.lstatSync(file);
   } catch (error) {
     if (error.code === 'ENOENT') return null;
-    throw new CannotRun(`${SETTINGS_PATH} cannot be read (${error.code ?? 'error'})`);
+    throw new CannotRun(`${SETTINGS_PATH} cannot be read (${error.code})`);
   }
   if (!stat.isFile()) throw new CannotRun(`${SETTINGS_PATH} is not a regular file`);
   let bytes;
   try {
     bytes = fs.readFileSync(file);
   } catch (error) {
-    throw new CannotRun(`${SETTINGS_PATH} cannot be read (${error.code ?? 'error'})`);
+    throw new CannotRun(`${SETTINGS_PATH} cannot be read (${error.code})`);
   }
   const { settings, problems } = parseSettings(bytes);
   if (problems.length > 0) {

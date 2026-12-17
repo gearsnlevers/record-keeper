@@ -205,6 +205,15 @@ describe('an owner has reviewed a pull request', () => {
     }
   });
 
+  test('the line about the reviews says one review or the number of reviews, and an owner with two states says both', async () => {
+    const server = await serve(github({ reviews: { 1: [review(1, 1001, 'CHANGES_REQUESTED'), review(2, 1001, 'APPROVED'), review(3, 2002, 'COMMENTED')] } }));
+    const got = await go({ server });
+    assert.ok(got.stdout.includes('pull request 1: 3 reviews read\n'), got.stdout);
+    assert.ok(got.stdout.includes('pull request 1: review by an owner: alice (1001) APPROVED, CHANGES_REQUESTED\n'), got.stdout);
+    const none = await serve(github({ reviews: { 1: [] } }));
+    assert.ok((await go({ server: none })).stdout.includes('pull request 1: 0 reviews read\n'));
+  });
+
   test('a review of an earlier commit still counts: the check reads the reviews of the head as they are now', async () => {
     const server = await serve(github({ reviews: { 1: [review(1, 1001, 'APPROVED', MOVED)] } }));
     assert.equal((await go({ server })).code, 0);
@@ -301,6 +310,7 @@ describe('which pull requests and which run', () => {
     assert.equal(got.code, 0);
     assert.deepEqual(asked(server).slice(-1), ['POST /repos/o/r/actions/runs/905/rerun']);
     assert.ok(got.stdout.includes('newest run: 905, completed, success, attempt 1\n'));
+    assert.ok(got.stdout.includes(`pull request 1: 5 runs of records-integrity.yml for ${HEAD}: 910 (completed, success), 911 (completed, success), 912 (completed, success), 900 (completed, success), 905 (completed, success)\n`), got.stdout);
   });
 
   test('a run that has no attempt number is run again all the same', async () => {
@@ -511,8 +521,7 @@ describe('what GitHub answers', () => {
     const got = await go({ api: 'http://127.0.0.1:1', fetch: async () => { throw Object.assign(new Error('x'), { cause: { message: `line\none\u001b[31m${'y'.repeat(400)}` } }); } });
     assert.equal(got.code, 2);
     assert.ok(!/[\u0000-\u0009\u000b-\u001f]/.test(got.stderr.slice(0, -1)), 'no control character but the last line feed');
-    assert.ok(got.stderr.includes('line\\u{a}one\\u{1b}[31m'));
-    assert.ok(got.stderr.length < 400);
+    assert.equal(got.stderr, cannot(`GET /repos/o/r/commits/${HEAD}/pulls?per_page=100 failed: line\\u{a}one\\u{1b}[31m${'y'.repeat(200 - 'line\\u{a}one\\u{1b}[31m'.length)}`));
   });
 
   test('the shape of what is read is checked: what does not fit ends the call', async () => {
@@ -522,6 +531,7 @@ describe('what GitHub answers', () => {
       bad('a listing entry without a number', { listing: [{ state: 'open' }] }),
       bad('a listing entry with a number as text', { listing: [{ number: '1', state: 'open' }] }),
       bad('a listing entry with a number of zero', { listing: [{ number: 0, state: 'open' }] }),
+      bad('a listing entry with a number of ten digits', { listing: [{ number: 1_000_000_000, state: 'open' }] }),
       bad('a listing entry without a state', { listing: [{ number: 1 }] }),
       bad('a listing entry that is null', { listing: [null] }),
       bad('a pull request that is a list', { pulls: { 1: [] } }),
@@ -540,6 +550,8 @@ describe('what GitHub answers', () => {
       bad('runs without the list', { runsAnswer: {} }),
       bad('a run without an identifier', { runs: [{ ...run(900), id: undefined }] }),
       bad('a run with an identifier as text', { runs: [{ ...run(900), id: '900' }] }),
+      bad('a run with an identifier of zero', { runs: [{ ...run(900), id: 0 }] }),
+      bad('a run with an identifier of 16 digits', { runs: [{ ...run(900), id: 1e15 }] }),
       bad('a run without a status', { runs: [{ ...run(900), status: undefined }] }),
       bad('a run with a conclusion that is a number', { runs: [{ ...run(900), conclusion: 1 }] }),
       bad('a run without an event', { runs: [{ ...run(900), event: undefined }] }),
@@ -550,6 +562,7 @@ describe('what GitHub answers', () => {
       bad('a run with a list of pull requests that holds text', { runs: [{ ...run(900), pull_requests: ['1'] }] }),
       bad('a run with a pull request without a number', { runs: [{ ...run(900), pull_requests: [{}] }] }),
       bad('a run with an attempt of zero', { runs: [{ ...run(900), run_attempt: 0 }] }),
+      bad('a run with an attempt of ten digits', { runs: [{ ...run(900), run_attempt: 1_000_000_000 }] }),
     ];
     for (const { name, over } of cases) {
       const { runsAnswer, ...config } = over;
@@ -571,6 +584,38 @@ describe('what GitHub answers', () => {
 });
 
 // ---- pages ----------------------------------------------------------------------------------------------------------------------------
+
+describe('the numbers that fit', () => {
+  test('a pull request of 9 digits and a run of 15 digits are asked for; one more digit is not a number that the program takes', async () => {
+    const one = await serve(github({ runs: [run(1)] }));
+    assert.equal((await go({ server: one })).code, 0);
+    assert.deepEqual(asked(one).slice(-1), ['POST /repos/o/r/actions/runs/1/rerun']);
+    const big = 999_999_999;
+    const server = await serve(github({
+      listing: [{ number: big, state: 'open' }],
+      pulls: { [big]: pull(big) },
+      reviews: { [big]: [review(1, 1001, 'APPROVED')] },
+      runs: [run(999_999_999_999_999, { pull_requests: [{ number: big }] })],
+    }));
+    const got = await go({ server });
+    assert.equal(got.code, 0);
+    assert.deepEqual(asked(server).slice(-1), ['POST /repos/o/r/actions/runs/999999999999999/rerun']);
+  });
+
+  test('a time of a run is read in every form that GitHub writes it, and in no other', async () => {
+    for (const created of ['2026-01-01T00:00:00Z', '2026-12-31T23:59:59Z', '2026-10-10T10:10:10Z', '2026-11-30T19:00:00Z', '2026-09-20T20:20:20Z', '2026-03-31T09:09:09Z', '2026-02-29T01:01:01Z']) {
+      const server = await serve(github({ runs: [run(900, { created_at: created })] }));
+      assert.equal((await go({ server })).code, 0, created);
+    }
+    for (const created of ['2026-00-01T00:00:00Z', '2026-13-01T00:00:00Z', '2026-01-00T00:00:00Z', '2026-01-32T00:00:00Z', '2026-01-01T24:00:00Z', '2026-01-01T00:60:00Z', '2026-01-01T00:00:60Z', '2026-01-01T00:00:00', '2026-01-01T00:00:00.000Z',
+      '2026-01-01T00:00:00z', ' 2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z\n', '2026-01-01 00:00:00Z', '26-01-01T00:00:00Z', 'x2026-01-01T00:00:00Z']) {
+      const server = await serve(github({ runs: [run(900, { created_at: created })] }));
+      const got = await go({ server });
+      assert.equal(got.code, 2, created);
+      assert.match(got.stderr, /is not what the re-run needs/, created);
+    }
+  });
+});
 
 describe('the pages of a listing', () => {
   /** Answers `count` pages of a listing at `where`: page n holds `item(n)` and links to the next page, the way GitHub writes it. */
@@ -599,7 +644,7 @@ describe('the pages of a listing', () => {
       const tooMany = await serve(github({ extra: make(21) }));
       const got = await go({ server: tooMany });
       assert.equal(got.code, 2, noun);
-      assert.ok(got.stderr.includes(`more than 20 pages of ${noun}`), `${noun}: ${got.stderr}`);
+      assert.equal(got.stderr, cannot(`${noun === 'pull requests' ? '' : 'pull request 1: '}more than 20 pages of ${noun}`), noun);
       assert.ok(!asked(tooMany).includes(RERUN), noun);
     }
   });
@@ -618,8 +663,15 @@ describe('the pages of a listing', () => {
       const server = await serve(github({ extra: (address, origin) => (address.pathname === '/repos/o/r/pulls/1/reviews' ? { body: [], headers: { link: link.replace('REPEAT', `${origin}/repos/o/r/pulls/1/reviews?per_page=100`) } } : null) }));
       const got = await go({ server });
       assert.equal(got.code, 2, link);
-      assert.ok(got.stderr.includes('the link to the next page is not the API'), link);
+      assert.equal(got.stderr, cannot('pull request 1: the link to the next page is not the API'), link);
     }
+  });
+
+  test('an empty address is the page itself, which was read: the call ends', async () => {
+    const server = await serve(github({ extra: (address) => (address.pathname === '/repos/o/r/pulls/1/reviews' ? { body: [], headers: { link: '<>; rel="next"' } } : null) }));
+    const got = await go({ server });
+    assert.equal(got.code, 2);
+    assert.equal(got.stderr, cannot('pull request 1: the link to the next page is not the API'));
   });
 
   test('a relation that only looks like next is not a next page, and a list of relations that holds next is read', async () => {
@@ -680,6 +732,18 @@ describe('the owners of the default branch', () => {
     }
   });
 
+  test('the problems of the file are counted in the words: a problem, or the number of problems', async () => {
+    for (const [text, said] of [['owners: [alice]\n', 'has a problem (the first is S-07 at line 1)'], ['owners: [alice]\nowners: [bob]\n', 'has 2 problems (the first is S-04 at line 1)'], ['owners: [alice/1001]\nsurprise: 1\nsurprise2: 1\nsurprise3: 1\n', 'has 3 problems (the first is S-05 at line 2)']]) {
+      const got = await go({ server: await serve(github()), cwd: checkout(text) });
+      assert.equal(got.stderr, cannot(`.github/record-keeper/settings.yml ${said}: the owners are not read from a file that is not right`));
+    }
+  });
+
+  test('a problem that has no line says so', async () => {
+    const got = await go({ server: await serve(github()), cwd: checkout(Buffer.from([0xff, 0xfe])) });
+    assert.equal(got.stderr, cannot('.github/record-keeper/settings.yml has a problem (the first is S-02): the owners are not read from a file that is not right'));
+  });
+
   test('a settings file that is a link, a folder or in front of which a file stands is not read', async () => {
     const link = checkout(null);
     fs.writeFileSync(path.join(link, 'real.yml'), OWNERS);
@@ -696,6 +760,16 @@ describe('the owners of the default branch', () => {
       assert.equal(got.stderr, cannot(`.github/record-keeper/settings.yml ${reason}`));
       assert.equal(server.requests.length, 0);
     }
+  });
+
+  test('a settings file that cannot be read is said, with the code of the error', async () => {
+    if (process.getuid?.() === 0) return;
+    const cwd = checkout();
+    fs.chmodSync(path.join(cwd, SETTINGS), 0o000);
+    const server = await serve(github());
+    const got = await go({ server, cwd });
+    assert.equal(got.stderr, cannot('.github/record-keeper/settings.yml cannot be read (EACCES)'));
+    assert.equal(server.requests.length, 0);
   });
 
   test('a login with a control character cannot be printed as one', async () => {
@@ -747,12 +821,13 @@ describe('what the program is given', () => {
   });
 
   test('the API address must be https, or http for the machine itself; no credentials, query or fragment', async () => {
-    const wrong = [undefined, 'not an address', 'ftp://127.0.0.1', 'http://example.com', 'http://127.0.0.1.example.com', 'https://user@api.github.com', 'https://user:pass@api.github.com', 'https://api.github.com/?x=1', 'https://api.github.com/#x', 'file:///etc'];
-    for (const api of wrong.slice(1)) {
+    const wrong = ['ftp://127.0.0.1', 'http://example.com', 'http://127.0.0.1.example.com', 'https://user@api.github.com', 'https://user:pass@api.github.com', 'https://:pass@api.github.com', 'https://api.github.com/?x=1', 'https://api.github.com/#x', 'file:///etc'];
+    for (const api of wrong) {
       const got = await rerun({ repo: 'o/r', headSha: HEAD, token: TOKEN, api, cwd: checkout(), now: () => NOW, fetch: () => { throw new Error('a request was made'); } });
-      assert.equal(got.code, 2, String(api));
-      assert.match(got.stderr, /API address: /, String(api));
+      assert.deepEqual(got, { code: 2, stdout: '', stderr: cannot('API address: must be an https address without credentials, query or fragment') }, api);
     }
+    const nothing = await rerun({ repo: 'o/r', headSha: HEAD, token: TOKEN, api: 'not an address', cwd: checkout(), now: () => NOW, fetch: () => { throw new Error('a request was made'); } });
+    assert.deepEqual(nothing, { code: 2, stdout: '', stderr: cannot('API address: not an address') });
   });
 
   test('an address with a path and a closing slash is used as written, without the slash; http://localhost is accepted too', async () => {

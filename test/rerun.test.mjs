@@ -116,6 +116,13 @@ describe('chooseRun: which run is run again', () => {
     assert.equal(chooseRun([run(1, { pulls: [7] }), run(2, { pulls: [], created: '2026-12-03T22:00:00Z' })], ask).id, 2);
   });
 
+  test('the newest run wins whatever the order of the runs: every order of four runs, with two that began in the same second', () => {
+    const runs = [run(1, { created: '2026-12-03T21:00:30Z' }), run(2, { created: '2026-12-03T21:02:00Z' }), run(3, { created: '2026-12-03T21:01:00Z' }), run(4, { created: '2026-12-03T21:02:00Z' })];
+    const orders = (list) => (list.length <= 1 ? [list] : list.flatMap((item, i) => orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [item, ...rest])));
+    assert.equal(orders(runs).length, 24);
+    for (const order of orders(runs)) assert.equal(chooseRun(order, ask).id, 4, order.map((item) => item.id).join(','));
+  });
+
   test('it changes none of what it is given', () => {
     const runs = [run(2, { created: '2026-12-03T22:00:00Z' }), run(1)];
     const before = JSON.stringify(runs);
