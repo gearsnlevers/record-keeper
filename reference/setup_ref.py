@@ -6,8 +6,9 @@ no code with setup-check.mjs: it reads what the runner read, as plain data, and 
   parse_codeowners(text)   -> {'rules': [{'line', 'pattern', 'owners'}], 'unreadable': [{'line', 'reason'}]}
   matches(pattern, file)   -> bool
   owners_of(rules, file)   -> [owner]
+  uses_pull_request_target(text) -> 'target' | 'none' | 'unreadable'
 
-The input of `decide` is the one that setup-check.mjs `decide` takes, as JSON (test/fixtures/setup/README.md says what each part is; `basePin` may be left out). The texts of the findings are
+The input of `decide` is the one that setup-check.mjs `decide` takes, as JSON (test/fixtures/setup/README.md says what each part is; `basePin`, `triggers` and `github.repo.public` may be left out). The texts of the findings are
 not part of the second implementation: a finding is its code, its severity and its detail."""
 import calendar
 import datetime
@@ -38,6 +39,7 @@ SEVERITY = {
     'check-not-required': 'error',
     'check-not-strict': 'warning',
     'bypass-always': 'warning',
+    'pull-request-target-blocked': 'warning',
     'codeowners-missing': 'warning',
     'codeowners-uncovered': 'warning',
     'owners-few': 'warning',
@@ -187,6 +189,81 @@ def owners_of(rules, file):
     return []
 
 
+def uses_pull_request_target(text):
+    """Whether a workflow file starts on pull_request_target, from its `on:` and nothing else (docs/actions-policy.md): 'target', 'none' or 'unreadable'."""
+    lines = [line[:-1] if line.endswith('\r') else line for line in text.split('\n')]
+
+    def empty(line):
+        return re.fullmatch(r'[ \t]*(?:#[^\n]*)?', line) is not None
+
+    def indented(line):
+        return line[:1] in (' ', '\t')
+
+    at = -1
+    inline = ''
+    content = False
+    marked = False
+    for index, line in enumerate(lines):
+        if empty(line) or indented(line):
+            continue
+        if re.fullmatch(r'---(?:[ \t]+#[^\n]*|[ \t]*)', line):
+            if content or marked:
+                return 'unreadable'
+            marked = True
+            continue
+        content = True
+        on = re.fullmatch(r'(?:on|"on"|\'on\')[ \t]*:(?:[ \t]+([^\n]*))?', line)
+        if on is not None:
+            if at >= 0:
+                return 'unreadable'
+            at = index
+            inline = on.group(1) if on.group(1) is not None else ''
+        elif re.fullmatch(r'(?:[A-Za-z0-9_.-]+|"[^"\\\n]*"|\'[^\'\n]*\')[ \t]*:(?:[ \t][^\n]*)?', line) is None:
+            return 'unreadable'
+    if at < 0:
+        return 'unreadable'
+    events = []
+    value = None if re.search(r'["\']', inline) else re.sub(r'(?:^|[ \t]+)#[^\n]*$', '', inline, count=1).strip(' \t')
+    body = []
+    for line in lines[at + 1:]:
+        if empty(line):
+            continue
+        if not indented(line):
+            break
+        body.append(line)
+    if value is None:
+        return 'unreadable'
+    if value != '':
+        if body:
+            return 'unreadable'
+        listed = re.fullmatch(r'\[([^\n]*)\]', value)
+        for name in ([value] if listed is None else [item.strip(' \t') for item in listed.group(1).split(',')]):
+            if re.fullmatch(r'[A-Za-z0-9_-]+', name) is None:
+                return 'unreadable'
+            events.append(name)
+    else:
+        if not body or any(re.match(r' *\t', line) for line in body):
+            return 'unreadable'
+        indent = len(body[0]) - len(body[0].lstrip(' '))
+        sequence = body[0][indent:].startswith('-')
+        for line in body:
+            width = len(line) - len(line.lstrip(' '))
+            if width < indent:
+                return 'unreadable'
+            if width > indent:
+                if sequence:
+                    return 'unreadable'
+                continue
+            if sequence:
+                entry = re.fullmatch(r'-[ \t]+([A-Za-z0-9_-]+)(?:[ \t]+#[^\n]*)?[ \t]*', line[indent:])
+            else:
+                entry = re.fullmatch(r'(?:([A-Za-z0-9_-]+)|"([^"\\\n]*)"|\'([^\'\n]*)\')[ \t]*:(?:[ \t][^\n]*)?', line[indent:])
+            if entry is None:
+                return 'unreadable'
+            events.append(next(group for group in entry.groups() if group is not None))
+    return 'target' if 'pull_request_target' in events else 'none'
+
+
 def _owner_list(owners):
     return ','.join(sorted(('%s/%d' % (owner['login'], owner['id'])) for owner in owners))
 
@@ -320,6 +397,37 @@ def decide(input):
                 not_looked_at.append({'topic': 'bypass', 'why': '; '.join(hidden)})
             if not unseen and not hidden and always == 0 and len(requiring) > 0:
                 passed.append('bypass')
+
+    if not local and github['repo']['ok'] and github['repo'].get('public') is True and input.get('triggers') is not None:
+        places = sorted(input['triggers'], key=lambda place: place.encode('utf-8'))
+        targets = [place for place in places if input['triggers'][place] == 'target']
+        unread = [place for place in places if input['triggers'][place] == 'unreadable']
+        looked = ['%s: the triggers of the workflow are not read exactly' % ', '.join(unread)] if unread else []
+        failed = None
+        blocked = False
+        if targets:
+            policies = github.get('policies')
+            if policies is None:
+                failed = 'not read'
+            elif not policies['ok']:
+                if policies.get('refused') is True:
+                    looked.append(policies['why'])
+                else:
+                    failed = policies['why']
+            elif not any(policy['enforcement'] == 'active' for policy in policies['list']):
+                evaluating = [policy for policy in policies['list'] if policy['enforcement'] == 'evaluate']
+                if not evaluating:
+                    blocked = True
+                else:
+                    looked.extend('policy %d is in evaluate mode' % policy['id'] for policy in evaluating)
+        if blocked:
+            add('pull-request-target-blocked', ', '.join(targets))
+        if failed is not None:
+            unchecked('actions policy', failed)
+        if looked:
+            not_looked_at.append({'topic': 'actions policy', 'why': '; '.join(looked)})
+        if targets and not blocked and failed is None and not looked:
+            passed.append('actions-policy')
 
     pin = input['pin']
     if input['own']:

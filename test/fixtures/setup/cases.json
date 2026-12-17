@@ -31490,6 +31490,5647 @@
    }
   },
   {
+   "id": "e-0",
+   "note": "a public repository, a workflow that starts on pull_request_target, and one active policy: nothing is said, and it is found fine",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 21201,
+        "enforcement": "active"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "actions-policy",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-1",
+   "note": "no policy at all: GitHub blocks the event for the integrity workflow",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": []
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "pull-request-target-blocked",
+      "severity": "warning",
+      "detail": ".github/workflows/records-integrity.yml"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-2",
+   "note": "a policy that is disabled does not count",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 7,
+        "enforcement": "disabled"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "pull-request-target-blocked",
+      "severity": "warning",
+      "detail": ".github/workflows/records-integrity.yml"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-3",
+   "note": "several policies that are disabled",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 7,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 9,
+        "enforcement": "disabled"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "pull-request-target-blocked",
+      "severity": "warning",
+      "detail": ".github/workflows/records-integrity.yml"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-4",
+   "note": "one active policy among disabled ones is enough, whatever it names: the policies are not read one by one",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 7,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 9,
+        "enforcement": "active"
+       },
+       {
+        "id": 11,
+        "enforcement": "disabled"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "actions-policy",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-5",
+   "note": "a policy in evaluate mode: whether GitHub counts it is not known, so nothing is said",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 7,
+        "enforcement": "evaluate"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": [
+     {
+      "topic": "actions policy",
+      "why": "policy 7 is in evaluate mode"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e-6",
+   "note": "two policies in evaluate mode and one disabled: each evaluate policy is a reason, in the order of the list",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 3,
+        "enforcement": "evaluate"
+       },
+       {
+        "id": 5,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 7,
+        "enforcement": "evaluate"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": [
+     {
+      "topic": "actions policy",
+      "why": "policy 3 is in evaluate mode; policy 7 is in evaluate mode"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e-7",
+   "note": "an active policy decides, whatever others are in evaluate mode",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 7,
+        "enforcement": "evaluate"
+       },
+       {
+        "id": 9,
+        "enforcement": "active"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "actions-policy",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-8",
+   "note": "the list was refused: not looked at, no finding, and no pass",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": false,
+      "refused": true,
+      "why": "GET /repos/example/repo/actions/policies?has_parents=true&per_page=100 answered 403"
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": [
+     {
+      "topic": "actions policy",
+      "why": "GET /repos/example/repo/actions/policies?has_parents=true&per_page=100 answered 403"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e-9",
+   "note": "the list could not be read (not a refusal): a notice",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": false,
+      "why": "GET /repos/example/repo/actions/policies?has_parents=true&per_page=100 answered 502"
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "not-checked",
+      "severity": "notice",
+      "detail": "actions policy: GET /repos/example/repo/actions/policies?has_parents=true&per_page=100 answered 502"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-10",
+   "note": "a reading that says \"not refused\" with the word false is a failed read, not a refusal",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": false,
+      "refused": false,
+      "why": "x"
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "not-checked",
+      "severity": "notice",
+      "detail": "actions policy: x"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-11",
+   "note": "the policies were not asked for although a workflow starts on the event: a missing reading is not checked",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "not-checked",
+      "severity": "notice",
+      "detail": "actions policy: not read"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-12",
+   "note": "a private repository is not under the default policy: nothing is said, whatever the policies are",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": false
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": []
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-13",
+   "note": "a repository that does not say whether it is public says nothing",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main"
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": []
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-14",
+   "note": "--local reads no policy: the one notice is that GitHub was not read",
+   "input": {
+    "now": 1795003200000,
+    "local": true,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "not-checked",
+     "why": "--local"
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": null,
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "not-checked",
+      "severity": "notice",
+      "detail": "github: the command line says --local"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "codeowners",
+     "pin"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-15",
+   "note": "a repository that could not be read: the policies are not asked about",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": false,
+      "why": "GET /repos/example/repo answered 502"
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 21201,
+        "enforcement": "active"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "not-checked",
+      "severity": "notice",
+      "detail": "repository: GET /repos/example/repo answered 502"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-16",
+   "note": "no workflow of the kit starts on the event: nothing is said, and nothing is found fine",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": []
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "none",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-17",
+   "note": "a workflow whose triggers are not read exactly is not looked at",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": []
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "unreadable",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": [
+     {
+      "topic": "actions policy",
+      "why": ".github/workflows/records-integrity.yml: the triggers of the workflow are not read exactly"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e-18",
+   "note": "two workflows start on the event, and no policy: both are named, in the order of their bytes",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": []
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "target",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "pull-request-target-blocked",
+      "severity": "warning",
+      "detail": ".github/workflows/records-audit.yml, .github/workflows/records-integrity.yml"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-28",
+   "note": "two workflows whose triggers are not read: both are named in one reason, in the order of their bytes",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 21201,
+        "enforcement": "active"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "unreadable",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "unreadable",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": [
+     {
+      "topic": "actions policy",
+      "why": ".github/workflows/records-audit.yml, .github/workflows/records-setup-check.yml: the triggers of the workflow are not read exactly"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e-19",
+   "note": "the repository has an active policy, and the triggers of another workflow are not read: no finding, and no pass",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 21201,
+        "enforcement": "active"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "unreadable",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": [
+     {
+      "topic": "actions policy",
+      "why": ".github/workflows/records-setup-check.yml: the triggers of the workflow are not read exactly"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e-20",
+   "note": "a workflow that is absent or is not a file starts nothing",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": []
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "other",
+     ".github/workflows/records-integrity.yml": "absent",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-21",
+   "note": "the bypass list is not looked at and the policies were refused: both are listed, in the order of the checks",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": null
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": false,
+      "refused": true,
+      "why": "GET /repos/example/repo/actions/policies?has_parents=true&per_page=100 answered 403"
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": [
+     {
+      "topic": "bypass",
+      "why": "ruleset 11: the token cannot see the bypass list"
+     },
+     {
+      "topic": "actions policy",
+      "why": "GET /repos/example/repo/actions/policies?has_parents=true&per_page=100 answered 403"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e-22",
+   "note": "a triggers file that is not read, and the list was refused: the first reason is the file",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": false,
+      "refused": true,
+      "why": "GET /repos/example/repo/actions/policies?has_parents=true&per_page=100 answered 403"
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "unreadable",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": [
+     {
+      "topic": "actions policy",
+      "why": ".github/workflows/records-setup-check.yml: the triggers of the workflow are not read exactly; GET /repos/example/repo/actions/policies?has_parents=true&per_page=100 answered 403"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e-23",
+   "note": "no policy, and a workflow whose triggers are not read: the finding is made for the workflow that was read, and the other is not looked at",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": []
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "unreadable",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "pull-request-target-blocked",
+      "severity": "warning",
+      "detail": ".github/workflows/records-integrity.yml"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": [
+     {
+      "topic": "actions policy",
+      "why": ".github/workflows/records-setup-check.yml: the triggers of the workflow are not read exactly"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e-24",
+   "note": "the finding does not depend on the event: a pull request is told too",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "pull_request",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": []
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "pull-request-target-blocked",
+      "severity": "warning",
+      "detail": ".github/workflows/records-integrity.yml"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-25",
+   "note": "a repository whose check is not required and whose workflow is blocked: both are said, the error first",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": []
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": []
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "check-not-required",
+      "severity": "error",
+      "detail": "main"
+     },
+     {
+      "code": "pull-request-target-blocked",
+      "severity": "warning",
+      "detail": ".github/workflows/records-integrity.yml"
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-26",
+   "note": "a policy in evaluate mode and no workflow that starts on the event: nothing is said",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 7,
+        "enforcement": "evaluate"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "none",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "e-27",
+   "note": "the list of a repository that has many policies is no different: one that is active is enough",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": true,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      },
+      {
+       "login": "bob",
+       "id": 1002
+      }
+     ],
+     "approvals": 2
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "read",
+     "path": ".github/CODEOWNERS",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "read",
+     "source": "example/kit",
+     "version": "v1.0.0",
+     "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+     "channel": "stable"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "file",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": [
+       {
+        "id": 11,
+        "checks": [
+         "Records integrity"
+        ],
+        "strict": true
+       }
+      ]
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "alice"
+      },
+      "1002": {
+       "ok": true,
+       "login": "Bob"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-18T09:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": [
+       {
+        "id": 1,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 2,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 3,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 4,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 5,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 6,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 7,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 8,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 9,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 10,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 11,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 12,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 13,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 14,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 15,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 16,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 17,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 18,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 19,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 20,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 21,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 22,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 23,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 24,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 25,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 26,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 27,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 28,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 29,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 30,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 31,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 32,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 33,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 34,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 35,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 36,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 37,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 38,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 39,
+        "enforcement": "disabled"
+       },
+       {
+        "id": 40,
+        "enforcement": "active"
+       }
+      ]
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [],
+    "passed": [
+     "settings",
+     "owners",
+     "owner-accounts",
+     "codeowners",
+     "check-required",
+     "check-strict",
+     "bypass",
+     "actions-policy",
+     "pin",
+     "manifest",
+     "managed-files",
+     "secret",
+     "audit-workflow",
+     "audit"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
    "id": "z-0",
    "note": "everything is wrong: errors first, then warnings, then notices, each in the order of the checks",
    "input": {
@@ -31832,6 +37473,197 @@
      {
       "code": "single-owner",
       "severity": "notice",
+      "detail": ""
+     }
+    ],
+    "passed": [
+     "settings",
+     "owners"
+    ],
+    "notLookedAt": []
+   }
+  },
+  {
+   "id": "z-2",
+   "note": "everything is wrong in a public repository whose integrity workflow is blocked: the finding comes among the warnings, in the order of the checks",
+   "input": {
+    "now": 1795003200000,
+    "local": false,
+    "own": false,
+    "event": "schedule",
+    "secretSet": false,
+    "settings": {
+     "state": "read",
+     "problems": [],
+     "owners": [
+      {
+       "login": "alice",
+       "id": 1001
+      }
+     ],
+     "approvals": 1
+    },
+    "baseSettings": {
+     "state": "not-read"
+    },
+    "codeowners": {
+     "state": "absent",
+     "path": "",
+     "text": "# the kit\n/.github/ @alice @bob\n"
+    },
+    "pin": {
+     "state": "absent"
+    },
+    "release": {
+     "state": "read",
+     "secrets": [
+      "RECORD_KEEPER_TOKEN"
+     ],
+     "upToDate": true,
+     "files": [
+      {
+       "path": ".github/record-keeper/record-keeper.mjs",
+       "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+       "size": 100
+      },
+      {
+       "path": ".github/workflows/records-audit.yml",
+       "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+       "size": 200
+      },
+      {
+       "path": ".github/workflows/records-integrity.yml",
+       "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+       "size": 300
+      },
+      {
+       "path": ".claude/skills/record-a-decision/SKILL.md",
+       "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+       "size": 400
+      }
+     ],
+     "blocks": [
+      {
+       "path": "AGENTS.md",
+       "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+       "size": 500
+      }
+     ]
+    },
+    "tree": {
+     ".github/record-keeper/record-keeper.mjs": {
+      "kind": "file",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "size": 100
+     },
+     ".github/workflows/records-audit.yml": {
+      "kind": "file",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "size": 200
+     },
+     ".github/workflows/records-integrity.yml": {
+      "kind": "file",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "size": 300
+     },
+     ".claude/skills/record-a-decision/SKILL.md": {
+      "kind": "file",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "size": 400
+     },
+     "AGENTS.md": {
+      "kind": "block",
+      "state": "one",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "size": 500
+     }
+    },
+    "auditWorkflow": "absent",
+    "github": {
+     "repo": {
+      "ok": true,
+      "branch": "main",
+      "public": true
+     },
+     "rules": {
+      "ok": true,
+      "rules": []
+     },
+     "classic": {
+      "ok": true,
+      "requires": false
+     },
+     "bypass": {
+      "11": {
+       "ok": true,
+       "name": "protect main",
+       "actors": [
+        {
+         "type": "RepositoryRole",
+         "id": 5,
+         "mode": "pull_request"
+        }
+       ]
+      }
+     },
+     "accounts": {
+      "1001": {
+       "ok": true,
+       "login": "zed"
+      }
+     },
+     "lastRun": {
+      "ok": true,
+      "state": "record",
+      "at": "2026-11-14T08:00:00Z"
+     },
+     "policies": {
+      "ok": true,
+      "list": []
+     }
+    },
+    "triggers": {
+     ".github/workflows/records-audit.yml": "none",
+     ".github/workflows/records-integrity.yml": "target",
+     ".github/workflows/records-setup-check.yml": "none",
+     ".github/workflows/records-updater.yml": "none"
+    }
+   },
+   "expect": {
+    "findings": [
+     {
+      "code": "check-not-required",
+      "severity": "error",
+      "detail": "main"
+     },
+     {
+      "code": "audit-dead",
+      "severity": "error",
+      "detail": "the last run was at 2026-11-14T08:00:00Z, more than two days ago"
+     },
+     {
+      "code": "owner-mismatch",
+      "severity": "warning",
+      "detail": "alice/1001: GitHub says zed"
+     },
+     {
+      "code": "codeowners-missing",
+      "severity": "warning",
+      "detail": ""
+     },
+     {
+      "code": "pull-request-target-blocked",
+      "severity": "warning",
+      "detail": ".github/workflows/records-integrity.yml"
+     },
+     {
+      "code": "pin-missing",
+      "severity": "warning",
+      "detail": ""
+     },
+     {
+      "code": "audit-workflow-missing",
+      "severity": "warning",
       "detail": ""
      }
     ],
@@ -33018,6 +38850,746 @@
    "text": 7,
    "note": "a number",
    "expect": null
+  }
+ ],
+ "triggers": [
+  {
+   "id": "t-0",
+   "note": "the integrity workflow of the kit starts on pull_request_target",
+   "text": "name: Records integrity\n\n# Judges a pull request. It runs on pull_request_target, so GitHub takes this file from the default branch and a pull request cannot change the check it is judged by.\non:\n  pull_request_target:\n    types: [opened, synchronize, reopened, ready_for_review, edited]\n\npermissions: {}\n\njobs:\n  check:\n    # The name of the job is the name of the check that a ruleset requires.\n    name: Records integrity\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions:\n      checks: read\n      contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          ref: ${{ github.event.repository.default_branch }}\n      - name: Judge the pull request\n        env:\n          PULL_REQUEST: ${{ github.event.pull_request.number }}\n        run: node .github/record-keeper/check-pull-request.mjs --repo \"$GITHUB_REPOSITORY\" --pr \"$PULL_REQUEST\"\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-1",
+   "note": "the setup check workflow names the event in a comment and starts on pull_request",
+   "text": "name: Records setup check\n\n# It runs every day, by hand, and on a pull request that changes a file of the kit (pull_request, never pull_request_target: it runs what the pull request holds, with\n# a token that can only read).\non:\n  schedule:\n    - cron: '37 7 * * *'\n  workflow_dispatch:\n  pull_request:\n    paths:\n      - '.github/record-keeper.yml'\n      - '.github/record-keeper/**'\n\npermissions:\n  contents: read\n\nconcurrency:\n  group: records-setup-check-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  check:\n    name: Records setup check\n    runs-on: ubuntu-latest\n    steps:\n      - name: Check the setup\n        run: node .github/record-keeper/setup-check.mjs --repo \"$GITHUB_REPOSITORY\"\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-2",
+   "note": "the audit workflow: the event is in a description, and the inputs of a dispatch are below the entries",
+   "text": "name: Records audit\n\non:\n  schedule:\n    - cron: '17 3 * * *'\n  push:\n    branches: [main]\n  workflow_dispatch:\n    inputs:\n      dry-run:\n        description: 'Plan only: write no issue and no log (it is not pull_request_target)'\n        type: boolean\n        default: false\n\npermissions: {}\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-3",
+   "note": "the same workflow with the CRLF line ends of a Windows checkout",
+   "text": "name: Records integrity\r\n\r\n# Judges a pull request. It runs on pull_request_target, so GitHub takes this file from the default branch and a pull request cannot change the check it is judged by.\r\non:\r\n  pull_request_target:\r\n    types: [opened, synchronize, reopened, ready_for_review, edited]\r\n\r\npermissions: {}\r\n\r\njobs:\r\n  check:\r\n    # The name of the job is the name of the check that a ruleset requires.\r\n    name: Records integrity\r\n    runs-on: ubuntu-latest\r\n    timeout-minutes: 10\r\n    permissions:\r\n      checks: read\r\n      contents: read\r\n    steps:\r\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\r\n        with:\r\n          ref: ${{ github.event.repository.default_branch }}\r\n      - name: Judge the pull request\r\n        env:\r\n          PULL_REQUEST: ${{ github.event.pull_request.number }}\r\n        run: node .github/record-keeper/check-pull-request.mjs --repo \"$GITHUB_REPOSITORY\" --pr \"$PULL_REQUEST\"\r\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-4",
+   "note": "a comment at the left edge and an indented comment name the event: neither counts",
+   "text": "# on: pull_request_target\non:\n  push:\n  # pull_request_target:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-5",
+   "note": "a comment after a key names the event",
+   "text": "on:\n  pull_request: # never pull_request_target\n  push: # pull_request_target:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-6",
+   "note": "the event is a value below an entry, and a name",
+   "text": "on:\n  workflow_dispatch:\n    inputs:\n      event:\n        description: pull_request_target\n        default: pull_request_target\n  pull_request_target_x:\n  xpull_request_target:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-7",
+   "note": "a script in a job holds the text of an on: with the event, indented",
+   "text": "on: push\njobs:\n  a:\n    steps:\n      - run: |\n          on:\n            pull_request_target:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-8",
+   "note": "the form of a name: on: pull_request_target",
+   "text": "on: pull_request_target\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-9",
+   "note": "the form of a name with a comment and spaces after",
+   "text": "on: pull_request_target   # why\njobs: {}\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-10",
+   "note": "the form of a name for another event",
+   "text": "on: push\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-11",
+   "note": "a list on one line that has the event",
+   "text": "on: [push, pull_request_target]\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-12",
+   "note": "a list on one line without it, with spaces",
+   "text": "on: [ push , pull_request ]\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-13",
+   "note": "a list on one line with no spaces",
+   "text": "on: [push,pull_request_target]\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-14",
+   "note": "an empty list is not read",
+   "text": "on: []\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-15",
+   "note": "a list with a comma at its end is not read",
+   "text": "on: [push,]\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-16",
+   "note": "a name in quotes in a list is not read",
+   "text": "on: [push, \"pull_request_target\"]\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-17",
+   "note": "a list over two lines is not read",
+   "text": "on: [push,\n  pull_request_target]\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-18",
+   "note": "a comment after a list",
+   "text": "on: [push] # [pull_request_target]\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-19",
+   "note": "a comment with no space in front of it is part of the list",
+   "text": "on: [pull_request_target]# c\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-20",
+   "note": "a block sequence of names",
+   "text": "on:\n  - push\n  - pull_request_target\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-21",
+   "note": "a block sequence with comments, blank lines and a comment on an entry",
+   "text": "on:\n  # which events\n  - push # a\n\n  - pull_request   # b\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-22",
+   "note": "a block sequence with something below an entry is not read",
+   "text": "on:\n  - push:\n      branches: [main]\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-23",
+   "note": "a sequence entry with no space after the dash is not read",
+   "text": "on:\n  -push\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-24",
+   "note": "a sequence and then a mapping at the same indent is not read",
+   "text": "on:\n  - push\n  pull_request_target:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-25",
+   "note": "a mapping and then a sequence at the same indent is not read",
+   "text": "on:\n  push:\n  - pull_request_target\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-26",
+   "note": "keys in single and double quotes",
+   "text": "on:\n  \"pull_request_target\":\n  'push':\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-27",
+   "note": "a key in quotes for another event",
+   "text": "on:\n  \"push\":\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-28",
+   "note": "the key on in double quotes",
+   "text": "\"on\":\n  pull_request_target:\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-29",
+   "note": "the key on in single quotes",
+   "text": "'on':\n  pull_request_target:\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-30",
+   "note": "two on: keys are not read",
+   "text": "on:\n  push:\n\"on\":\n  pull_request_target:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-31",
+   "note": "no on: key is not read",
+   "text": "name: x\njobs: {}\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-32",
+   "note": "a document that starts with ---",
+   "text": "---\non:\n  pull_request_target:\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-33",
+   "note": "--- with a comment after it",
+   "text": "--- # the workflow\non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-34",
+   "note": "a second document is not read",
+   "text": "---\non:\n  push:\n---\non:\n  pull_request_target:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-35",
+   "note": "--- after content is not read",
+   "text": "name: x\n---\non:\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-36",
+   "note": "the end of a document is not read",
+   "text": "on:\n  push:\n...\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-37",
+   "note": "a directive is not read",
+   "text": "%YAML 1.2\n---\non:\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-38",
+   "note": "--- followed by text on its line is not read",
+   "text": "--- text\non:\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-39",
+   "note": "a tab in the indent is not read",
+   "text": "on:\n\tpull_request_target:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-40",
+   "note": "a tab after spaces in the indent of a line below an entry is not read",
+   "text": "on:\n  push:\n  \tbranches: [main]\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-41",
+   "note": "a line at the left edge that is not a key is not read",
+   "text": "on:\n  push:\n- x\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-42",
+   "note": "a line at the left edge that is text is not read",
+   "text": "on:\n  push:\nsome words here\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-43",
+   "note": "a flow mapping after on: is not read",
+   "text": "on: {push: {}, pull_request_target: {}}\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-44",
+   "note": "an alias after on: is not read",
+   "text": "on: *events\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-45",
+   "note": "a quote after on: is not read",
+   "text": "on: \"pull_request_target\"\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-46",
+   "note": "a quote in the comment after on: is not read either",
+   "text": "on: # it's the trigger\n  pull_request_target:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-47",
+   "note": "a value after on: and entries below it is not read",
+   "text": "on: push\n  pull_request_target:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-48",
+   "note": "an entry that is less indented than the first is not read",
+   "text": "on:\n    push:\n  pull_request_target:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-49",
+   "note": "a first entry that is less indented than a later one: the later one belongs to the entry",
+   "text": "on:\n  push:\n    pull_request_target:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-50",
+   "note": "empty text is not read",
+   "text": "",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-51",
+   "note": "only comments are not read",
+   "text": "# on:\n#   pull_request_target:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-52",
+   "note": "on: and no entries is not read",
+   "text": "on:\nname: x\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-53",
+   "note": "a space before the colon of on",
+   "text": "on :\n  pull_request_target:\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-54",
+   "note": "a space before the colon of an entry",
+   "text": "on:\n  pull_request_target :\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-55",
+   "note": "no space after the colon of an entry is not read",
+   "text": "on:\n  pull_request_target:x\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-56",
+   "note": "no space after the colon of on is not read",
+   "text": "on:x\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-57",
+   "note": "a comment after on:",
+   "text": "on:   # the triggers\n  pull_request_target:\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-58",
+   "note": "entries with no values",
+   "text": "on:\n  push:\n  pull_request_target:\n  schedule:\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-59",
+   "note": "comments at the left edge between the entries do not end the block",
+   "text": "on:\n  push:\n# a comment\n  pull_request_target:\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-60",
+   "note": "a deeper line that holds the name of the event as a list",
+   "text": "on:\n  push:\n    branches: [pull_request_target]\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-61",
+   "note": "a comment with characters that are not ASCII",
+   "text": "on:\n  # \u00e9\u00e8 \u2028 pull_request_target\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-62",
+   "note": "an entry key that is not a name is not read",
+   "text": "on:\n  ? push\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-63",
+   "note": "an entry with a quote that is not closed is not read",
+   "text": "on:\n  \"push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-64",
+   "note": "a key in quotes that holds a backslash is not read",
+   "text": "on:\n  \"pull\\_request_target\":\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-65",
+   "note": "a key in quotes with nothing in it is a name that is not the event",
+   "text": "on:\n  \"\":\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-66",
+   "note": "a key at the left edge in quotes",
+   "text": "\"name\": x\non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-67",
+   "note": "a key at the left edge in quotes that holds a backslash is not read",
+   "text": "\"na\\me\": x\non:\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-68",
+   "note": "a key at the left edge that is not a name is not read",
+   "text": "a b: x\non:\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-69",
+   "note": "a key with a dot and a hyphen at the left edge",
+   "text": "run-name: x\nenv.x: y\non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-70",
+   "note": "a value that goes on to the next lines, indented, with the word of an on: in it",
+   "text": "name: >\n  on:\n  pull_request_target:\non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-71",
+   "note": "the on: after the jobs",
+   "text": "jobs:\n  a:\n    runs-on: x\non:\n  pull_request_target:\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-72",
+   "note": "a line with a carriage return in it and a name after on:",
+   "text": "on: pull_request_target\r\r\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-73",
+   "note": "a name with a hyphen and digits",
+   "text": "on: push2-x\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-74",
+   "note": "a name that is the event with a letter more",
+   "text": "on: pull_request_targets\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-75",
+   "note": "on: and the value on the line after, with no entries at an indent",
+   "text": "on:\npull_request_target:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-76",
+   "note": "blank lines first, then the block",
+   "text": "\n\n# x\non:\n\n  pull_request_target:\n\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-77",
+   "note": "a list on one line with a name that is not plain",
+   "text": "on: [push, pull request]\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-78",
+   "note": "a bare dash is not an entry",
+   "text": "on:\n  -\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-79",
+   "note": "a block with a first entry that is deeper than a later key of the document",
+   "text": "on:\n      pull_request_target:\nname: x\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-80",
+   "note": "a tab alone on a line inside the block is an empty line",
+   "text": "on:\n  push:\n\t\n  pull_request_target:\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-81",
+   "note": "a line that starts with a tab outside the block is an indented line, and is not a key",
+   "text": "name:\n\tx\non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-82",
+   "note": "a tab after the name of the event, and between on: and the name",
+   "text": "on:\tpull_request_target\t\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-83",
+   "note": "a tab between the names of a list",
+   "text": "on: [push,\tpull_request_target\t]\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-84",
+   "note": "text that ends in --- is not a document marker",
+   "text": "on:\n  push:\nfoo ---\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-85",
+   "note": "--- with a tab and a comment, and --- with a tab",
+   "text": "---\t# c\non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-86",
+   "note": "--- with a tab after it",
+   "text": "---\t\non:\n  pull_request_target:\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-87",
+   "note": "--- with a comment and no space before the hash is not a marker",
+   "text": "---# c\non:\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-88",
+   "note": "two --- one after the other",
+   "text": "---\n---\non:\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-89",
+   "note": "on: and text glued to the colon, with an entry below",
+   "text": "on:x\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-90",
+   "note": "a tab before the colon of on",
+   "text": "on\t:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-91",
+   "note": "a space after the colon of on and nothing else",
+   "text": "on: \n  pull_request_target:\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-92",
+   "note": "keys at the left edge with capitals, digits and underscores",
+   "text": "Name: x\na1: y\nb_c: z\non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-93",
+   "note": "a key at the left edge with text glued to the colon",
+   "text": "a:b\non:\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-94",
+   "note": "a tab before and after the colon of a key at the left edge",
+   "text": "a\t:\tx\non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-95",
+   "note": "keys at the left edge in quotes with nothing in them, and in single quotes",
+   "text": "\"\": 1\n'': 2\n'q': 3\non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-96",
+   "note": "a double quote in the comment after on: is not read",
+   "text": "on: # \"x\"\n  pull_request_target:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-97",
+   "note": "a tab before the comment after the name",
+   "text": "on: push\t# c\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-98",
+   "note": "a comment that is only a hash after the name",
+   "text": "on: pull_request_target #\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-99",
+   "note": "text in front of a list is not a list",
+   "text": "on: x[pull_request_target]\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-100",
+   "note": "a name in capitals",
+   "text": "on: PUSH\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-101",
+   "note": "a tab inside a value is not the indent",
+   "text": "on:\n  push: x\ty\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-102",
+   "note": "a sequence entry with a deeper line is not read",
+   "text": "on:\n  - push\n      extra\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-103",
+   "note": "sequence entries with capitals, digits, underscores and hyphens, a tab after the dash, and comments after them",
+   "text": "on:\n  - Push\n  - a1\n  - a_b\n  - a-b\n  -\tc\n  - d\t# c\n  - e   # c\n  - f   \n",
+   "expect": "none"
+  },
+  {
+   "id": "t-104",
+   "note": "a sequence entry with text after the name is not read",
+   "text": "on:\n  - push extra\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-105",
+   "note": "a line that holds a dash entry inside text is not an entry",
+   "text": "on:\n  - push\n  a- pull_request_target\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-106",
+   "note": "a dash and nothing else after the spaces is not an entry",
+   "text": "on:\n  - \n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-107",
+   "note": "a comment glued to the name of an entry is not a comment",
+   "text": "on:\n  - push#c\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-108",
+   "note": "a mapping entry with capitals, digits and hyphens, a tab before and after the colon",
+   "text": "on:\n  Push:\n  a1:\n  a-b:\n  c\t:\td\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-109",
+   "note": "an entry with no name before the colon is not read",
+   "text": "on:\n  : x\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-110",
+   "note": "an entry with nothing in single quotes is a name",
+   "text": "on:\n  '':\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-111",
+   "note": "a single-quoted key that is the event",
+   "text": "on:\n  'pull_request_target':\n",
+   "expect": "target"
+  },
+  {
+   "id": "t-112",
+   "note": "the key of an entry in single quotes with text after it, and a double-quoted key with a space",
+   "text": "on:\n  'a' : x\n  \"b c\": y\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-113",
+   "note": "text that ends in --- before anything else is not a document marker",
+   "text": "foo ---\non:\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-114",
+   "note": "--- with spaces after it, and --- with a hash and nothing after it",
+   "text": "---   \n--- #\non:\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-115",
+   "note": "--- with spaces after it",
+   "text": "---   \non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-116",
+   "note": "--- with a hash and nothing after it",
+   "text": "--- #\non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-117",
+   "note": "a key at the left edge with a space before the colon",
+   "text": "a : x\non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-118",
+   "note": "a colon with no key at the left edge is not read",
+   "text": ": x\non:\n  push:\n",
+   "expect": "unreadable"
+  },
+  {
+   "id": "t-119",
+   "note": "a key at the left edge with a colon, a space and nothing else",
+   "text": "name: \non:\n  push:\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-120",
+   "note": "a sequence entry with a tab at its end, and a comment that is only a hash",
+   "text": "on:\n  - g\t\n  - h #\n",
+   "expect": "none"
+  },
+  {
+   "id": "t-121",
+   "note": "a mapping entry with a colon, a space and nothing else",
+   "text": "on:\n  push: \n",
+   "expect": "none"
+  },
+  {
+   "id": "t-122",
+   "note": "keys in single quotes with the letter x, at the left edge and in the block",
+   "text": "'xyz': 1\non:\n  'xyz':\n  push:\n",
+   "expect": "none"
   }
  ]
 }

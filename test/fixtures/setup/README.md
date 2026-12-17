@@ -1,6 +1,6 @@
 # Fixtures of the setup check
 
-[docs/setup-check.md](../../../docs/setup-check.md) says how the core of the setup check decides, from what the runner read, what is wrong with the installation of the kit in a repository. `cases.json` has three lists, and an implementation is correct when it gives, for every case, exactly the answer listed. The names and the IDs in it are made up (`alice/1001`, `example/kit`, a ruleset `11`): no case is a real repository.
+[docs/setup-check.md](../../../docs/setup-check.md) says how the core of the setup check decides, from what the runner read, what is wrong with the installation of the kit in a repository. `cases.json` has four lists, and an implementation is correct when it gives, for every case, exactly the answer listed. The names and the IDs in it are made up (`alice/1001`, `example/kit`, a ruleset `11`): no case is a real repository.
 
 ## `decisions`: the whole decision
 
@@ -26,7 +26,9 @@ The input:
 | `release` | The manifest of the pinned release: `{ state: "not-checked", why }`, `{ state: "unlisted" }`, `{ state: "no-asset" }`, `{ state: "refused", code }` or `{ state: "read", secrets, upToDate, files: [{ path, sha256, size }], blocks: [{ path, sha256, size }] }` (`upToDate` is `null` when the release does not say; `files` are the managed files and `blocks` the entries of the kind `block`, which is `AGENTS.md`, with the digest and size of the text between the markers). |
 | `tree` | What the working tree holds at each managed path of the manifest: `{ kind: "absent" }`, `{ kind: "other" }` or `{ kind: "file", sha256, size }`; for the path of a block `{ kind: "large" }` (the file is larger than the check reads) or `{ kind: "block", state }` with `state` `none` (no markers), `refused` (with `why`, one of `partial-line`, `begin-without-end`, `end-without-begin`, `reversed` and `doubled`) or `one` (with the `sha256` and `size` of the block). A path that is not there is absent. |
 | `auditWorkflow` | `"file"`, `"absent"` or `"other"`: what is at `.github/workflows/records-audit.yml`. |
-| `github.repo` | `{ ok: true, branch }` or `{ ok: false, why }`. |
+| `github.repo` | `{ ok: true, branch }` or `{ ok: false, why }`; with `ok` the key `public` may say whether the repository is public (`true` or `false`) and **may be left out**, which says nothing of the policies. |
+| `triggers` | What each of the four workflows of the kit says of `pull_request_target`, by path: `absent`, `other` (not a file), `unreadable`, `target` or `none`. **The key may be left out**, and then nothing is said of the policies. It matters only when `github.repo.public` is true. |
+| `github.policies` | The list of the Actions policies: `{ ok: true, list: [{ id, enforcement }] }` with `enforcement` `active`, `evaluate` or `disabled`, or `{ ok: false, why }`, and `refused: true` when GitHub refused the read (a 401, 403, 404 or 422). It is read when a workflow of the kit starts on the event, and a missing reading is `not read`. |
 | `github.rules` | `{ ok: true, rules: [{ id, checks, strict }] }` (the rules of the type `required_status_checks`, with the ruleset of each) or `{ ok: false, why }`. |
 | `github.classic` | `{ ok: true, requires }` (whether branch protection requires the check) or `{ ok: false, why }`. |
 | `github.bypass` | By ruleset ID as text: `{ ok: true, name, actors: [{ type, id, mode }] }`, with `actors` `null` when the token was not shown the list, or `{ ok: false, why }`. |
@@ -34,7 +36,11 @@ The input:
 | `github.lastRun` | `{ ok: true, state: "absent" }`, `{ ok: true, state: "unreadable", why }`, `{ ok: true, state: "record", at }` (`at` is the text, or `null`) or `{ ok: false, why }`. |
 | `github.age` | `{ ok: true, at }` (the date of the oldest commit that touches the audit workflow, or `null` when none does) or `{ ok: false, why }`; it is there only when there is no record. |
 
-The ids tell the part of the page: `h` the healthy repository and the age of the audit, `s` the settings and the owners, `a` the accounts, `c` `CODEOWNERS`, `r` the rules of the default branch, `l` `--local` and the kit's own repository, `p` the pin, the release, the installed files and the secret, `b` the files of the agents (the skill and the block of `AGENTS.md`), `u` the audit, `z` everything at once.
+The ids tell the part of the page: `h` the healthy repository and the age of the audit, `s` the settings and the owners, `a` the accounts, `c` `CODEOWNERS`, `r` the rules of the default branch, `e` the default Actions policy of GitHub for `pull_request_target`, `l` `--local` and the kit's own repository, `p` the pin, the release, the installed files and the secret, `b` the files of the agents (the skill and the block of `AGENTS.md`), `u` the audit, `z` everything at once.
+
+## `triggers`: what the `on:` of a workflow says
+
+`text` of a workflow file, and `expect`: `target` (it starts on `pull_request_target`), `none`, or `unreadable` (the reader does not say it exactly: [how](../../../docs/setup-check.md#the-triggers-of-a-workflow)). The cases show the shapes that the kit's workflows have, comments and strings that name the event and must not count, the forms after `on:`, and what is not read.
 
 ## `codeowners`: the syntax that is read
 

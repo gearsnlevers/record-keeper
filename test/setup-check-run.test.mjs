@@ -100,7 +100,7 @@ describe('the repository of the kit itself, as the real API answered for it', ()
     state.commits = [commitOf(hoursAgo(145))];
     change(state);
     await serve(state);
-    const dir = tree({ '.github/record-keeper/settings.yml': 'owners: [maintainer-one/2801, maintainer-two/3485]\napprovals: 1\n', 'install.json': '{}\n', 'setup-check.mjs': '// the program\n', '.github/workflows/records-audit.yml': 'name: Records audit\n' });
+    const dir = tree({ '.github/record-keeper/settings.yml': 'owners: [maintainer-one/2801, maintainer-two/3485]\napprovals: 1\n', 'install.json': '{}\n', 'setup-check.mjs': '// the program\n', '.github/workflows/records-audit.yml': 'name: Records audit\non:\n  workflow_dispatch:\n' });
     return { state, dir };
   }
 

@@ -8,12 +8,12 @@ import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { WORKFLOW_FILES } from '../record-keeper.mjs';
 import {
-  AUDIT_WORKFLOW, BOUNDS, CHECK, CODEOWNERS_PLACES, CODES, COVERED, MAX_AGE_MS, NOT_LOOKED_AT, SECRET, SEVERITY, SKEW_MS, TOPICS,
-  annotation, decide, describe as say, describeLooked, escapeData, escapeProperty, markdown, matches, ownersOf, parseArgs, parseCodeowners, parseUtc, summary, tally,
+  AUDIT_WORKFLOW, BOUNDS, CHECK, CODEOWNERS_PLACES, CODES, COVERED, MAX_AGE_MS, NOT_LOOKED_AT, POLICY_VERSION, SECRET, SEVERITY, SKEW_MS, TOPICS,
+  annotation, decide, describe as say, describeLooked, escapeData, escapeProperty, markdown, matches, ownersOf, parseArgs, parseCodeowners, parseUtc, summary, tally, usesPullRequestTarget,
 } from '../setup-check.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const { decisions, codeowners, times } = JSON.parse(fs.readFileSync(path.join(root, 'test/fixtures/setup/cases.json'), 'utf8'));
+const { decisions, codeowners, times, triggers } = JSON.parse(fs.readFileSync(path.join(root, 'test/fixtures/setup/cases.json'), 'utf8'));
 const page = fs.readFileSync(path.join(root, 'docs/setup-check.md'), 'utf8');
 
 const GOLDEN = [
@@ -21,6 +21,7 @@ const GOLDEN = [
   ["check-not-required", "<DETAIL>", "the check \"Records integrity\" is not required on the default branch (<DETAIL>): no rule that applies to it requires the check, so a pull request can be merged without it. Add the check to the ruleset of the default branch (Settings, Rules, Rulesets) and require branches to be up to date."],
   ["check-not-strict", "<DETAIL>", "the check \"Records integrity\" is required on <DETAIL>, but no rule that requires it also requires branches to be up to date. Turn on \"Require branches to be up to date before merging\" in that rule."],
   ["bypass-always", "<DETAIL>", "an actor may skip the rule that requires \"Records integrity\" and push to the default branch directly (<DETAIL>). Set its bypass mode to \"For pull requests only\", or remove it."],
+  ["pull-request-target-blocked", "<DETAIL>", "GitHub blocks the event pull_request_target in a public repository that has no active Actions policy, and this repository has none, so <DETAIL> cannot start. Its runs end in startup_failure with no job and no log, and a required check that comes from it never reports, so no pull request can be merged. A repository administrator can allow the event with an Actions policy (Settings, Actions, Policies; docs/actions-policy.md of the kit)."],
   ["codeowners-missing", "<DETAIL>", "there is no CODEOWNERS file (.github/CODEOWNERS, CODEOWNERS or docs/CODEOWNERS). Add one that gives an owner to the settings file, the pin and the workflow files of the kit."],
   ["codeowners-uncovered", "<DETAIL>", "CODEOWNERS gives no owner to <DETAIL>. Add an entry for them (for example \"/.github/\" and the owners) so that a ruleset can require the review of a code owner."],
   ["owners-few", "<DETAIL>", "the settings list fewer owners than approvals needs (<DETAIL>), so an act cannot be approved. List more owners in .github/record-keeper/settings.yml."],
@@ -44,6 +45,7 @@ const GOLDEN = [
   ["not-checked", "branch protection: <WHY>", "not checked: whether branch protection requires the check, which no ruleset does (<WHY>). Read it under Settings, Branches, or put the rule into a ruleset (Settings, Rules, Rulesets), which the check reads. Run the check again later if GitHub was busy."],
   ["not-checked", "strict: <WHY>", "not checked: whether the check must be up to date (<WHY>). Branch protection does not tell the token of the workflow. Move the rule into a ruleset, which the check reads, or read the setting under Settings, Branches."],
   ["not-checked", "bypass: <WHY>", "not checked: who may bypass the ruleset (<WHY>). The ruleset could not be read. Run the check again later, and read it under Settings, Rules, Rulesets if it keeps failing: no actor may bypass except for pull requests."],
+  ["not-checked", "actions policy: <WHY>", "not checked: the Actions policies of the repository, for the workflows of the kit that start on pull_request_target (<WHY>). Run the check again later if GitHub was busy, and read the policies under Settings, Actions, Policies (docs/actions-policy.md of the kit)."],
   ["not-checked", "accounts: <WHY>", "not checked: the accounts of the owners (<WHY>). Read https://api.github.com/user/<id> for each owner and compare the login, or run the check again later."],
   ["not-checked", "codeowners: <WHY>", "not checked: who CODEOWNERS gives the files of the kit to (<WHY>). Write CODEOWNERS with the patterns that docs/setup-check.md says are read, or read the file by hand."],
   ["not-checked", "release: <WHY>", "not checked: the manifest of the pinned release (<WHY>). Run the check again later. The release is read from the repository named in the pin."],
@@ -56,6 +58,7 @@ const GOLDEN_LOOKED = [
   ["bypass", "<WHY>", "not looked at: who may bypass the ruleset (<WHY>). The token of a workflow is not shown the bypass list of a ruleset, whoever the repository is. The audit finds the effect (a change to a guarded file that came in without a pull request is a violation, A-03), and run by hand with the token of a person who may administer the repository the program says bypass-always."],
   ["own", "<WHY>", "not looked at: the pin, the pinned release and the installed files (<WHY>). The kit does not install itself."],
   ["secret", "<WHY>", "not looked at: whether RECORD_KEEPER_TOKEN is set (<WHY>). The run of a pull request from a fork is given no secret, so what it would say is not what the repository has. The scheduled run and a manual run of the workflow say it when the secret is not set."],
+  ["actions policy", "<WHY>", "not looked at: whether the repository has an active Actions policy, which the workflows of the kit that start on pull_request_target need (<WHY>). The check does not guess. It says nothing in the run when it cannot tell: a read that GitHub refused (the token of a workflow is not known to be shown the Actions policies of a repository, and that was not tried), a policy in evaluate mode (whether GitHub counts it is not known), or a workflow whose triggers it does not read exactly. Run by hand with the token of a person who may administer the repository, the program reads the policies and says pull-request-target-blocked when there is no active one (docs/actions-policy.md of the kit)."],
 ];
 
 describe('the fixtures of the decision', () => {
@@ -74,9 +77,9 @@ describe('the fixtures of the decision', () => {
   });
 
   test('the ids of the cases are unique, and every case says what it shows', () => {
-    const ids = [...decisions, ...codeowners].map((c) => c.id);
+    const ids = [...decisions, ...codeowners, ...triggers].map((c) => c.id);
     assert.equal(new Set(ids).size, ids.length);
-    for (const c of [...decisions, ...codeowners]) assert.ok(c.note.length > 0, c.id);
+    for (const c of [...decisions, ...codeowners, ...triggers]) assert.ok(c.note.length > 0, c.id);
   });
 
   test('every finding that the check can make is shown by a case, with the severity that the page gives it', () => {
@@ -102,7 +105,7 @@ describe('the fixtures of the decision', () => {
 
   test('every topic that can be checked is found fine by a case, and every topic that can be not checked is shown not checked', () => {
     const fine = new Set(decisions.flatMap((c) => c.expect.passed));
-    assert.deepEqual(['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'pin', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit'].filter((topic) => !fine.has(topic)), []);
+    assert.deepEqual(['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'actions-policy', 'pin', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit'].filter((topic) => !fine.has(topic)), []);
     const not = new Set(decisions.flatMap((c) => c.expect.findings).filter((f) => f.code === 'not-checked').map((f) => f.detail.split(': ')[0]));
     assert.deepEqual(Object.keys(TOPICS).filter((topic) => !not.has(topic)), []);
     for (const topic of not) assert.ok(Object.hasOwn(TOPICS, topic), topic);
@@ -220,6 +223,117 @@ describe('CODEOWNERS', () => {
 
   test('the page says which of it is read, and lists the reasons that a pattern is not', () => {
     for (const reason of [...new Set(codeowners.flatMap((c) => c.unreadable.map((u) => u.reason)))]) assert.ok(page.includes(reason.replace(/^an? /, '')) || page.includes(reason), reason);
+  });
+});
+
+describe('the triggers of a workflow', () => {
+  for (const c of triggers) {
+    test(`${c.id}: ${c.note}`, () => {
+      assert.equal(usesPullRequestTarget(c.text), c.expect);
+    });
+  }
+
+  test('the fixtures show all three answers, and the real workflows of the kit are read as they should be', () => {
+    assert.deepEqual([...new Set(triggers.map((c) => c.expect))].sort(), ['none', 'target', 'unreadable']);
+    // the files that this repository installs, as they are: only the integrity workflow starts on the event (the setup check says in a comment that it never does)
+    const files = { 'records-integrity.yml': 'target', 'records-audit.yml': 'none', 'records-setup-check.yml': 'none', 'records-updater.yml': 'none' };
+    for (const [name, expect] of Object.entries(files)) {
+      assert.equal(usesPullRequestTarget(fs.readFileSync(path.join(root, 'templates/workflows', name), 'utf8')), expect, `templates/${name}`);
+      if (fs.existsSync(path.join(root, '.github/workflows', name))) assert.equal(usesPullRequestTarget(fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8')), expect, `.github/${name}`);
+    }
+    assert.match(fs.readFileSync(path.join(root, 'templates/workflows/records-setup-check.yml'), 'utf8'), /never pull_request_target/, 'the comment that must not fool the reader is there');
+    assert.deepEqual(WORKFLOW_FILES.map((file) => file.slice('.github/workflows/'.length)).sort(), Object.keys(files).sort());
+  });
+
+  test('only a key of on: is a trigger: the word anywhere else changes nothing', () => {
+    const base = 'name: x\non:\n  push:\n';
+    assert.equal(usesPullRequestTarget(base), 'none');
+    for (const extra of ['env:\n  EVENT: pull_request_target\n', 'jobs:\n  a:\n    if: github.event_name == \'pull_request_target\'\n    steps:\n      - run: echo pull_request_target\n', 'description: "pull_request_target"\n', '# pull_request_target\n']) {
+      assert.equal(usesPullRequestTarget(`${base}${extra}`), 'none', extra);
+    }
+    assert.equal(usesPullRequestTarget(`# pull_request_target\n${base}`), 'none');
+    assert.equal(usesPullRequestTarget('on:\n  push:\n  pull_request_target:\njobs: {}\n'), 'target');
+  });
+
+  test('a long file is no trouble, and any text is answered with one of the three words', () => {
+    assert.equal(usesPullRequestTarget(`on:\n  push:\n${'    - x: y\n'.repeat(5000)}`), 'none');
+    assert.equal(usesPullRequestTarget(`on: [${'a, '.repeat(20000)}b]`), 'none');
+    let seed = 12345;
+    const next = (n) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % n;
+    };
+    const pieces = ['on', ':', ' ', '\n', '  ', '\t', '#', '-', '"', "'", '[', ']', ',', 'pull_request_target', 'push', '---', '...', '\r', '{', '}', '*', '&', 'x', '\u2028'];
+    for (let i = 0; i < 400; i++) {
+      const text = Array.from({ length: next(30) }, () => pieces[next(pieces.length)]).join('');
+      assert.ok(['target', 'none', 'unreadable'].includes(usesPullRequestTarget(text)), JSON.stringify(text));
+    }
+  });
+});
+
+describe('the Actions policies', () => {
+  test('the version of the API is the one that has the policies, and the size of a workflow file that is read', () => {
+    assert.equal(POLICY_VERSION, '2026-03-10');
+    assert.equal(BOUNDS.workflow, 64 * 1024);
+  });
+
+  const input = (id) => structuredClone(decisions.find((c) => c.id === id).input);
+  const said = (state) => decide(state).findings.map((f) => f.code);
+
+  test('the finding is made only when the list was read and holds no policy that is active or in evaluate mode', () => {
+    assert.deepEqual(said(input('e-1')), ['pull-request-target-blocked']);
+    for (const list of [[], [{ id: 1, enforcement: 'disabled' }], [{ id: 1, enforcement: 'disabled' }, { id: 2, enforcement: 'disabled' }]]) {
+      const state = input('e-1');
+      state.github.policies = { ok: true, list };
+      assert.deepEqual(said(state), ['pull-request-target-blocked']);
+    }
+    for (const list of [[{ id: 1, enforcement: 'active' }], [{ id: 1, enforcement: 'disabled' }, { id: 2, enforcement: 'active' }], [{ id: 1, enforcement: 'evaluate' }, { id: 2, enforcement: 'active' }]]) {
+      const state = input('e-1');
+      state.github.policies = { ok: true, list };
+      assert.deepEqual(said(state), []);
+      assert.ok(decide(state).passed.includes('actions-policy'));
+    }
+    const evaluating = input('e-1');
+    evaluating.github.policies = { ok: true, list: [{ id: 5, enforcement: 'evaluate' }] };
+    assert.deepEqual(said(evaluating), []);
+    assert.ok(!decide(evaluating).passed.includes('actions-policy'));
+  });
+
+  test('a policy that names some other workflow does not make the finding: the check does not read the policies one by one', () => {
+    const state = input('e-1');
+    state.github.policies = { ok: true, list: [{ id: 21201, enforcement: 'active', name: 'for another workflow', conditions: { workflow_path: { include: ['.github/workflows/other.yml'], exclude: [] } } }] };
+    assert.deepEqual(said(state), []);
+  });
+
+  test('the finding is a warning, and a daily run does not say what it could not look at', () => {
+    assert.equal(SEVERITY['pull-request-target-blocked'], 'warning');
+    const blocked = decisions.filter((c) => c.expect.findings.some((f) => f.code === 'pull-request-target-blocked'));
+    assert.ok(blocked.length >= 5);
+    // a refusal is a doubt that is looked at, and nothing else is said of it; a read that failed another way is a notice
+    const refused = decisions.filter((c) => c.input.github?.policies?.refused === true);
+    assert.ok(refused.length >= 1);
+    for (const c of refused) {
+      assert.ok(c.expect.notLookedAt.some((item) => item.topic === 'actions policy'), c.id);
+      assert.ok(c.expect.findings.every((f) => f.code !== 'not-checked' || !f.detail.startsWith('actions policy')), c.id);
+    }
+    const failed = decisions.filter((c) => c.input.github?.policies?.ok === false && c.input.github.policies.refused !== true);
+    assert.ok(failed.length >= 1);
+    for (const c of failed) assert.ok(c.expect.findings.some((f) => f.code === 'not-checked' && f.detail.startsWith('actions policy: ')), c.id);
+  });
+
+  test('a public repository is the only one that is asked, and the input that was not given says nothing', () => {
+    const base = input('e-1');
+    assert.deepEqual(said(base), ['pull-request-target-blocked']);
+    for (const change of [(i) => { i.github.repo.public = false; }, (i) => { delete i.github.repo.public; }, (i) => { delete i.triggers; }, (i) => { i.local = true; i.github = null; }]) {
+      const state = structuredClone(base);
+      change(state);
+      assert.ok(!said(state).includes('pull-request-target-blocked'));
+      assert.ok(!decide(state).passed.includes('actions-policy'));
+    }
+  });
+
+  test('the kit names no deployment', () => {
+    for (const where of ['setup-check.mjs', 'docs/actions-policy.md', 'reference/setup_ref.py', 'reference/build_setup_cases.py']) assert.doesNotMatch(fs.readFileSync(path.join(root, where), 'utf8'), /concierge|frodo/i, where);
   });
 });
 

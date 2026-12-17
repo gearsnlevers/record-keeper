@@ -1,6 +1,6 @@
 // Runs the core of the setup check on every input of a setup_fuzz.py file and compares the answer with the Python reference. Usage: setup_compare.mjs <in.jsonl>
 import fs from 'node:fs';
-import { decide, ownersOf, parseCodeowners, parseUtc } from '../../setup-check.mjs';
+import { decide, ownersOf, parseCodeowners, parseUtc, usesPullRequestTarget } from '../../setup-check.mjs';
 
 /** The value with its keys in order, and undefined as null: the form in which two answers are compared. */
 function canonical(value) {
@@ -17,6 +17,7 @@ for (const [index, text] of lines.entries()) {
   let got;
   if (item.kind === 'decision') got = decide(item.input);
   else if (item.kind === 'utc') got = parseUtc(item.text);
+  else if (item.kind === 'trigger') got = usesPullRequestTarget(item.text);
   else {
     const parsed = parseCodeowners(item.text);
     got = { rules: parsed.rules, unreadable: parsed.unreadable, owners: Object.fromEntries(item.paths.map((file) => [file, ownersOf(parsed.rules, file)])) };

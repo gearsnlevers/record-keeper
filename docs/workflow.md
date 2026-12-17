@@ -69,6 +69,7 @@ The experiments E1 to E5 of 2026-10-29 (a same-named job, `skipped` and `neutral
 The workflow does nothing for a pull request that can be merged without it. These are set in the settings of the repository, once, by an administrator:
 
 - A ruleset (or branch protection) on the default branch that **requires the checks `Records integrity` and `Test gate`** (the second only if the repository uses it), and **requires branches to be up to date** before merging.
+- In a **public** repository, an **active Actions policy**, made before the ruleset. This workflow starts on `pull_request_target`, and GitHub blocks that event in a public repository that has none: the run ends in `startup_failure` with no job, the required check stays Expected, and every pull request is held ([the default policy](actions-policy.md)). Private and internal repositories are not affected.
 - That the roles allowed to **bypass** the ruleset are no more than are needed, and that none of them is in the mode that allows a direct push (`always`).
 - The **settings file** with the owners ([settings](settings.md)). Without owners no act can be approved: the first settings file is installed by an administrator, because a pull request that names the first owners would be judged by a base that has none.
 

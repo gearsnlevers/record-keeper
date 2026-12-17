@@ -19,19 +19,22 @@ AGENTS = 'AGENTS.md'
 RK = '.github/record-keeper/record-keeper.mjs'
 AUDIT = '.github/workflows/records-audit.yml'
 INTEGRITY = '.github/workflows/records-integrity.yml'
+SETUP = '.github/workflows/records-setup-check.yml'
+UPDATER = '.github/workflows/records-updater.yml'
 SETTINGS = '.github/record-keeper/settings.yml'
 PIN = '.github/record-keeper.yml'
 CHECK = 'Records integrity'
 SEVERITY = {  # written out again on purpose: the reference and the fixture must agree on it
     'audit-dead': 'error', 'check-not-required': 'error',
-    'check-not-strict': 'warning', 'bypass-always': 'warning', 'codeowners-missing': 'warning', 'codeowners-uncovered': 'warning', 'owners-few': 'warning', 'owner-mismatch': 'warning',
+    'check-not-strict': 'warning', 'bypass-always': 'warning', 'pull-request-target-blocked': 'warning', 'codeowners-missing': 'warning', 'codeowners-uncovered': 'warning', 'owners-few': 'warning', 'owner-mismatch': 'warning',
     'managed-differs': 'warning', 'block-unusable': 'warning', 'manifest-unreadable': 'warning', 'pin-missing': 'warning', 'pin-unusable': 'warning', 'settings-missing': 'warning', 'settings-unusable': 'warning',
     'secret-not-set': 'warning', 'audit-workflow-missing': 'warning', 'audit-record-unreadable': 'warning', 'audit-record-future': 'warning',
     'single-owner': 'notice', 'audit-not-yet': 'notice', 'not-checked': 'notice',
 }
 ALL = ['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'pin', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit']
+ALLP = ALL[:ALL.index('pin')] + ['actions-policy'] + ALL[ALL.index('pin'):]   # what is found fine when the policy of the workflow was looked at too
 
-decisions, codeowners, times, patterns = [], [], [], []
+decisions, codeowners, times, patterns, triggers = [], [], [], [], []
 
 
 def utc(year, month, day, hour=0, minute=0, second=0):
@@ -459,6 +462,90 @@ case('u-22', 'no record and a date in the future: the workflow is not old', aged
      [('audit-not-yet', 'there is no record of a run yet, and the audit workflow is on the default branch since %s' % ago(-10 * HOUR))], without('audit'))
 case('u-23', 'a record that is fine does not ask for the age', lambda s: (set_last(state='record', at=ago(HOUR))(s), g(s).update({'age': {'ok': True, 'at': ago(900 * HOUR)}})))
 
+# ---- the default Actions policy of GitHub for pull_request_target -----------------------------------------------------------------------------------
+def without_p(*topics):
+    return [topic for topic in ALLP if topic not in topics]
+
+
+def policy(id, enforcement='active'):
+    """A policy as the runner reads it: the list gives the number and the enforcement, and the check reads no more."""
+    return {'id': id, 'enforcement': enforcement}
+
+
+def publicly(state):
+    """A public repository whose integrity workflow starts on pull_request_target, and one active policy (what was read on GitHub: a policy of two workflows)."""
+    g(state)['repo']['public'] = True
+    state['triggers'] = {AUDIT: 'none', INTEGRITY: 'target', SETUP: 'none', UPDATER: 'none'}
+    g(state)['policies'] = {'ok': True, 'list': [policy(21201)]}
+
+
+def pcase(id, note, edit=None, findings=(), passed=None, looked=()):
+    def make(state):
+        publicly(state)
+        if edit is not None:
+            edit(state)
+    case(id, note, make, findings, ALLP if passed is None else passed, looked)
+
+
+def policies(*items):
+    def edit(state):
+        g(state)['policies'] = {'ok': True, 'list': list(items)}
+    return edit
+
+
+def triggered(**states):
+    def edit(state):
+        state['triggers'] = {AUDIT: 'none', INTEGRITY: 'target', SETUP: 'none', UPDATER: 'none'}
+        for key, value in states.items():
+            state['triggers'][{'audit': AUDIT, 'integrity': INTEGRITY, 'setup': SETUP, 'updater': UPDATER}[key]] = value
+    return edit
+
+
+BLOCKED = 'pull-request-target-blocked'
+POLICY = 'actions policy'
+LISTS = 'GET /repos/example/repo/actions/policies?has_parents=true&per_page=100 answered 403'
+case('e-0', 'a public repository, a workflow that starts on pull_request_target, and one active policy: nothing is said, and it is found fine', lambda s: publicly(s), [], ALLP)
+pcase('e-1', 'no policy at all: GitHub blocks the event for the integrity workflow', policies(), [(BLOCKED, INTEGRITY)], without_p('actions-policy'))
+pcase('e-2', 'a policy that is disabled does not count', policies(policy(7, 'disabled')), [(BLOCKED, INTEGRITY)], without_p('actions-policy'))
+pcase('e-3', 'several policies that are disabled', policies(policy(7, 'disabled'), policy(9, 'disabled')), [(BLOCKED, INTEGRITY)], without_p('actions-policy'))
+pcase('e-4', 'one active policy among disabled ones is enough, whatever it names: the policies are not read one by one', policies(policy(7, 'disabled'), policy(9), policy(11, 'disabled')), [])
+pcase('e-5', 'a policy in evaluate mode: whether GitHub counts it is not known, so nothing is said', policies(policy(7, 'evaluate')), [], without_p('actions-policy'), [(POLICY, 'policy 7 is in evaluate mode')])
+pcase('e-6', 'two policies in evaluate mode and one disabled: each evaluate policy is a reason, in the order of the list', policies(policy(3, 'evaluate'), policy(5, 'disabled'), policy(7, 'evaluate')), [], without_p('actions-policy'),
+      [(POLICY, 'policy 3 is in evaluate mode; policy 7 is in evaluate mode')])
+pcase('e-7', 'an active policy decides, whatever others are in evaluate mode', policies(policy(7, 'evaluate'), policy(9)), [])
+pcase('e-8', 'the list was refused: not looked at, no finding, and no pass', lambda s: g(s).update({'policies': {'ok': False, 'refused': True, 'why': LISTS}}), [], without_p('actions-policy'), [(POLICY, LISTS)])
+pcase('e-9', 'the list could not be read (not a refusal): a notice', lambda s: g(s).update({'policies': {'ok': False, 'why': 'GET /repos/example/repo/actions/policies?has_parents=true&per_page=100 answered 502'}}),
+      [('not-checked', 'actions policy: GET /repos/example/repo/actions/policies?has_parents=true&per_page=100 answered 502')], without_p('actions-policy'))
+pcase('e-10', 'a reading that says "not refused" with the word false is a failed read, not a refusal', lambda s: g(s).update({'policies': {'ok': False, 'refused': False, 'why': 'x'}}), [('not-checked', 'actions policy: x')], without_p('actions-policy'))
+pcase('e-11', 'the policies were not asked for although a workflow starts on the event: a missing reading is not checked', lambda s: g(s).pop('policies'),
+      [('not-checked', 'actions policy: not read')], without_p('actions-policy'))
+pcase('e-12', 'a private repository is not under the default policy: nothing is said, whatever the policies are', lambda s: (g(s)['repo'].update({'public': False}), policies()(s)), [], ALL)
+pcase('e-13', 'a repository that does not say whether it is public says nothing', lambda s: (g(s)['repo'].pop('public'), policies()(s)), [], ALL)
+case('e-14', '--local reads no policy: the one notice is that GitHub was not read', lambda s: (publicly(s), local(s)), [('not-checked', 'github: the command line says --local')],
+     without('owner-accounts', 'check-required', 'check-strict', 'bypass', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit'))
+pcase('e-15', 'a repository that could not be read: the policies are not asked about', lambda s: g(s).update({'repo': {'ok': False, 'why': 'GET /repos/example/repo answered 502'}}),
+      [('not-checked', 'repository: GET /repos/example/repo answered 502')], ['settings', 'owners', 'owner-accounts', 'codeowners', 'pin', 'manifest', 'managed-files', 'secret'])
+pcase('e-16', 'no workflow of the kit starts on the event: nothing is said, and nothing is found fine', lambda s: (triggered(integrity='none')(s), policies()(s)), [], ALL)
+pcase('e-17', 'a workflow whose triggers are not read exactly is not looked at', lambda s: (triggered(integrity='unreadable', setup='none')(s), policies()(s)), [], ALL,
+      [(POLICY, '%s: the triggers of the workflow are not read exactly' % INTEGRITY)])
+pcase('e-18', 'two workflows start on the event, and no policy: both are named, in the order of their bytes', lambda s: (triggered(audit='target')(s), policies()(s)), [(BLOCKED, '%s, %s' % (AUDIT, INTEGRITY))], without_p('actions-policy'))
+pcase('e-28', 'two workflows whose triggers are not read: both are named in one reason, in the order of their bytes', lambda s: triggered(audit='unreadable', setup='unreadable')(s), [], without_p('actions-policy'),
+      [(POLICY, '%s, %s: the triggers of the workflow are not read exactly' % (AUDIT, SETUP))])
+pcase('e-19', 'the repository has an active policy, and the triggers of another workflow are not read: no finding, and no pass', lambda s: triggered(setup='unreadable')(s), [], without_p('actions-policy'),
+      [(POLICY, '%s: the triggers of the workflow are not read exactly' % SETUP)])
+pcase('e-20', 'a workflow that is absent or is not a file starts nothing', lambda s: (triggered(integrity='absent', audit='other')(s), policies()(s)), [], ALL)
+pcase('e-21', 'the bypass list is not looked at and the policies were refused: both are listed, in the order of the checks', lambda s: (g(s)['bypass']['11'].update({'actors': None}), g(s).update({'policies': {'ok': False, 'refused': True, 'why': LISTS}})),
+      [], without_p('bypass', 'actions-policy'), [('bypass', 'ruleset 11: the token cannot see the bypass list'), (POLICY, LISTS)])
+pcase('e-22', 'a triggers file that is not read, and the list was refused: the first reason is the file', lambda s: (triggered(setup='unreadable')(s), g(s).update({'policies': {'ok': False, 'refused': True, 'why': LISTS}})), [], without_p('actions-policy'),
+      [(POLICY, '%s: the triggers of the workflow are not read exactly; %s' % (SETUP, LISTS))])
+pcase('e-23', 'no policy, and a workflow whose triggers are not read: the finding is made for the workflow that was read, and the other is not looked at', lambda s: (triggered(setup='unreadable')(s), policies()(s)),
+      [(BLOCKED, INTEGRITY)], without_p('actions-policy'), [(POLICY, '%s: the triggers of the workflow are not read exactly' % SETUP)])
+pcase('e-24', 'the finding does not depend on the event: a pull request is told too', lambda s: (s.update({'event': 'pull_request'}), s['release'].update({'secrets': []}), policies()(s)), [(BLOCKED, INTEGRITY)], without_p('actions-policy', 'secret'))
+pcase('e-25', 'a repository whose check is not required and whose workflow is blocked: both are said, the error first', lambda s: (g(s).update({'rules': {'ok': True, 'rules': []}}), policies()(s)),
+      [('check-not-required', 'main'), (BLOCKED, INTEGRITY)], ['settings', 'owners', 'owner-accounts', 'codeowners', 'pin', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit'])
+pcase('e-26', 'a policy in evaluate mode and no workflow that starts on the event: nothing is said', lambda s: (triggered(integrity='none')(s), policies(policy(7, 'evaluate'))(s)), [], ALL)
+pcase('e-27', 'the list of a repository that has many policies is no different: one that is active is enough', policies(*[policy(n, 'disabled') for n in range(1, 40)], policy(40)), [])
+
 # ---- everything at once: the order of the findings --------------------------------------------------------------------------------------------------
 def all_wrong(s):
     s['settings'].update({'approvals': 1, 'owners': [{'login': 'alice', 'id': 1001}]})
@@ -478,6 +565,10 @@ case('z-0', 'everything is wrong: errors first, then warnings, then notices, eac
 case('z-1', 'everything is wrong on a pull request that starts the single-owner mode: the notice comes last', lambda s: (all_wrong(s), pull_request({'state': 'absent'})(s)),
      [('check-not-required', 'main'), ('audit-dead', 'the last run was at %s, more than two days ago' % ago(100 * HOUR)), ('owner-mismatch', 'alice/1001: GitHub says zed'), ('codeowners-missing', ''),
       ('pin-missing', ''), ('audit-workflow-missing', ''), ('single-owner', '')], ['settings', 'owners'])
+
+case('z-2', 'everything is wrong in a public repository whose integrity workflow is blocked: the finding comes among the warnings, in the order of the checks', lambda s: (publicly(s), policies()(s), all_wrong(s)),
+     [('check-not-required', 'main'), ('audit-dead', 'the last run was at %s, more than two days ago' % ago(100 * HOUR)), ('owner-mismatch', 'alice/1001: GitHub says zed'), ('codeowners-missing', ''),
+      ('pull-request-target-blocked', INTEGRITY), ('pin-missing', ''), ('audit-workflow-missing', '')], ['settings', 'owners'])
 
 # ---- the patterns of CODEOWNERS ---------------------------------------------------------------------------------------------------------------------------
 
@@ -562,6 +653,206 @@ for text, expect in [('2026-11-18T12:00:00Z', 1795003200000), ('1970-01-01T00:00
     assert [item for item in times if item['text'] == text][0]['expect'] == expect, text
 assert NOW == 1795003200000
 
+# ---- the triggers of a workflow: what `on:` says -----------------------------------------------------------------------------------------------------
+def trig(id, note, text, expect):
+    triggers.append({'id': id, 'note': note, 'text': text, 'expect': expect})
+
+
+INTEGRITY_TEXT = """name: Records integrity
+
+# Judges a pull request. It runs on pull_request_target, so GitHub takes this file from the default branch and a pull request cannot change the check it is judged by.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions: {}
+
+jobs:
+  check:
+    # The name of the job is the name of the check that a ruleset requires.
+    name: Records integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Judge the pull request
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: node .github/record-keeper/check-pull-request.mjs --repo "$GITHUB_REPOSITORY" --pr "$PULL_REQUEST"
+"""
+SETUP_TEXT = """name: Records setup check
+
+# It runs every day, by hand, and on a pull request that changes a file of the kit (pull_request, never pull_request_target: it runs what the pull request holds, with
+# a token that can only read).
+on:
+  schedule:
+    - cron: '37 7 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/record-keeper.yml'
+      - '.github/record-keeper/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: records-setup-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Records setup check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the setup
+        run: node .github/record-keeper/setup-check.mjs --repo "$GITHUB_REPOSITORY"
+"""
+AUDIT_TEXT = """name: Records audit
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'Plan only: write no issue and no log (it is not pull_request_target)'
+        type: boolean
+        default: false
+
+permissions: {}
+"""
+trig('t-0', 'the integrity workflow of the kit starts on pull_request_target', INTEGRITY_TEXT, 'target')
+trig('t-1', 'the setup check workflow names the event in a comment and starts on pull_request', SETUP_TEXT, 'none')
+trig('t-2', 'the audit workflow: the event is in a description, and the inputs of a dispatch are below the entries', AUDIT_TEXT, 'none')
+trig('t-3', 'the same workflow with the CRLF line ends of a Windows checkout', INTEGRITY_TEXT.replace('\n', '\r\n'), 'target')
+trig('t-4', 'a comment at the left edge and an indented comment name the event: neither counts', '# on: pull_request_target\non:\n  push:\n  # pull_request_target:\n', 'none')
+trig('t-5', 'a comment after a key names the event', 'on:\n  pull_request: # never pull_request_target\n  push: # pull_request_target:\n', 'none')
+trig('t-6', 'the event is a value below an entry, and a name', 'on:\n  workflow_dispatch:\n    inputs:\n      event:\n        description: pull_request_target\n        default: pull_request_target\n  pull_request_target_x:\n  xpull_request_target:\n', 'none')
+trig('t-7', 'a script in a job holds the text of an on: with the event, indented', 'on: push\njobs:\n  a:\n    steps:\n      - run: |\n          on:\n            pull_request_target:\n', 'none')
+trig('t-8', 'the form of a name: on: pull_request_target', 'on: pull_request_target\n', 'target')
+trig('t-9', 'the form of a name with a comment and spaces after', 'on: pull_request_target   # why\njobs: {}\n', 'target')
+trig('t-10', 'the form of a name for another event', 'on: push\n', 'none')
+trig('t-11', 'a list on one line that has the event', 'on: [push, pull_request_target]\n', 'target')
+trig('t-12', 'a list on one line without it, with spaces', 'on: [ push , pull_request ]\n', 'none')
+trig('t-13', 'a list on one line with no spaces', 'on: [push,pull_request_target]\n', 'target')
+trig('t-14', 'an empty list is not read', 'on: []\n', 'unreadable')
+trig('t-15', 'a list with a comma at its end is not read', 'on: [push,]\n', 'unreadable')
+trig('t-16', 'a name in quotes in a list is not read', 'on: [push, "pull_request_target"]\n', 'unreadable')
+trig('t-17', 'a list over two lines is not read', 'on: [push,\n  pull_request_target]\n', 'unreadable')
+trig('t-18', 'a comment after a list', 'on: [push] # [pull_request_target]\n', 'none')
+trig('t-19', 'a comment with no space in front of it is part of the list', 'on: [pull_request_target]# c\n', 'unreadable')
+trig('t-20', 'a block sequence of names', 'on:\n  - push\n  - pull_request_target\n', 'target')
+trig('t-21', 'a block sequence with comments, blank lines and a comment on an entry', 'on:\n  # which events\n  - push # a\n\n  - pull_request   # b\n', 'none')
+trig('t-22', 'a block sequence with something below an entry is not read', 'on:\n  - push:\n      branches: [main]\n', 'unreadable')
+trig('t-23', 'a sequence entry with no space after the dash is not read', 'on:\n  -push\n', 'unreadable')
+trig('t-24', 'a sequence and then a mapping at the same indent is not read', 'on:\n  - push\n  pull_request_target:\n', 'unreadable')
+trig('t-25', 'a mapping and then a sequence at the same indent is not read', 'on:\n  push:\n  - pull_request_target\n', 'unreadable')
+trig('t-26', 'keys in single and double quotes', 'on:\n  "pull_request_target":\n  \'push\':\n', 'target')
+trig('t-27', 'a key in quotes for another event', 'on:\n  "push":\n', 'none')
+trig('t-28', 'the key on in double quotes', '"on":\n  pull_request_target:\n', 'target')
+trig('t-29', 'the key on in single quotes', "'on':\n  pull_request_target:\n", 'target')
+trig('t-30', 'two on: keys are not read', 'on:\n  push:\n"on":\n  pull_request_target:\n', 'unreadable')
+trig('t-31', 'no on: key is not read', 'name: x\njobs: {}\n', 'unreadable')
+trig('t-32', 'a document that starts with ---', '---\non:\n  pull_request_target:\n', 'target')
+trig('t-33', '--- with a comment after it', '--- # the workflow\non:\n  push:\n', 'none')
+trig('t-34', 'a second document is not read', '---\non:\n  push:\n---\non:\n  pull_request_target:\n', 'unreadable')
+trig('t-35', '--- after content is not read', 'name: x\n---\non:\n  push:\n', 'unreadable')
+trig('t-36', 'the end of a document is not read', 'on:\n  push:\n...\n', 'unreadable')
+trig('t-37', 'a directive is not read', '%YAML 1.2\n---\non:\n  push:\n', 'unreadable')
+trig('t-38', '--- followed by text on its line is not read', '--- text\non:\n  push:\n', 'unreadable')
+trig('t-39', 'a tab in the indent is not read', 'on:\n\tpull_request_target:\n', 'unreadable')
+trig('t-40', 'a tab after spaces in the indent of a line below an entry is not read', 'on:\n  push:\n  \tbranches: [main]\n', 'unreadable')
+trig('t-41', 'a line at the left edge that is not a key is not read', 'on:\n  push:\n- x\n', 'unreadable')
+trig('t-42', 'a line at the left edge that is text is not read', 'on:\n  push:\nsome words here\n', 'unreadable')
+trig('t-43', 'a flow mapping after on: is not read', 'on: {push: {}, pull_request_target: {}}\n', 'unreadable')
+trig('t-44', 'an alias after on: is not read', 'on: *events\n', 'unreadable')
+trig('t-45', 'a quote after on: is not read', 'on: "pull_request_target"\n', 'unreadable')
+trig('t-46', 'a quote in the comment after on: is not read either', "on: # it's the trigger\n  pull_request_target:\n", 'unreadable')
+trig('t-47', 'a value after on: and entries below it is not read', 'on: push\n  pull_request_target:\n', 'unreadable')
+trig('t-48', 'an entry that is less indented than the first is not read', 'on:\n    push:\n  pull_request_target:\n', 'unreadable')
+trig('t-49', 'a first entry that is less indented than a later one: the later one belongs to the entry', 'on:\n  push:\n    pull_request_target:\n', 'none')
+trig('t-50', 'empty text is not read', '', 'unreadable')
+trig('t-51', 'only comments are not read', '# on:\n#   pull_request_target:\n', 'unreadable')
+trig('t-52', 'on: and no entries is not read', 'on:\nname: x\n', 'unreadable')
+trig('t-53', 'a space before the colon of on', 'on :\n  pull_request_target:\n', 'target')
+trig('t-54', 'a space before the colon of an entry', 'on:\n  pull_request_target :\n', 'target')
+trig('t-55', 'no space after the colon of an entry is not read', 'on:\n  pull_request_target:x\n', 'unreadable')
+trig('t-56', 'no space after the colon of on is not read', 'on:x\n', 'unreadable')
+trig('t-57', 'a comment after on:', 'on:   # the triggers\n  pull_request_target:\n', 'target')
+trig('t-58', 'entries with no values', 'on:\n  push:\n  pull_request_target:\n  schedule:\n', 'target')
+trig('t-59', 'comments at the left edge between the entries do not end the block', 'on:\n  push:\n# a comment\n  pull_request_target:\n', 'target')
+trig('t-60', 'a deeper line that holds the name of the event as a list', 'on:\n  push:\n    branches: [pull_request_target]\n', 'none')
+trig('t-61', 'a comment with characters that are not ASCII', 'on:\n  # \u00e9\u00e8 \u2028 pull_request_target\n  push:\n', 'none')
+trig('t-62', 'an entry key that is not a name is not read', 'on:\n  ? push\n', 'unreadable')
+trig('t-63', 'an entry with a quote that is not closed is not read', 'on:\n  "push:\n', 'unreadable')
+trig('t-64', 'a key in quotes that holds a backslash is not read', 'on:\n  "pull\\_request_target":\n', 'unreadable')
+trig('t-65', 'a key in quotes with nothing in it is a name that is not the event', 'on:\n  "":\n  push:\n', 'none')
+trig('t-66', 'a key at the left edge in quotes', '"name": x\non:\n  push:\n', 'none')
+trig('t-67', 'a key at the left edge in quotes that holds a backslash is not read', '"na\\me": x\non:\n  push:\n', 'unreadable')
+trig('t-68', 'a key at the left edge that is not a name is not read', 'a b: x\non:\n  push:\n', 'unreadable')
+trig('t-69', 'a key with a dot and a hyphen at the left edge', 'run-name: x\nenv.x: y\non:\n  push:\n', 'none')
+trig('t-70', 'a value that goes on to the next lines, indented, with the word of an on: in it', 'name: >\n  on:\n  pull_request_target:\non:\n  push:\n', 'none')
+trig('t-71', 'the on: after the jobs', 'jobs:\n  a:\n    runs-on: x\non:\n  pull_request_target:\n', 'target')
+trig('t-72', 'a line with a carriage return in it and a name after on:', 'on: pull_request_target\r\r\n', 'unreadable')
+trig('t-73', 'a name with a hyphen and digits', 'on: push2-x\n', 'none')
+trig('t-74', 'a name that is the event with a letter more', 'on: pull_request_targets\n', 'none')
+trig('t-75', 'on: and the value on the line after, with no entries at an indent', 'on:\npull_request_target:\n', 'unreadable')
+trig('t-76', 'blank lines first, then the block', '\n\n# x\non:\n\n  pull_request_target:\n\n', 'target')
+trig('t-77', 'a list on one line with a name that is not plain', 'on: [push, pull request]\n', 'unreadable')
+trig('t-78', 'a bare dash is not an entry', 'on:\n  -\n', 'unreadable')
+trig('t-79', 'a block with a first entry that is deeper than a later key of the document', 'on:\n      pull_request_target:\nname: x\n', 'target')
+trig('t-80', 'a tab alone on a line inside the block is an empty line', 'on:\n  push:\n\t\n  pull_request_target:\n', 'target')
+trig('t-81', 'a line that starts with a tab outside the block is an indented line, and is not a key', 'name:\n\tx\non:\n  push:\n', 'none')
+trig('t-82', 'a tab after the name of the event, and between on: and the name', 'on:\tpull_request_target\t\n', 'target')
+trig('t-83', 'a tab between the names of a list', 'on: [push,\tpull_request_target\t]\n', 'target')
+trig('t-84', 'text that ends in --- is not a document marker', 'on:\n  push:\nfoo ---\n', 'unreadable')
+trig('t-85', '--- with a tab and a comment, and --- with a tab', '---\t# c\non:\n  push:\n', 'none')
+trig('t-86', '--- with a tab after it', '---\t\non:\n  pull_request_target:\n', 'target')
+trig('t-87', '--- with a comment and no space before the hash is not a marker', '---# c\non:\n  push:\n', 'unreadable')
+trig('t-88', 'two --- one after the other', '---\n---\non:\n  push:\n', 'unreadable')
+trig('t-89', 'on: and text glued to the colon, with an entry below', 'on:x\n  push:\n', 'unreadable')
+trig('t-90', 'a tab before the colon of on', 'on\t:\n  push:\n', 'none')
+trig('t-91', 'a space after the colon of on and nothing else', 'on: \n  pull_request_target:\n', 'target')
+trig('t-92', 'keys at the left edge with capitals, digits and underscores', 'Name: x\na1: y\nb_c: z\non:\n  push:\n', 'none')
+trig('t-93', 'a key at the left edge with text glued to the colon', 'a:b\non:\n  push:\n', 'unreadable')
+trig('t-94', 'a tab before and after the colon of a key at the left edge', 'a\t:\tx\non:\n  push:\n', 'none')
+trig('t-95', 'keys at the left edge in quotes with nothing in them, and in single quotes', '"": 1\n\'\': 2\n\'q\': 3\non:\n  push:\n', 'none')
+trig('t-96', 'a double quote in the comment after on: is not read', 'on: # "x"\n  pull_request_target:\n', 'unreadable')
+trig('t-97', 'a tab before the comment after the name', 'on: push\t# c\n', 'none')
+trig('t-98', 'a comment that is only a hash after the name', 'on: pull_request_target #\n', 'target')
+trig('t-99', 'text in front of a list is not a list', 'on: x[pull_request_target]\n', 'unreadable')
+trig('t-100', 'a name in capitals', 'on: PUSH\n', 'none')
+trig('t-101', 'a tab inside a value is not the indent', 'on:\n  push: x\ty\n', 'none')
+trig('t-102', 'a sequence entry with a deeper line is not read', 'on:\n  - push\n      extra\n', 'unreadable')
+trig('t-103', 'sequence entries with capitals, digits, underscores and hyphens, a tab after the dash, and comments after them', 'on:\n  - Push\n  - a1\n  - a_b\n  - a-b\n  -\tc\n  - d\t# c\n  - e   # c\n  - f   \n', 'none')
+trig('t-104', 'a sequence entry with text after the name is not read', 'on:\n  - push extra\n', 'unreadable')
+trig('t-105', 'a line that holds a dash entry inside text is not an entry', 'on:\n  - push\n  a- pull_request_target\n', 'unreadable')
+trig('t-106', 'a dash and nothing else after the spaces is not an entry', 'on:\n  - \n', 'unreadable')
+trig('t-107', 'a comment glued to the name of an entry is not a comment', 'on:\n  - push#c\n', 'unreadable')
+trig('t-108', 'a mapping entry with capitals, digits and hyphens, a tab before and after the colon', 'on:\n  Push:\n  a1:\n  a-b:\n  c\t:\td\n', 'none')
+trig('t-109', 'an entry with no name before the colon is not read', 'on:\n  : x\n', 'unreadable')
+trig('t-110', 'an entry with nothing in single quotes is a name', "on:\n  '':\n  push:\n", 'none')
+trig('t-111', 'a single-quoted key that is the event', "on:\n  'pull_request_target':\n", 'target')
+trig('t-112', 'the key of an entry in single quotes with text after it, and a double-quoted key with a space', 'on:\n  \'a\' : x\n  "b c": y\n', 'none')
+trig('t-113', 'text that ends in --- before anything else is not a document marker', 'foo ---\non:\n  push:\n', 'unreadable')
+trig('t-114', '--- with spaces after it, and --- with a hash and nothing after it', '---   \n--- #\non:\n  push:\n', 'unreadable')
+trig('t-115', '--- with spaces after it', '---   \non:\n  push:\n', 'none')
+trig('t-116', '--- with a hash and nothing after it', '--- #\non:\n  push:\n', 'none')
+trig('t-117', 'a key at the left edge with a space before the colon', 'a : x\non:\n  push:\n', 'none')
+trig('t-118', 'a colon with no key at the left edge is not read', ': x\non:\n  push:\n', 'unreadable')
+trig('t-119', 'a key at the left edge with a colon, a space and nothing else', 'name: \non:\n  push:\n', 'none')
+trig('t-120', 'a sequence entry with a tab at its end, and a comment that is only a hash', 'on:\n  - g\t\n  - h #\n', 'none')
+trig('t-121', 'a mapping entry with a colon, a space and nothing else', 'on:\n  push: \n', 'none')
+trig('t-122', 'keys in single quotes with the letter x, at the left edge and in the block', "'xyz': 1\non:\n  'xyz':\n  push:\n", 'none')
+
 
 bad = 0
 for item in decisions:
@@ -578,13 +869,18 @@ for item in codeowners:
         if ref.owners_of(parsed['rules'], file) != owners_:
             bad += 1
             print('DIFFERENT', item['id'], file, ref.owners_of(parsed['rules'], file), 'intended', owners_)
-ids = [item['id'] for item in decisions + codeowners]
+for item in triggers:
+    got = ref.uses_pull_request_target(item['text'])
+    if got != item['expect']:
+        bad += 1
+        print('DIFFERENT', item['id'], got, 'intended', item['expect'])
+ids = [item['id'] for item in decisions + codeowners + triggers]
 assert len(set(ids)) == len(ids), 'a case id is used twice'
 if bad:
     sys.exit('%d cases differ' % bad)
 
-out = {'decisions': decisions, 'codeowners': codeowners, 'times': times}
+out = {'decisions': decisions, 'codeowners': codeowners, 'times': times, 'triggers': triggers}
 with open(sys.argv[1], 'w', encoding='utf-8') as handle:
     json.dump(out, handle, ensure_ascii=True, indent=1)
     handle.write('\n')
-print(len(decisions), 'decisions,', len(codeowners), 'codeowners,', len(times), 'times')
+print(len(decisions), 'decisions,', len(codeowners), 'codeowners,', len(times), 'times,', len(triggers), 'triggers')
