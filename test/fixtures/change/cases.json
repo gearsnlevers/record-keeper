@@ -13675,6 +13675,18 @@
     {
      "write": ".github/workflows/records-rerun.yml.bak",
      "content": "x\n"
+    },
+    {
+     "write": ".github/workflows/rerun.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/review-signal.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
+    },
+    {
+     "write": ".github/workflows/records-rerun.yml.yml",
+     "content": "name: Records re-run\n# it runs the workflow records-integrity.yml again\n"
     }
    ],
    "expect": {
@@ -13693,12 +13705,27 @@
      {
       "file": null,
       "rule": "P-15",
+      "detail": ".github/workflows/records-rerun.yml.yml"
+     },
+     {
+      "file": null,
+      "rule": "P-15",
       "detail": ".github/workflows/records-review-signal.yaml"
+     },
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/rerun.yml"
+     },
+     {
+      "file": null,
+      "rule": "P-15",
+      "detail": ".github/workflows/review-signal.yml"
      }
     ],
     "acts": []
    },
-   "note": "Copies with another name and another extension are P-15 also when the kit's own file is there, and the kit's file that stays is no act."
+   "note": "Copies with another name and another extension are P-15 also when the kit's own file is there, among them names that are the end or the start of the kit's, and the kit's file that stays is no act."
   },
   {
    "id": "y56-the-rerun-and-a-lookalike-together",
