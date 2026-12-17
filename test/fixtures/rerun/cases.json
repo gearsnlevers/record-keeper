@@ -1,0 +1,3450 @@
+{
+ "decides": [
+  {
+   "id": "d01-no-owners",
+   "note": "nobody can review: nothing to re-run",
+   "owners": [],
+   "reviews": [
+    {
+     "id": 1,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d02-no-reviews",
+   "note": "owners but no review",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    },
+    {
+     "login": "bob",
+     "id": 1002
+    }
+   ],
+   "reviews": [],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d03-approved",
+   "note": "an owner approved",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    },
+    {
+     "login": "bob",
+     "id": 1002
+    }
+   ],
+   "reviews": [
+    {
+     "id": 2,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d04-changes",
+   "note": "an owner asked for changes",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    },
+    {
+     "login": "bob",
+     "id": 1002
+    }
+   ],
+   "reviews": [
+    {
+     "id": 3,
+     "user": 1002,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "bob",
+      "id": 1002,
+      "states": [
+       "CHANGES_REQUESTED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d05-dismissed",
+   "note": "a review of an owner was dismissed: what it says is no longer counted, so the check must read the reviews again",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 4,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d06-comment-only",
+   "note": "an owner only commented",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 5,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d07-pending-only",
+   "note": "an owner has a review that is not submitted",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 6,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d08-not-an-owner",
+   "note": "somebody who is not an owner approved",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    },
+    {
+     "login": "bob",
+     "id": 1002
+    }
+   ],
+   "reviews": [
+    {
+     "id": 7,
+     "user": 2002,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d09-login-is-not-looked-at",
+   "note": "a review by an account that has the login of an owner and another number is nobody",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 8,
+     "user": 2002,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z",
+     "login": "alice"
+    }
+   ],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d10-renamed-owner",
+   "note": "an owner whose login in the settings is not the login now still counts by the number",
+   "owners": [
+    {
+     "login": "alice-before-the-rename",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 9,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice-before-the-rename",
+      "id": 1001,
+      "states": [
+       "APPROVED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d11-deleted-account",
+   "note": "a review of no account is nobody",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 10,
+     "user": null,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d12-text-for-number",
+   "note": "a text that looks like the number is not the account",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 11,
+     "user": "1001",
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d13-lowercase-state",
+   "note": "a state in another case is not a state",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 12,
+     "user": 1001,
+     "state": "approved",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 13,
+     "user": 1001,
+     "state": "Dismissed",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d14-two-owners-order",
+   "note": "the owners come in the order of the settings, not of the reviews",
+   "owners": [
+    {
+     "login": "bob",
+     "id": 1002
+    },
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 14,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 15,
+     "user": 1002,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "bob",
+      "id": 1002,
+      "states": [
+       "APPROVED"
+      ]
+     },
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d15-states-sorted-once",
+   "note": "the states of an owner are sorted and listed once",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 16,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 17,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 18,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 19,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 20,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "CHANGES_REQUESTED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d16-comment-after-approval",
+   "note": "a comment after an approval does not take the approval away",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 21,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 22,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d17-one-of-three-owners",
+   "note": "only one of three owners reviewed",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    },
+    {
+     "login": "bob",
+     "id": 1002
+    },
+    {
+     "login": "carol",
+     "id": 1003
+    }
+   ],
+   "reviews": [
+    {
+     "id": 23,
+     "user": 1003,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 24,
+     "user": 9,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "carol",
+      "id": 1003,
+      "states": [
+       "APPROVED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d18-same-id-twice-in-the-settings",
+   "note": "the same account twice in the owners is found twice, as the settings give it",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    },
+    {
+     "login": "alice2",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 25,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED"
+      ]
+     },
+     {
+      "login": "alice2",
+      "id": 1001,
+      "states": [
+       "APPROVED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d19-states-commented",
+   "note": "one owner with reviews in the states COMMENTED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 26,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d20-states-pending",
+   "note": "one owner with reviews in the states PENDING",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 27,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d21-states-approved",
+   "note": "one owner with reviews in the states APPROVED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 28,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d22-states-changesrequested",
+   "note": "one owner with reviews in the states CHANGES_REQUESTED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 29,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "CHANGES_REQUESTED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d23-states-dismissed",
+   "note": "one owner with reviews in the states DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 30,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d24-states-commented-pending",
+   "note": "one owner with reviews in the states COMMENTED, PENDING",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 31,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 32,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": false,
+    "owners": []
+   }
+  },
+  {
+   "id": "d25-states-commented-approved",
+   "note": "one owner with reviews in the states COMMENTED, APPROVED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 33,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 34,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d26-states-commented-changesrequested",
+   "note": "one owner with reviews in the states COMMENTED, CHANGES_REQUESTED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 35,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 36,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "CHANGES_REQUESTED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d27-states-commented-dismissed",
+   "note": "one owner with reviews in the states COMMENTED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 37,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 38,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d28-states-pending-approved",
+   "note": "one owner with reviews in the states PENDING, APPROVED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 39,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 40,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d29-states-pending-changesrequested",
+   "note": "one owner with reviews in the states PENDING, CHANGES_REQUESTED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 41,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 42,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "CHANGES_REQUESTED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d30-states-pending-dismissed",
+   "note": "one owner with reviews in the states PENDING, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 43,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 44,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d31-states-approved-changesrequested",
+   "note": "one owner with reviews in the states APPROVED, CHANGES_REQUESTED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 45,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 46,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "CHANGES_REQUESTED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d32-states-approved-dismissed",
+   "note": "one owner with reviews in the states APPROVED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 47,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 48,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d33-states-changesrequested-dismissed",
+   "note": "one owner with reviews in the states CHANGES_REQUESTED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 49,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 50,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "CHANGES_REQUESTED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d34-states-commented-pending-approved",
+   "note": "one owner with reviews in the states COMMENTED, PENDING, APPROVED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 51,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 52,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 53,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d35-states-commented-pending-changesrequested",
+   "note": "one owner with reviews in the states COMMENTED, PENDING, CHANGES_REQUESTED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 54,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 55,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 56,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "CHANGES_REQUESTED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d36-states-commented-pending-dismissed",
+   "note": "one owner with reviews in the states COMMENTED, PENDING, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 57,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 58,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 59,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d37-states-commented-approved-changesrequested",
+   "note": "one owner with reviews in the states COMMENTED, APPROVED, CHANGES_REQUESTED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 60,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 61,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 62,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "CHANGES_REQUESTED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d38-states-commented-approved-dismissed",
+   "note": "one owner with reviews in the states COMMENTED, APPROVED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 63,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 64,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 65,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d39-states-commented-changesrequested-dismissed",
+   "note": "one owner with reviews in the states COMMENTED, CHANGES_REQUESTED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 66,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 67,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 68,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "CHANGES_REQUESTED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d40-states-pending-approved-changesrequested",
+   "note": "one owner with reviews in the states PENDING, APPROVED, CHANGES_REQUESTED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 69,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 70,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 71,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "CHANGES_REQUESTED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d41-states-pending-approved-dismissed",
+   "note": "one owner with reviews in the states PENDING, APPROVED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 72,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 73,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 74,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d42-states-pending-changesrequested-dismissed",
+   "note": "one owner with reviews in the states PENDING, CHANGES_REQUESTED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 75,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 76,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 77,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "CHANGES_REQUESTED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d43-states-approved-changesrequested-dismissed",
+   "note": "one owner with reviews in the states APPROVED, CHANGES_REQUESTED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 78,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 79,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 80,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "CHANGES_REQUESTED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d44-states-commented-pending-approved-changesrequested",
+   "note": "one owner with reviews in the states COMMENTED, PENDING, APPROVED, CHANGES_REQUESTED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 81,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 82,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 83,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 84,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "CHANGES_REQUESTED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d45-states-commented-pending-approved-dismissed",
+   "note": "one owner with reviews in the states COMMENTED, PENDING, APPROVED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 85,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 86,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 87,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 88,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d46-states-commented-pending-changesrequested-dismissed",
+   "note": "one owner with reviews in the states COMMENTED, PENDING, CHANGES_REQUESTED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 89,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 90,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 91,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 92,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "CHANGES_REQUESTED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d47-states-commented-approved-changesrequested-dismissed",
+   "note": "one owner with reviews in the states COMMENTED, APPROVED, CHANGES_REQUESTED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 93,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 94,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 95,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 96,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "CHANGES_REQUESTED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d48-states-pending-approved-changesrequested-dismissed",
+   "note": "one owner with reviews in the states PENDING, APPROVED, CHANGES_REQUESTED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 97,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 98,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 99,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 100,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "CHANGES_REQUESTED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "d49-states-commented-pending-approved-changesrequested-dismissed",
+   "note": "one owner with reviews in the states COMMENTED, PENDING, APPROVED, CHANGES_REQUESTED, DISMISSED",
+   "owners": [
+    {
+     "login": "alice",
+     "id": 1001
+    }
+   ],
+   "reviews": [
+    {
+     "id": 101,
+     "user": 1001,
+     "state": "COMMENTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 102,
+     "user": 1001,
+     "state": "PENDING",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 103,
+     "user": 1001,
+     "state": "APPROVED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 104,
+     "user": 1001,
+     "state": "CHANGES_REQUESTED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    },
+    {
+     "id": 105,
+     "user": 1001,
+     "state": "DISMISSED",
+     "commit": null,
+     "at": "2026-12-03T21:00:00Z"
+    }
+   ],
+   "expect": {
+    "rerun": true,
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001,
+      "states": [
+       "APPROVED",
+       "CHANGES_REQUESTED",
+       "DISMISSED"
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "chooses": [
+  {
+   "id": "c01-no-runs",
+   "note": "there is no run of the check for the commit",
+   "runs": [],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": null
+  },
+  {
+   "id": "c02-one-run",
+   "note": "one run",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 10
+  },
+  {
+   "id": "c03-newest-by-time",
+   "note": "of two runs the one that began later",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 11,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 10
+  },
+  {
+   "id": "c04-newest-by-time-reversed",
+   "note": "the same two runs in the other order",
+   "runs": [
+    {
+     "id": 11,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 10
+  },
+  {
+   "id": "c05-same-second-larger-id",
+   "note": "two runs that began in the same second: the larger identifier",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 12,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 11,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 12
+  },
+  {
+   "id": "c06-time-before-id",
+   "note": "the later time wins over the larger identifier",
+   "runs": [
+    {
+     "id": 99,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 5,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 5
+  },
+  {
+   "id": "c07-other-event",
+   "note": "a run of another event is not the check of a pull request",
+   "runs": [
+    {
+     "id": 10,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 11,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 11
+  },
+  {
+   "id": "c08-only-other-events",
+   "note": "no run of the event at all",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 11,
+     "event": "workflow_dispatch",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 12,
+     "event": "schedule",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": null
+  },
+  {
+   "id": "c09-other-commit",
+   "note": "a run for another commit is not the one",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 11,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 11
+  },
+  {
+   "id": "c10-only-other-commits",
+   "note": "the head moved on: no run of this commit",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": null
+  },
+  {
+   "id": "c11-other-pull-request",
+   "note": "a run that lists another pull request only is not this one",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      2
+     ]
+    },
+    {
+     "id": 11,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 11
+  },
+  {
+   "id": "c12-only-other-pull-request",
+   "note": "every run belongs to another pull request",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      2
+     ]
+    },
+    {
+     "id": 11,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      3,
+      4
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": null
+  },
+  {
+   "id": "c13-no-pull-requests-listed",
+   "note": "a run with no pull request listed is a run of a pull request from a fork: it is a candidate",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": []
+    },
+    {
+     "id": 11,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 10
+  },
+  {
+   "id": "c14-several-pull-requests",
+   "note": "a run that lists several pull requests, this one among them",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      3,
+      1,
+      7
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 10
+  },
+  {
+   "id": "c15-same-commit-two-pull-requests",
+   "note": "two pull requests of one commit: each gets its own run",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 11,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      2
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 2,
+   "expect": 11
+  },
+  {
+   "id": "c16-same-commit-two-pull-requests-first",
+   "note": "the other of the two",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 11,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      2
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 10
+  },
+  {
+   "id": "c17-already-run-again",
+   "note": "a run that was run again keeps its identifier: it is still the one",
+   "runs": [
+    {
+     "id": 10,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 9,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:00Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 10
+  },
+  {
+   "id": "c18-order-does-not-matter",
+   "note": "five runs in a scrambled order",
+   "runs": [
+    {
+     "id": 14,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 11,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:05Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 15,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 13,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:04Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 12,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:05Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 12
+  },
+  {
+   "id": "c19-order-1",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c20-order-2",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c21-order-3",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c22-order-4",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c23-order-5",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c24-order-6",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c25-order-7",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c26-order-8",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c27-order-9",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c28-order-10",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c29-order-11",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c30-order-12",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c31-order-13",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c32-order-14",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c33-order-15",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c34-order-16",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c35-order-17",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c36-order-18",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c37-order-19",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c38-order-20",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c39-order-21",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c40-order-22",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c41-order-23",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  },
+  {
+   "id": "c42-order-24",
+   "note": "four runs, two of them not candidates, in one of 24 orders",
+   "runs": [
+    {
+     "id": 23,
+     "event": "pull_request_target",
+     "head": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+     "created": "2026-12-03T21:00:03Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 22,
+     "event": "push",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 21,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:02Z",
+     "pulls": [
+      1
+     ]
+    },
+    {
+     "id": 20,
+     "event": "pull_request_target",
+     "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+     "created": "2026-12-03T21:00:01Z",
+     "pulls": [
+      1
+     ]
+    }
+   ],
+   "head": "a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5",
+   "number": 1,
+   "expect": 21
+  }
+ ]
+}
