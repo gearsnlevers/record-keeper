@@ -112,6 +112,8 @@ async function serve(handler) {
 }
 
 const TOKEN = 'ghs_testtoken1234567890';
+// The last line of a failed check when an approval is missing (docs/approvals.md#what-it-prints), passed on as `check-pr` prints it.
+const REVIEW_HINT = 'a review does not start this check: after the approval, press Re-run on this run, or push, or edit the pull request\n';
 const T1 = '2026-11-01T09:00:00Z';
 const T2 = '2026-11-02T09:00:00Z';
 const T3 = '2026-11-03T09:00:00Z';
@@ -166,7 +168,15 @@ describe('a pull request that is judged', () => {
     const got = await check({ server });
     assert.equal(got.code, 1);
     assert.equal(got.stdout, '');
-    assert.equal(got.stderr, "docs/decisions/0007-seventh.md: needs the owners' approval (accept)\napprovals: 0 of 1 (alice/1001: none, bob/1002: none)\ndocs/decisions: 0 problems, 1 act\n");
+    assert.equal(got.stderr, "docs/decisions/0007-seventh.md: needs the owners' approval (accept)\napprovals: 0 of 1 (alice/1001: none, bob/1002: none)\ndocs/decisions: 0 problems, 1 act\n" + REVIEW_HINT);
+  });
+
+  test('a review that arrives after a red run starts nothing: the red run says to run it again, and the run after the review is green and says nothing', async () => {
+    const before = await check({ server: await play() });
+    assert.equal(before.code, 1);
+    assert.ok(before.stderr.endsWith(`docs/decisions: 0 problems, 1 act\n${REVIEW_HINT}`), before.stderr);
+    const after = await check({ server: await play({ pages: [[review(1, 1002, 'APPROVED', T3)]] }) });
+    assert.deepEqual(after, { code: 0, stdout: 'approvals: 1 of 1 (alice/1001: none, bob/1002: approved)\ndocs/decisions: 0 problems, 1 act approved\n', stderr: '' });
   });
 
   test('the author of the pull request is the live one: an owner who opened it counts', async () => {

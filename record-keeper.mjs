@@ -2470,6 +2470,9 @@ function runConfig(args) {
   return read.problems.length === 0 ? { code: 0, stdout: shown + count, stderr: '' } : { code: 1, stdout: shown, stderr: read.problems.map(settingLine).join('') + count };
 }
 
+/** What a failed check says last when an approval is missing: the pull request check starts on no review, so the owner's approval is read by the next run only. */
+const REVIEW_HINT = 'a review does not start this check: after the approval, press Re-run on this run, or push, or edit the pull request\n';
+
 function runCheckPr(args, readFile, now) {
   const options = readOptions(args, ['--base', '--head', '--repo', '--reviews', '--author', '--cases', '--since', '--since-change']);
   if (!options || options.rest.length > 0 || !options.values.has('--base') || !options.values.has('--head')) return usageError;
@@ -2533,15 +2536,18 @@ function runCheckPr(args, readFile, now) {
     ...problems.map(({ file, rule, detail }) => problemLine(where(file), rule, detail)),
   ];
   const unmet = acts.filter((act) => !actApproved(act, approval, bars));
-  const actLines = unmet.map(({ kind, path: actPath }) => (BAR_KINDS.has(kind)
-    ? `${printable(actPath)}: needs the amendment bar (${kind}): ${bars.find((bar) => bar.kind === kind && bar.path === actPath).reason}\n`
-    : `${printable(actPath)}: needs the owners' approval (${kind})\n`));
+  const barOf = ({ kind, path: actPath }) => bars.find((bar) => bar.kind === kind && bar.path === actPath);
+  const actLines = unmet.map((act) => (BAR_KINDS.has(act.kind)
+    ? `${printable(act.path)}: needs the amendment bar (${act.kind}): ${barOf(act).reason}\n`
+    : `${printable(act.path)}: needs the owners' approval (${act.kind})\n`));
+  // The last line, when what is missing is an approval or the end of the seven days, and an owner could still give it: a review starts no run (docs/approvals.md).
+  const waiting = approval !== null && approval.owners.length > 0 && unmet.some((act) => !BAR_KINDS.has(act.kind) || barOf(act).reason !== 'no clock');
   const waiverLines = bars.filter((bar) => bar.met && bar.waived).map((bar) => `${printable(bar.path)}: the seven days were waived by the record (emergency)\n`);
   const owners = approval?.owners.map(({ login, id, how }) => `${printable(login)}/${id}: ${how}`).join(', ');
   const approvalLine = approval && acts.length > 0 ? `approvals: ${approval.have} of ${approval.needed} (${owners === '' ? 'no owners' : owners})\n` : '';
   const count = `${folder}: ${problemWord(lines.length)}${acts.length > 0 ? `, ${acts.length} act${acts.length === 1 ? '' : 's'}${unmet.length === 0 ? ' approved' : ''}` : ''}\n`;
   if (lines.length === 0 && unmet.length === 0) return { code: 0, stdout: approvalLine + waiverLines.join('') + count, stderr: '' };
-  return { code: 1, stdout: '', stderr: lines.join('') + actLines.join('') + approvalLine + waiverLines.join('') + count };
+  return { code: 1, stdout: '', stderr: lines.join('') + actLines.join('') + approvalLine + waiverLines.join('') + count + (waiting ? REVIEW_HINT : '') };
 }
 
 function runNeeds(args) {
