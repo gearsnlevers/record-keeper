@@ -118,11 +118,11 @@ for (const variant of VARIANTS) {
       for (const word of ['`schedule`', '`push`', '`workflow_dispatch`', '03:17 UTC', '`contents: write`', '`issues: write`', '`pull-requests: read`', '`checks: read`', '`Records audit`', '`dry-run`']) assert.ok(page.includes(word), word);
     });
 
-    test('does not name the pull request check: the workflows that do are the check itself and the one that runs it again', () => {
+    test('does not name the pull request check: the one workflow that does is the check itself', () => {
       assert.doesNotMatch(workflow, /records[ _-]?integrity/i);
       if (variant.program.includes('/')) return;
       const named = fs.readdirSync(path.join(root, '.github/workflows')).filter((name) => /records[ _-]?integrity/i.test(fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8')));
-      assert.deepEqual(named, ['records-integrity.yml', 'records-rerun.yml']);
+      assert.deepEqual(named, ['records-integrity.yml']);
     });
   });
 
