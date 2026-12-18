@@ -23,3 +23,4 @@
 {"at":"2026-12-17T00:45:06Z","event":"announced","key":"50675e44d721aa635bfef52dfe6e55a93c26f703","acts":[{"kind":"code","path":"setup-check.mjs"}],"told":[28791378,348527658]}
 {"at":"2026-12-17T13:39:31Z","event":"announced","key":"8a06b2fddcc3b5640fd110683af5c0bb8f7fa2d2","acts":[{"kind":"code","path":"record-keeper.mjs"}],"told":[28791378,348527658]}
 {"at":"2026-12-17T13:44:17Z","event":"announced","key":"b784d0f6d26c845b4db6423158f89b37171408b5","acts":[{"kind":"workflow","path":".github/workflows/records-rerun.yml"},{"kind":"workflow","path":".github/workflows/records-review-signal.yml"},{"kind":"code","path":"record-keeper.mjs"},{"kind":"code","path":"rerun.mjs"}],"told":[28791378,348527658]}
+{"at":"2026-12-18T20:11:36Z","event":"announced","key":"98cc0fc0ee87105e2005deb304e95ac3edc49480","acts":[{"kind":"code","path":"run-audit.mjs"}],"told":[28791378,348527658]}
