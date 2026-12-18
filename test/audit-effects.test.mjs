@@ -92,6 +92,33 @@ function planArguments(c) {
   return { args, ids, files };
 }
 
+/** The sentences of the line that follows the marker (docs/audit-effects.md, "What resolves a violation"), written out. */
+const SENTENCES = {
+  intro: 'The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.',
+  atCommit: 'A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, and a revert that removes a record adds the violation P-01 (a record is never removed). A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.',
+  atTip: 'A violation found at the tip is not at a commit, so no note excuses it: it closes when the tip no longer has it.',
+  tipFirstSeal: 'A violation found at the tip is not at a commit, so no note excuses it. A record that has never been sealed gets its first seal from `seal --adopt` in a pull request ([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); the audit closes this issue when the seals are merged.',
+  noExit: 'A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.',
+  lateApproval: 'An approval that comes after the merge does not count.',
+};
+
+/** Which sentences a key has, from the violations of its log entry (kind, file, rule, detail): the table of the page, written again for the test. */
+function sentencesFor(rule, violations) {
+  const record = (v) => (v.kind === 'commit' || v.kind === 'register') && v.file !== null && /^[0-9]{4}-/.test(v.file);
+  const commitNoRecord = (v) => (v.kind === 'commit' || v.kind === 'register') && !record(v);
+  const names = [];
+  if (violations.some(record)) names.push('atCommit');
+  if (violations.some((v) => v.kind === 'state')) names.push(violations.every((v) => v.kind === 'state' && v.rule === 'P-06' && v.detail === 'no seal') ? 'tipFirstSeal' : 'atTip');
+  if (violations.some(commitNoRecord)) names.push('noExit');
+  if (rule === 'A-03' && (violations.some(record) || violations.some(commitNoRecord))) names.push('lateApproval');
+  return names;
+}
+const lineFor = (rule, violations) => [SENTENCES.intro, ...sentencesFor(rule, violations).map((name) => SENTENCES[name])].join(' ');
+const variantOf = (rule, violations) => {
+  const names = sentencesFor(rule, violations);
+  return names.length === 0 ? 'history' : names.map((name) => ({ atCommit: 'commit', atTip: 'tip', tipFirstSeal: 'tip-first-seal', noExit: 'no-exit', lateApproval: 'late-approval' })[name]).join('+');
+};
+
 describe('the plans of the page', () => {
   for (const c of cases) {
     test(`${c.id}: ${c.expect.code === 2 ? 'unreadable' : c.expect.plan.failed ? `${c.expect.plan.run.violations} violation${c.expect.plan.run.violations === 1 ? '' : 's'}` : 'nothing found'}`, () => {
@@ -120,7 +147,7 @@ describe('the plans of the page', () => {
     const plans = cases.filter((c) => c.expect.code === 0).map((c) => c.expect.plan);
     assert.deepEqual([...new Set(plans.flatMap((p) => p.issues.map((i) => i.action)))].sort(), ['close', 'open', 'reopen', 'update']);
     assert.deepEqual([...new Set(plans.flatMap((p) => p.log.map((l) => l.event)))].sort(), ['changed', 'closed', 'opened', 'reopened']);
-    assert.deepEqual([...new Set(plans.flatMap((p) => p.log.flatMap((l) => l.violations.map((v) => v.kind))))].sort(), ['commit', 'history', 'state']);
+    assert.deepEqual([...new Set(plans.flatMap((p) => p.log.flatMap((l) => l.violations.map((v) => v.kind))))].sort(), ['commit', 'history', 'register', 'state']);
     assert.deepEqual([...new Set(plans.map((p) => p.failed))].sort(), [false, true]);
     assert.ok(plans.some((p) => p.log.some((l) => l.duplicate !== undefined)));
     assert.ok(plans.some((p) => p.run.from === null));
@@ -153,37 +180,106 @@ describe('the page and the code agree', () => {
     }
   });
 
-  test('the sentence for a record with no seal is on the page word for word, and is in the line of the body that says what the issue is', () => {
-    const plain = JSON.parse(run(planArguments(cases.find((c) => c.id === 'e03-two-violations-two-issues')).args).stdout).issues[0].body.split('\n');
-    const first = JSON.parse(run(planArguments(cases.find((c) => c.id === 'e31-a-record-without-a-seal-is-told-where-its-first-seal-comes-from')).args).stdout).issues[0].body.split('\n');
-    assert.equal(first[0], '<!-- record-keeper:incident 0003:P-06 -->', 'the marker is the line that the audit finds its issues by');
-    assert.equal(first.length, plain.length, 'one violation each, and the shape is the same: the marker, the line, an empty line, the violation, and the end');
-    assert.equal(first[2], '', 'the empty line stays after the line that says what the issue is');
-    assert.ok(first[1].startsWith(`${plain[1]} `), 'the text of every issue is whole, and the sentence follows after a space');
-    const sentence = first[1].slice(plain[1].length + 1);
-    assert.match(sentence, /^A record that has never been sealed gets its first seal from `seal --adopt` in a pull request instead \(\[adopting with records that already exist\]\(https:\/\/github\.com\/gearsnlevers\/record-keeper\/blob\/main\/docs\/install\.md#adopting-with-records-that-already-exist\)\); the audit closes this issue when the seals are merged\.$/);
-    assert.ok(page.includes(sentence), 'the page quotes it');
-    assert.match(fs.readFileSync(path.join(root, 'docs/install.md'), 'utf8'), /^## Adopting with records that already exist$/m, 'and the section it links to is there');
+  test('every sentence of the line that says what the issue is, word for word, is on the page', () => {
+    for (const sentence of Object.values(SENTENCES)) assert.ok(page.includes(sentence), sentence);
+    assert.match(fs.readFileSync(path.join(root, 'docs/install.md'), 'utf8'), /^## Adopting with records that already exist$/m, 'the section that the first seal links to is there');
   });
 
-  test('the sentence is in the body of an incident whose every violation is P-06 with no seal, and in no other body', () => {
-    let with_ = 0;
-    let without = 0;
+  test('no text of the audit says that a revert, an erratum or a note resolves what it does not, or offers the three ways', () => {
+    const texts = [...Object.values(SENTENCES), ...cases.filter((c) => c.expect.code === 0).flatMap((c) => c.expect.plan.issues.filter((a) => a.action !== 'close').map((a) => a.body.split('\n')[1]))];
+    for (const text of texts) {
+      assert.doesNotMatch(text, /To resolve it/);
+      assert.doesNotMatch(text, /revert the commit/);
+      assert.doesNotMatch(text, /add an erratum/);
+      assert.doesNotMatch(text, /add a note to its/);
+      assert.doesNotMatch(text, /three ways/);
+    }
+    assert.doesNotMatch(page.split('### What resolves a violation')[1].split('### The log and the run record')[0], /To resolve it|revert the commit/);
+  });
+
+  test('the line that follows the marker has the sentence of every place where a violation of the key was found, and no other (the plans of every case)', () => {
+    const seen = new Set();
     for (const c of cases.filter((x) => x.expect.code === 0)) {
       const { plan } = c.expect;
       plan.issues.forEach((action, at) => {
         if (action.action === 'close') return;
-        const { violations } = plan.log[at];
-        const unsealed = violations.length > 0 && violations.every((v) => v.rule === 'P-06' && v.detail === 'no seal');
-        assert.equal(action.body.includes('`seal --adopt`'), unsealed, `${c.id}: ${action.key}`);
-        if (unsealed) with_ += 1;
-        else without += 1;
-        // the line that says what the issue is starts with the same text in every body
-        assert.ok(action.body.split('\n')[1].startsWith('The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. To resolve it: revert the commit, add an erratum to the record, or add a note to its Known deviations that names the commit.'), `${c.id}: ${action.key}`);
+        const lines = action.body.split('\n');
+        assert.equal(lines[0], `<!-- record-keeper:incident ${action.key} -->`, `${c.id}: the marker is the first line, byte for byte`);
+        assert.equal(lines[1], lineFor(action.key.split(':')[1], plan.log[at].violations), `${c.id}: ${action.key}`);
+        assert.equal(lines[2], '', `${c.id}: an empty line follows`);
+        assert.equal(lines.length, 3 + plan.log[at].violations.length + 1, `${c.id}: one line for each violation, and the end`);
+        seen.add(variantOf(action.key.split(':')[1], plan.log[at].violations));
       });
     }
-    assert.ok(with_ >= 6, `${with_} bodies with the sentence`);
-    assert.ok(without >= 40, `${without} bodies without it`);
+    assert.deepEqual([...seen].sort(), ['commit', 'commit+late-approval', 'history', 'no-exit', 'no-exit+late-approval', 'tip', 'tip-first-seal'], 'every variant is in a case');
+  });
+
+  test('a record with no seal found at the tip has the sentence about the first seal, and a record with no seal found at a commit has not', () => {
+    const plan = (id) => JSON.parse(run(planArguments(cases.find((c) => c.id === id)).args).stdout);
+    const tip = plan('e31-a-record-without-a-seal-is-told-where-its-first-seal-comes-from').issues[0];
+    assert.equal(tip.key, '0003:P-06');
+    assert.equal(tip.body.split('\n')[1], `${SENTENCES.intro} ${SENTENCES.tipFirstSeal}`);
+    assert.ok(tip.body.includes('`seal --adopt`'));
+    const lost = plan('e37-a-record-that-lost-its-seal-in-a-change').issues.find((a) => a.key === '0002:P-06');
+    assert.equal(lost.body.split('\n')[1], `${SENTENCES.intro} ${SENTENCES.atCommit}`, 'found at a commit: only a note excuses it');
+    assert.ok(!lost.body.includes('seal --adopt'), 'sealing the record again would not take the violation at that commit away');
+  });
+
+  test('a violation of the tip closes when the tip is fixed, and a note that names a commit does not close it', () => {
+    const plan = (id) => JSON.parse(run(planArguments(cases.find((c) => c.id === id)).args).stdout);
+    const open = plan('e31-a-record-without-a-seal-is-told-where-its-first-seal-comes-from');
+    assert.deepEqual(open.issues.map((a) => [a.action, a.key]), [['open', '0003:P-06']]);
+    const noted = plan('e42-a-note-does-not-close-a-violation-of-the-tip');
+    assert.equal(noted.failed, true, 'the violation stands after the note');
+    assert.deepEqual(noted.issues, [], 'the open issue is left as it is');
+    assert.equal(noted.run.excused, 0, 'the note excuses nothing');
+    assert.equal(noted.run.violations, 1);
+    const fixed = plan('e36-the-seals-are-merged-and-the-issue-is-closed');
+    assert.equal(fixed.failed, false);
+    assert.deepEqual(fixed.issues.map((a) => [a.action, a.key, a.number]), [['close', '0003:P-06', 11]], 'the same key, closed when the tip no longer has the violation');
+    const later = plan('e39-sealing-a-record-later-does-not-close-the-violation-at-its-commit');
+    assert.equal(later.failed, true, 'a violation at a commit stays when the record is sealed later');
+    assert.deepEqual(later.issues, []);
+  });
+
+  test('the places a violation can be found at, mixed in one key, give the sentences of each, in the order of the page', () => {
+    const at = (kind, file, rule, detail = '') => ({ commit: 'c'.repeat(40), kind, file, rule, detail });
+    const body = (violations) => planAudit({ head: 'h', from: null, folder: 'docs/decisions', judged: 1, violations, excused: [] }, [], '2026-11-10T03:00:00Z').issues[0].body.split('\n')[1];
+    const record = '0003-third.md';
+    const { intro, atCommit, atTip, tipFirstSeal, noExit, lateApproval } = SENTENCES;
+    assert.equal(body([at('commit', record, 'P-06', 'no seal')]), `${intro} ${atCommit}`, 'no seal at a commit is a violation that stays');
+    assert.equal(body([at('state', record, 'P-06', 'no seal')]), `${intro} ${tipFirstSeal}`);
+    assert.equal(body([at('state', record, 'P-06', 'no seal'), at('state', record, 'P-06', 'no seal')]), `${intro} ${tipFirstSeal}`);
+    assert.equal(body([at('state', record, 'P-06', 'no seal'), at('commit', record, 'P-06', 'seal does not match')]), `${intro} ${atCommit} ${atTip}`, 'one at a commit and one at the tip');
+    assert.equal(body([at('state', record, 'P-06', 'no seal'), at('state', record, 'P-06', 'seal does not match')]), `${intro} ${atTip}`, 'another detail of P-06 at the tip: no first seal');
+    assert.equal(body([at('state', record, 'P-19', 'README.md')]), `${intro} ${atTip}`);
+    assert.equal(body([at('register', record, 'A-02', '0003: a -> b')]), `${intro} ${atCommit}`);
+    assert.equal(body([at('commit', null, 'S-05', 'branches')]), `${intro} ${noExit}`);
+    assert.equal(body([at('commit', 'README.md', 'V-32')]), `${intro} ${noExit}`);
+    assert.equal(body([at('history', null, 'A-01', 'from x')]), intro, 'the history has no sentence');
+    assert.equal(body([at('commit', null, 'A-03', 'pin .github/record-keeper.yml: 0 of 1 approvals')]), `${intro} ${noExit} ${lateApproval}`);
+    assert.equal(body([at('commit', record, 'A-03', 'accept docs/decisions/0003-third.md: 0 of 1 approvals')]), `${intro} ${atCommit} ${lateApproval}`);
+    assert.equal(body([at('commit', record, 'P-02', 'line 6')]), `${intro} ${atCommit}`, 'the sentence about the approval is for A-03 alone');
+    assert.equal(body([at('commit', null, 'P-15', '.github/workflows/x.yml')]), `${intro} ${noExit}`);
+  });
+
+  test('an open issue of the earlier text is updated once, with its number and its title, and the next run finds nothing to do', () => {
+    const bot = { login: 'github-actions[bot]', type: 'Bot' };
+    const violation = { commit: 'c'.repeat(40), kind: 'commit', file: '0002-second.md', rule: 'P-02', detail: 'line 6' };
+    const result = { head: 'h', from: null, folder: 'docs/decisions', judged: 1, violations: [violation], excused: [] };
+    const fresh = planAudit(result, [], '2026-11-10T03:00:00Z').issues[0];
+    const EARLIER = 'The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. To resolve it: revert the commit, add an erratum to the record, or add a note to its Known deviations that names the commit.';
+    const earlier = fresh.body.split('\n').map((line, at) => (at === 1 ? EARLIER : line)).join('\n');
+    assert.notEqual(earlier, fresh.body);
+    const once = planAudit(result, [{ number: 11, state: 'open', title: fresh.title, body: earlier, user: bot }], '2026-11-10T03:00:00Z');
+    assert.deepEqual(once.issues, [{ action: 'update', key: '0002:P-02', number: 11, title: fresh.title, body: fresh.body }], 'the number, the key and the title stay; the body is the new one; nothing else is sent');
+    assert.deepEqual(once.log.map((entry) => [entry.event, entry.key]), [['changed', '0002:P-02']]);
+    const again = planAudit(result, [{ number: 11, state: 'open', title: fresh.title, body: fresh.body, user: bot }], '2026-11-11T03:00:00Z');
+    assert.deepEqual(again.issues, [], 'the second run does nothing');
+    const closed = planAudit(result, [{ number: 11, state: 'closed', title: fresh.title, body: earlier, user: bot }], '2026-11-10T03:00:00Z');
+    assert.deepEqual(closed.issues.map(({ action, number }) => [action, number]), [['reopen', 11]], 'a closed issue is left alone until the violation returns');
+    const gone = planAudit({ ...result, violations: [] }, [{ number: 11, state: 'closed', title: fresh.title, body: earlier, user: bot }], '2026-11-10T03:00:00Z');
+    assert.deepEqual(gone.issues, [], 'a closed issue of the earlier text with no violation is not touched');
   });
 
   test('every rule that the page names for acts, and the new rule, are in the table of the audit page', () => {
