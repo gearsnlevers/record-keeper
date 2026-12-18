@@ -14,7 +14,7 @@ An announcement is made for every repository and cannot be switched off. Deletin
 | `pin`, `workflow`, `code`, `instructions` | yes |
 | `accept` | no: it needs the owners' approvals, and it shows in the pull request like any new record |
 
-An act of a commit is **announced** when its kind is in the table and the audit found no violation of [A-03](audit-effects.md#a-03-an-act-that-was-not-approved) for it, standing or excused by a note. A violation of A-03 has its own issue, the incident; an announcement says that the owners approved. A commit with no announced act has no announcement.
+An act of a commit is **announced** when its kind is in the table and the audit found no violation of [A-03](audit-effects.md#a-03-an-act-that-was-not-approved) for it, standing, excused by a note or undone. A violation of A-03 has its own issue, the incident; an announcement says that the owners approved. A commit with no announced act has no announcement.
 
 ## One issue for each commit
 
@@ -115,7 +115,7 @@ The announcement is not a reason for the job to fail, and does not change `faile
 4. **A mention follows the account, not the name.** The login is looked up by the id in the settings. Decided on 2026-11-13.
 5. **At most 20 issues for each run.** An answer to "what if a repository adopts the kit with a long history" that I added; the rest waits for the next run.
 6. **The base and the commit are both told.** A change of the owners must tell the owner who is removed, who is not in the settings of the commit.
-7. **Only the approved acts are announced,** and an act that A-03 excused is not. The note that excuses it is an act of its own and is announced.
+7. **Only the approved acts are announced,** and an act that A-03 excused is not, nor one whose A-03 is undone (a push that was put back by a later commit was not approved either). The note that excuses it is an act of its own and is announced.
 8. **The log of the announcements is a file of its own,** `announcements.jsonl`, so that `incidents.jsonl` is still what its name says.
 9. **The diff is in the issue and cut at 40,000 characters.** GitHub allows 65,536 for a body; the rest is for the lines around the diffs.
 10. **A second between two issues.** GitHub asks it of a client that makes several; the run is slower by that much.
