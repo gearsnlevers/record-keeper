@@ -402,7 +402,7 @@ Proposed after the threat review (2026-10-29), to be confirmed or changed in rev
 
 Open:
 
-- What the experiments have not tested (see "Prerequisites and what was verified"): a dismissed review and a pull request from a fork, for the re-run by a `workflow_run` workflow (E7, 2026-12-03). The run for a pull request against another branch (E6) and an `APPROVE` review (E8) were tested on 2026-11-07, see [workflow](workflow.md#what-was-verified-on-github).
+- What the experiments have not tested (see "Prerequisites and what was verified"): a pull request from a fork, for the re-run by a `workflow_run` workflow (E7, 2026-12-03); a dismissed review started that re-run in E10 on 2026-12-18. The run for a pull request against another branch (E6) and an `APPROVE` review (E8) were tested on 2026-11-07, see [workflow](workflow.md#what-was-verified-on-github).
 - How often the scan runs, and how strict the signals are. A first guess is monthly, with the thresholds in the settings.
 - Whether the compactor handles the shared records of frodo-cli and frodo-lib, which are the same files in both repositories, or leaves them until the kit carries shared records.
 
@@ -418,7 +418,7 @@ Open:
 - **A protocol that is too hard to change gets worked around.** The bar is high but finite, and it has an emergency path that leaves a visible trace.
 - **A false sense of safety.** A sealed record is the one that was accepted, not a correct one. The records are still read by people.
 - **Cost of the erratum.** Fixing a typo needs a pull request and an owner. If that proves too heavy, the answer is a smaller protocol decided in a new record, not a quiet exception.
-- **A green that outlives an approval.** The check is re-run when an owner reviews ([the re-run](rerun.md)), and by hand where that is not installed. An owner who dismisses an approval, or whose approval is dismissed, is a review that calls for a re-run too, so the green does not outlive it where the re-run is installed (a dismissed review is not measured). A repository without the re-run leaves the green in place until the next re-run. A re-run at merge time (a merge queue) is a later option.
+- **A green that outlives an approval.** The check is re-run when an owner reviews ([the re-run](rerun.md)), and by hand where that is not installed. An owner who dismisses an approval, or whose approval is dismissed, is a review that calls for a re-run too, so the green does not outlive it where the re-run is installed (a dismissed review started the re-run in E10; a check that turned red because of it was not seen, see [workflow](workflow.md#what-was-verified-on-github)). A repository without the re-run leaves the green in place until the next re-run. A re-run at merge time (a merge queue) is a later option.
 - **Owners who agree on a bad erratum or a bad deviation** (in the single-owner mode, one owner). The checks decide whether a change is allowed, not whether it is right. What stands against it is the visibility (the diff comment, the audit's list of errata, the deviations in the record) and the waiting time, not prevention. This is the same trust in the owners that the amendment bar rests on.
 - **The audit's own trust.** It depends on the last audited commit it stored; if that store is lost, the first run audits the whole history again.
 - **A lossy generalization.** A model can state the essence too broadly to be checkable, or too narrowly and miss why the record mattered. The proposal shows what it loses, a person accepts it, and the superseded record stays in the history.
