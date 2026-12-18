@@ -2081,18 +2081,19 @@ const INCIDENT_KEY = '(?:[0-9]{4}|other|-):[A-Z]-[0-9]{2}';
 const INCIDENT_MARKER = new RegExp(`^<!-- record-keeper:incident (${INCIDENT_KEY}) -->$`);
 // What the line that says what the issue is says about a way out depends on where the audit found each violation (docs/audit-effects.md, "What resolves a violation").
 const INCIDENT_INTRO = 'The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.';
-// At a commit of a record (or of the register): the commit is judged again every night against its first parent, so only a note excuses it.
-const INCIDENT_AT_COMMIT = 'A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, '
-  + 'and a revert that removes a record adds the violation P-01 (a record is never removed). '
-  + 'A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.';
+// At a commit of a record (or of the register): the commit is judged again every night against its first parent. It is undone when its paths are back as they were before it, and a note excuses it.
+const INCIDENT_AT_COMMIT = 'A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert. '
+  + 'A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip. '
+  + 'A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own (P-01: a record is never removed).';
 // At the tip only: no commit reported it, a note excuses nothing, and it is gone when the tip no longer has it.
 const INCIDENT_AT_TIP = 'A violation found at the tip is not at a commit, so no note excuses it';
 const INCIDENT_AT_TIP_CLOSES = `${INCIDENT_AT_TIP}: it closes when the tip no longer has it.`;
 // For a record that says it is accepted and has no seal line at all at the tip: its first seal is the answer (docs/install.md, adopting with records that already exist).
 const INCIDENT_AT_TIP_FIRST_SEAL = `${INCIDENT_AT_TIP}. A record that has never been sealed gets its first seal from \`seal --adopt\` in a pull request `
   + '([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); the audit closes this issue when the seals are merged.';
-// At a commit, and not of a record (the settings, the pin, a workflow, the code, the folder or the index): no note can hold the excuse.
-const INCIDENT_NO_EXIT = 'A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.';
+// At a commit, and not of a record (the settings, the pin, a workflow, the code, the folder or the index): no note can hold the excuse and the kit has no other waiver, so the only way out is to put the change back.
+const INCIDENT_NO_EXIT = 'A violation that is not of a record cannot be excused by a note, and the kit has no other waiver for it: it is undone when the paths it concerns are, at the tip, as they were before that commit, so the only way out is to put the change back. '
+  + 'An approved pull request that makes the same change again brings the violation back, and a violation that has no path cannot be undone.';
 const INCIDENT_LATE_APPROVAL = 'An approval that comes after the merge does not count.';
 const INCIDENT_RESOLVED = 'No violation of this kind stands. Closed by the audit.';
 const marker = (key) => `<!-- record-keeper:incident ${key} -->`;
@@ -2118,8 +2119,9 @@ const placeOf = ({ rule, file, line }, folder) => (rule.startsWith('S-') ? `${SE
 
 /**
  * The line of an incident that says what the issue is, and what resolves the violations of its key (docs/audit-effects.md, "What resolves a violation"):
- * it follows from where the audit found each violation. At a commit of a record only a note excuses it; at the tip only, it closes when the tip is fixed
- * and no note excuses it; at a commit with no record file nothing resolves it; the history (A-01) has no sentence. Only A-03 adds that an approval after the merge does not count.
+ * it follows from where the audit found each violation. At a commit of a record a note excuses it, and it is undone when its paths are back as they were; at the tip only,
+ * it closes when the tip is fixed and no note excuses it; at a commit with no record file only the undoing resolves it; the history (A-01) has no sentence.
+ * Only A-03 adds that an approval after the merge does not count.
  */
 function incidentLine(rule, violations) {
   const atCommit = violations.some(({ kind, file }) => (kind === 'commit' || kind === 'register') && file !== null && RECORD_FILE.test(file));

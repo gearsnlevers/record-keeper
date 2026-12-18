@@ -34,16 +34,17 @@ TEXT = {
 }
 INTRO = 'The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.'
 # What resolves a violation (docs/audit-effects.md): one sentence for each place where the audit found a violation of the key.
-AT_COMMIT = ('A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, '
-             'and a revert that removes a record adds the violation P-01 (a record is never removed). '
-             'A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.')
+AT_COMMIT = ('A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert. '
+             'A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip. '
+             'A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own (P-01: a record is never removed).')
 AT_TIP = 'A violation found at the tip is not at a commit, so no note excuses it: it closes when the tip no longer has it.'
 # What a record that has no seal line at all at the tip is told as well (docs/audit-effects.md, "The sentence for a record with no seal").
 AT_TIP_FIRST_SEAL = ('A violation found at the tip is not at a commit, so no note excuses it. '
                      'A record that has never been sealed gets its first seal from `seal --adopt` in a pull request '
                      '([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); '
                      'the audit closes this issue when the seals are merged.')
-NO_EXIT = 'A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.'
+NO_EXIT = ('A violation that is not of a record cannot be excused by a note, and the kit has no other waiver for it: it is undone when the paths it concerns are, at the tip, as they were before that commit, so the only way out is to put the change back. '
+           'An approved pull request that makes the same change again brings the violation back, and a violation that has no path cannot be undone.')
 LATE_APPROVAL = 'An approval that comes after the merge does not count.'
 # The text that every incident had before the audit said where it found a violation, and the sentence about the first seal that went with it:
 # an open issue that has it is updated once, and a closed one is reopened with the new text.

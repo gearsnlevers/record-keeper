@@ -126,7 +126,7 @@ An `open` has no `number`; a `close` has no `title`; every other action has both
 
 ```
 <!-- record-keeper:incident 0012:P-02 -->
-The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, and a revert that removes a record adds the violation P-01 (a record is never removed). A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.
+The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert. A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip. A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own (P-01: a record is never removed).
 
 - 9f2c1d0b...: docs/decisions/0012-the-name.md: [P-02] is sealed and its text has changed
 ```
@@ -141,21 +141,21 @@ An issue whose first line is the marker, read up to the first line feed with one
 
 ### What resolves a violation
 
-The audit judges every commit against its first parent, on every run ([the audit](audit.md#what-it-judges)). A violation found **at a commit** is a property of that commit's change, so a later commit that undoes the change does not take it away. A violation found **at the tip** is a property of the tree as it is, so it goes when the tree no longer has it. A note excuses a violation of a record at a commit, and only that ([the audit](audit.md#what-a-note-excuses)). This is what each way does:
+The audit judges every commit against its first parent, on every run ([the audit](audit.md#what-it-judges)). A violation found **at a commit** is a property of that commit's change. It stays while the paths it concerns differ at the tip from what they were before the commit, and it is **undone** when they are as they were ([the revert](revert.md#what-undone-is)): then it is listed apart, it does not count, and an issue whose key has no violation that stands is closed. A violation found **at the tip** is a property of the tree as it is, so it goes when the tree no longer has it. A note excuses a violation of a record at a commit, and only that ([the audit](audit.md#what-a-note-excuses)). This is what each way does:
 
 | Where the audit found it | Closes the issue | Leaves it open | Adds a violation |
 | ------------------------ | ---------------- | -------------- | ---------------- |
-| **At a commit, in a record:** the kind is `commit` or `register` and the file is a record (every rule of a record, and A-03 for an act of a record) | a note in the `Known deviations` of the record, at the tip, that names the commit | a revert, an erratum, a seal or another repair of the tip, an approval that comes after the merge (A-03) | a revert that removes a record is P-01, and a note can excuse that only once the record is in the tip again |
+| **At a commit, in a record:** the kind is `commit` or `register` and the file is a record (every rule of a record, and A-03 for an act of a record) | a note in the `Known deviations` of the record, at the tip, that names the commit; the paths of the violation put back as they were before the commit (a revert that the check accepts) | a seal, an erratum or another repair of the tip, an approval that comes after the merge (A-03) | a revert that removes a record is P-01, and a note can excuse that only once the record is in the tip again |
 | **At the tip only:** the kind is `state` (P-04 to P-07, P-10, P-19) | the tip no longer has it; for a record with no seal, its first seal from `seal --adopt` | a note | a revert that removes a record is P-01, with a gap in the numbers and an index row for a record that does not exist |
-| **At a commit, not in a record:** the file is `null` or is not a record (A-03 for the settings, the owners, the pin, a workflow, the code, the files that agents read or the README of the folder; every rule S; the rules of the folder, V and T; P-08, P-09 and P-15) | nothing | a note, a revert, a repair of the settings or of the folder, an approval that comes after the merge (A-03) | a revert is judged like any commit: its act needs an approval of its own (A-03), and a change in the shared folder is P-08 again |
+| **At a commit, not in a record:** the file is `null` or is not a record (A-03 for the settings, the owners, the pin, a workflow, the code, the files that agents read or the README of the folder; every rule S; the rules of the folder, V and T; P-08, P-09 and P-15) | the paths of the violation put back as they were before the commit | a note, a repair of the settings or of the folder that does not put the paths back, an approval that comes after the merge (A-03) | a revert is judged like any commit: its act needs an approval of its own (A-03), and a change in the shared folder is P-08 again |
 | **The history:** the kind is `history` (A-01) | a start that is in the history | | |
 
-The run of the workflow starts at `--adopted` and gives no `--since`, so it does not find A-01. A violation at a commit that has no record has no way out in the audit: the issue stays open and the audit reports it on every run.
+The run of the workflow starts at `--adopted` and gives no `--since`, so it does not find A-01. A violation at a commit that has no record has one way out: the paths put back. No note excuses it and the kit has no other waiver, so until they are back the issue stays open and the audit reports it on every run. A violation that has no path (a violation of a rule that names a file that the commit did not change, when the commit changed nothing in the records folder) is never undone ([the revert](revert.md#the-paths-of-a-violation)).
 
 The line that follows the marker is the sentence `The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.`, which is true for every key, and then, after a space each, the sentence of every row of the table that the key has a violation in, in the order of the table. A key has the sentence of a row when one of its violations is in that row; the history has none.
 
 ```
-A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, and a revert that removes a record adds the violation P-01 (a record is never removed). A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.
+A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert. A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip. A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own (P-01: a record is never removed).
 ```
 
 ```
@@ -163,7 +163,7 @@ A violation found at the tip is not at a commit, so no note excuses it: it close
 ```
 
 ```
-A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.
+A violation that is not of a record cannot be excused by a note, and the kit has no other waiver for it: it is undone when the paths it concerns are, at the tip, as they were before that commit, so the only way out is to put the change back. An approved pull request that makes the same change again brings the violation back, and a violation that has no path cannot be undone.
 ```
 
 When the rule of the key is **A-03** and the key has a violation of the first or the third row, the line ends with one sentence more, because the audit leaves out the reviews that came after the merge ([evidence](#evidence---evidence-file)):

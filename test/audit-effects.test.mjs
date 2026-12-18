@@ -95,10 +95,10 @@ function planArguments(c) {
 /** The sentences of the line that follows the marker (docs/audit-effects.md, "What resolves a violation"), written out. */
 const SENTENCES = {
   intro: 'The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.',
-  atCommit: 'A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, and a revert that removes a record adds the violation P-01 (a record is never removed). A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.',
+  atCommit: 'A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert. A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip. A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own (P-01: a record is never removed).',
   atTip: 'A violation found at the tip is not at a commit, so no note excuses it: it closes when the tip no longer has it.',
   tipFirstSeal: 'A violation found at the tip is not at a commit, so no note excuses it. A record that has never been sealed gets its first seal from `seal --adopt` in a pull request ([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); the audit closes this issue when the seals are merged.',
-  noExit: 'A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.',
+  noExit: 'A violation that is not of a record cannot be excused by a note, and the kit has no other waiver for it: it is undone when the paths it concerns are, at the tip, as they were before that commit, so the only way out is to put the change back. An approved pull request that makes the same change again brings the violation back, and a violation that has no path cannot be undone.',
   lateApproval: 'An approval that comes after the merge does not count.',
 };
 
@@ -204,7 +204,7 @@ describe('the page and the code agree', () => {
     assert.match(fs.readFileSync(path.join(root, 'docs/install.md'), 'utf8'), /^## Adopting with records that already exist$/m, 'the section that the first seal links to is there');
   });
 
-  test('no text of the audit says that a revert, an erratum or a note resolves what it does not, or offers the three ways', () => {
+  test('no text of the audit says what is false now that a violation can be undone, or offers the three ways', () => {
     const texts = [...Object.values(SENTENCES), ...cases.filter((c) => c.expect.code === 0).flatMap((c) => c.expect.plan.issues.filter((a) => a.action !== 'close').map((a) => a.body.split('\n')[1]))];
     for (const text of texts) {
       assert.doesNotMatch(text, /To resolve it/);
@@ -212,8 +212,20 @@ describe('the page and the code agree', () => {
       assert.doesNotMatch(text, /add an erratum/);
       assert.doesNotMatch(text, /add a note to its/);
       assert.doesNotMatch(text, /three ways/);
+      assert.doesNotMatch(text, /a revert does not resolve it|a later commit does not take it away|stays while that commit is in the history|no way to close it/, 'a later commit can undo a violation');
     }
-    assert.doesNotMatch(page.split('### What resolves a violation')[1].split('### The log and the run record')[0], /To resolve it|revert the commit/);
+    assert.doesNotMatch(page.split('### What resolves a violation')[1].split('### The log and the run record')[0], /To resolve it|revert the commit|a revert does not resolve it|a later commit does not take it away|no way to close it/);
+  });
+
+  test('the words say what is true of each place: a record is undone or excused by a note, what is not of a record only by the undoing, and a seal or an erratum resolves nothing', () => {
+    const { atCommit, noExit, atTip } = SENTENCES;
+    assert.match(atCommit, /^A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert\. /);
+    assert.match(atCommit, /A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip\. /);
+    assert.match(atCommit, /A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own \(P-01: a record is never removed\)\.$/);
+    assert.match(noExit, /cannot be excused by a note, and the kit has no other waiver for it/);
+    assert.match(noExit, /so the only way out is to put the change back\. An approved pull request that makes the same change again brings the violation back, and a violation that has no path cannot be undone\.$/);
+    assert.doesNotMatch(noExit, /note that names|Known deviations/, 'no note is offered for a violation that is not of a record');
+    assert.doesNotMatch(atTip, /undone|revert/, 'a violation of the tip is not at a commit: nothing is undone');
   });
 
   test('the line that follows the marker has the sentence of every place where a violation of the key was found, and no other (the plans of every case)', () => {
