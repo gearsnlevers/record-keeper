@@ -320,6 +320,23 @@ history('h63-a-draft-is-not-the-change', 'The pull request has a draft of the er
         acts=[ac('m2', 'erratum', f'{D}/{name(2)}', 7, same=['b2'])])
 
 
+# ---- what a later commit does to a violation (docs/audit.md, "What this does not do"; docs/audit-effects.md, "What resolves a violation") ---------------------------
+# The audit judges every commit against its first parent, so a violation at a commit stays whatever is done after it. These histories show it for a revert, which is a commit like any other,
+# and for a seal that comes later; a violation of the tip, which no commit reported, closes when the tip is fixed. They show what the audit does today, not what it should do.
+SEVENTH_BARE = [rput(7, rec(7, 'accepted')), index(ROWS + [(7, 'accepted')])]
+SEVENTH_GONE = [drop(f'{D}/{name(7)}'), index(ROWS)]
+history('h64-the-revert-of-a-record-keeps-the-violation-and-adds-p-01', 'A push adds a record that says accepted and has no seal (P-06 at that commit), and a revert takes the file and its row away: the violation of the first commit stays, and the revert is P-01, because a record is never removed.',
+        [ROOT(), commit('c1', SEVENTH_BARE), commit('c2', SEVENTH_GONE)], frm='c0', judged=2, violations=[v('c1', 'P-06', name(7), 'no seal'), v('c2', 'P-01', name(7))])
+history('h65-the-revert-of-a-change-of-the-settings-keeps-the-violation', 'A settings file with an unknown setting is committed (S-05) and a revert takes the file away: the violation of the first commit stays.',
+        [ROOT(), commit('c1', [put(SETP, 'branches: [a]\n')]), commit('c2', [drop(SETP)])], frm='c0', judged=2,
+        violations=[v('c1', 'S-05', None, 'branches', line=1)], acts=[ac('c1', 'settings', SETP), ac('c2', 'settings', SETP)])
+history('h66-sealing-a-record-later-keeps-the-violation-at-its-commit', 'A push sets a record to accepted with no seal (P-06 at that commit) and a later commit seals it: the tip is clean, and the violation of the first commit stays.',
+        [ROOT(), commit('c1', [ACCEPTED_BARE, ROWS_3]), commit('c2', [rput(3, rec(3, 'accepted', True))])], frm='c0', judged=2,
+        violations=[v('c1', 'P-06', name(3), 'no seal')], acts=[ac('c2', 'accept', f'{D}/{name(3)}')])
+history('h67-a-violation-of-the-tip-closes-when-the-tip-is-fixed', 'A record that says accepted and has no seal is in the tree at the start (the tip reports it, as in h27) and the next commit seals it: nothing is reported.',
+        [commit('c0', dump({**W, f'{D}/{name(3)}': rec(3, 'accepted')})), commit('c1', [rput(3, rec(3, 'accepted', True)), ROWS_3])], frm='c0', judged=1, acts=[ac('c1', 'accept', f'{D}/{name(3)}')])
+
+
 def run():
     work = tempfile.mkdtemp(prefix='audit-cases-')
     out, failed = [], 0

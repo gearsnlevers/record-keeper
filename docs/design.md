@@ -135,7 +135,7 @@ When it finds a violation:
 - an entry in the incident log, appended to the file `incidents.jsonl` on the branch `record-keeper/log`. The branch is not the default branch, so writing to it is not a write to the default branch, and a ruleset forbids force pushes and deletion on it;
 - a failing status on the head commit of the default branch, so that it shows red until the violation is resolved.
 
-The ways to resolve one are the ones the protocol names: a revert, an erratum, or a `Known deviations` note. A note resolves only the violation of the commit it cites, so the next violation of the same record is reported again.
+A violation found at a commit is a property of that commit, and a later commit does not take it away: a revert does not resolve it, an erratum does not, and a revert that removes a record adds P-01. A `Known deviations` note that cites the commit excuses it, and only that violation, so the next violation of the same record is reported again. A violation of the tip closes when the tip is fixed. A violation at a commit that has no record (the settings, the pin, the workflow files, the code) has no way out in the audit, and the reaction of the table above, a pull request that reverts the offending change, is not built ([what resolves a violation](audit-effects.md#what-resolves-a-violation)).
 
 ## What the gates read
 

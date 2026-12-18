@@ -265,3 +265,56 @@ describe('the setting shared-changes', () => {
     assert.match(refused.stderr, /^[0-9a-f]{12}: docs\/decisions\/shared\/0001-shared\.md: \[P-08\] is in the shared folder, which this version does not check\naudit: 1 violation, 0 excused, 1 commit judged\n$/);
   });
 });
+
+// What the audit does today with a commit that comes after a violation (v1.4.0). It judges every commit against its first parent, again on every run, and it has no idea that one commit undoes
+// another: a revert is a commit like any other. These tests state that, so that a change of it is made on purpose: the audit of milestone M5 may judge an undone change differently
+// (docs/audit.md, "What this does not do"; docs/audit-effects.md, "What resolves a violation"). The histories are h64 to h67 of the fixtures.
+describe('what a later commit does to a violation: the audit of v1.4.0, which the audit of M5 may change', () => {
+  const judged = (id, head, { from = 'c0' } = {}) => {
+    const { repo, ids } = built.get(id);
+    const got = audit(repo, ids[head], { from: ids[from] });
+    return { got, ids, shape: got.violations.map((violation) => [labelOf(ids, violation.commit), violation.kind, violation.file, violation.rule, violation.detail]) };
+  };
+
+  test('the revert of a commit that added a record with no seal keeps the violation of that commit and adds P-01 at the revert (a record is never removed)', () => {
+    const before = judged('h64-the-revert-of-a-record-keeps-the-violation-and-adds-p-01', 'c1');
+    assert.deepEqual(before.shape, [['c1', 'commit', '0007-seventh.md', 'P-06', 'no seal']]);
+    const after = judged('h64-the-revert-of-a-record-keeps-the-violation-and-adds-p-01', 'c2');
+    assert.deepEqual(after.shape, [['c1', 'commit', '0007-seventh.md', 'P-06', 'no seal'], ['c2', 'commit', '0007-seventh.md', 'P-01', '']], 'the violation of the first commit stays, and the revert has one of its own');
+    assert.equal(after.got.excused.length, 0);
+  });
+
+  test('the revert of a change of the settings keeps the violation of the settings', () => {
+    assert.deepEqual(judged('h65-the-revert-of-a-change-of-the-settings-keeps-the-violation', 'c1').shape, [['c1', 'commit', null, 'S-05', 'branches']]);
+    assert.deepEqual(judged('h65-the-revert-of-a-change-of-the-settings-keeps-the-violation', 'c2').shape, [['c1', 'commit', null, 'S-05', 'branches']]);
+  });
+
+  test('a seal that comes later does not take away the violation at the commit that accepted the record with no seal', () => {
+    const accepted = judged('h66-sealing-a-record-later-keeps-the-violation-at-its-commit', 'c1');
+    const sealed = judged('h66-sealing-a-record-later-keeps-the-violation-at-its-commit', 'c2');
+    assert.deepEqual(accepted.shape, [['c1', 'commit', '0003-third.md', 'P-06', 'no seal']]);
+    assert.deepEqual(sealed.shape, accepted.shape, 'the tip has the seal, and the violation of the commit is the same');
+  });
+
+  test('a violation of the tip, which no commit reported, closes when the tip is fixed', () => {
+    const open = judged('h67-a-violation-of-the-tip-closes-when-the-tip-is-fixed', 'c0');
+    assert.deepEqual(open.shape, [['c0', 'state', '0003-third.md', 'P-06', 'no seal']]);
+    const fixed = judged('h67-a-violation-of-the-tip-closes-when-the-tip-is-fixed', 'c1');
+    assert.deepEqual(fixed.shape, []);
+    assert.equal(fixed.got.excused.length, 0);
+  });
+
+  test('only a note that names the commit takes the violation away (h47: the record is accepted with no seal, and a note cites that commit)', () => {
+    const { repo, ids } = built.get('h47-a-note-excuses-an-acceptance-without-a-seal');
+    const got = audit(repo, ids.c2, { from: ids.c0 });
+    assert.deepEqual(got.violations, []);
+    assert.deepEqual(got.excused.map((violation) => [labelOf(ids, violation.commit), violation.rule, violation.detail]), [['c1', 'P-06', 'no seal']]);
+  });
+
+  test('a note does not excuse a violation of the tip', () => {
+    const { repo, ids } = built.get('h46-a-note-cannot-excuse-the-state-of-the-tip');
+    const got = audit(repo, ids.c2, { from: ids.c0, since: ids.c1 });
+    assert.deepEqual(got.violations.map((violation) => [violation.kind, violation.rule]), [['state', 'P-19']]);
+    assert.equal(got.excused.length, 0);
+  });
+});

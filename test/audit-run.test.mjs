@@ -190,7 +190,8 @@ function github(c, ids, { issues = [], created = 1000, over } = {}) {
 }
 
 const NOW = (c) => () => Date.parse(c.now);
-const options = (c, work, server, extra = {}) => ({ repo: REPO, token: 'tok', api: server.url, cwd: work, now: NOW(c), timeout: 5000, pause: 0, ...extra });
+// `sleep` waits for nothing, so that a read that is asked again does not make a test slow; a test that looks at the waits gives its own.
+const options = (c, work, server, extra = {}) => ({ repo: REPO, token: 'tok', api: server.url, cwd: work, now: NOW(c), timeout: 5000, pause: 0, sleep: async () => {}, ...extra });
 
 /** What the program must ask of the API for a plan: one request per action, in the order of the plan. */
 function writesOf(plan) {
@@ -488,7 +489,7 @@ describe('the announcements', () => {
       return original(callback, ms, ...rest);
     };
     try {
-      await runAudit(options(s.c, s.work, s.server, { pause: undefined }));
+      await runAudit(options(s.c, s.work, s.server, { pause: undefined, sleep: undefined }));
     } finally {
       globalThis.setTimeout = original;
     }
@@ -989,17 +990,19 @@ describe('a connection that was reset', () => {
     };
   };
 
-  test('a read is made once more: the run goes on as if nothing had happened', async () => {
+  test('a read is asked again: the run goes on as if nothing had happened', async () => {
     const s = await scenario('b02-no-owner-approved');
     const got = await runAudit(options(s.c, s.work, s.server, { fetch: resetting((method) => method === 'GET') }));
     assert.equal(got.code, 1, got.stderr);
     assert.equal(got.stdout.split('\n')[0], 'opened -:A-03 #1001');
   });
 
-  test('a read that is reset twice ends the run', async () => {
+  test('a read that is reset at every attempt ends the run at the third', async () => {
     const s = await scenario('b01-the-author-is-an-owner');
-    const always = () => { throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) }); };
+    let calls = 0;
+    const always = () => { calls += 1; throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) }); };
     assert.deepEqual(await runAudit(options(s.c, s.work, s.server, { fetch: always })), { code: 2, stdout: '', stderr: 'Records audit could not run: GET /repos/o/r failed: read ECONNRESET\n' });
+    assert.equal(calls, 3);
   });
 
   test('a write is not repeated: it may have been received', async () => {
@@ -1025,6 +1028,253 @@ describe('a connection that was reset', () => {
     const dry = await scenario('b02-no-owner-approved');
     await runAudit(options(dry.c, dry.work, dry.server, { dryRun: true }));
     assert.equal(dry.server.requests.filter(({ path: route }) => route === `/repos/${REPO}`).length, 1, 'a dry run writes nothing and needs no fresh connection');
+  });
+});
+
+describe('a read that GitHub answers with 5xx is asked again, and a write never is (docs/audit-run.md)', () => {
+  const failure = (message) => ({ code: 2, stdout: '', stderr: `Records audit could not run: ${message}\n` });
+  const reset = () => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+  const REPO_URL = `/repos/${REPO}`;
+  const ISSUES = `/repos/${REPO}/issues`;
+  const PAGE = '<html><body><h1>Service Unavailable</h1></body></html>';
+  /** The answer of GitHub (or of a proxy in front of it) to a request that it cannot serve: a page of HTML, not JSON. */
+  const unavailable = (status) => new Response(PAGE, { status, headers: { 'content-type': 'text/html' } });
+  /** An answer that `Response` does not allow (a status outside 200 to 599), and that must not be read. */
+  const odd = (status) => ({ status, headers: new Headers(), body: null, json: async () => { throw new Error('this answer must not be read'); } });
+
+  /**
+   * A `fetch` and a `sleep` for one run. `script(method, target, nth)` is given the method, the path with its query and the number of times this
+   * request was made (this time included), and answers with a status (a page of HTML with it), a ready answer, `'reset'` (the connection was reset)
+   * or `'ok'`/`undefined` (the request goes on to the server that plays GitHub). `calls` lists every request, `waits` every wait.
+   */
+  const trying = (script) => {
+    const calls = [];
+    const waits = [];
+    const fetch = async (url, init) => {
+      const target = url.slice(new URL(url).origin.length);
+      const nth = calls.filter((call) => call.method === init.method && call.target === target).length + 1;
+      calls.push({ method: init.method, target, url, init });
+      const said = script(init.method, target, nth);
+      if (said === 'reset') throw reset();
+      if (said === undefined || said === 'ok') return globalThis.fetch(url, init);
+      return typeof said === 'number' ? unavailable(said) : said;
+    };
+    const sleep = async (ms) => { waits.push(ms); };
+    return { calls, waits, fetch, sleep, times: (method, target) => calls.filter((call) => call.method === method && call.target === target).length };
+  };
+  /** The script that answers the one request, in the order of its attempts, with `answers`; whatever comes after them goes on to the server. */
+  const on = (method, target, ...answers) => (asked, route, nth) => (asked === method && route === target ? answers[nth - 1] : undefined);
+  const dry = (s, t, extra = {}) => runAudit(options(s.c, s.work, s.server, { fetch: t.fetch, sleep: t.sleep, dryRun: true, ...extra }));
+  const live = (s, t, extra = {}) => runAudit(options(s.c, s.work, s.server, { fetch: t.fetch, sleep: t.sleep, ...extra }));
+
+  test('a 503 and then a 200: the run goes on, after one wait of a second', async () => {
+    const s = await scenario('b01-the-author-is-an-owner');
+    const t = trying(on('GET', REPO_URL, 503, 'ok'));
+    const got = await dry(s, t);
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(t.waits, [1000]);
+    assert.equal(t.times('GET', REPO_URL), 2);
+    assert.equal(s.server.requests.filter(({ path: route }) => route === REPO_URL).length, 1, 'the 503 never reached the server, the second attempt did');
+  });
+
+  test('a 502, a 503 and then a 200: two waits, a second and two seconds, and the run goes on', async () => {
+    const s = await scenario('b01-the-author-is-an-owner');
+    const t = trying(on('GET', REPO_URL, 502, 503, 'ok'));
+    const got = await dry(s, t);
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(t.waits, [1000, 2000]);
+    assert.equal(t.times('GET', REPO_URL), 3);
+  });
+
+  test('a 503 three times: the run ends with the status, after two waits and three requests, and asks for nothing else', async () => {
+    const s = await scenario('b01-the-author-is-an-owner');
+    const t = trying(on('GET', REPO_URL, 503, 503, 503, 'ok'));
+    assert.deepEqual(await dry(s, t), failure('GET /repos/o/r answered 503'));
+    assert.deepEqual(t.waits, [1000, 2000]);
+    assert.equal(t.calls.length, 3, 'three requests in all, and no fourth, and none for anything else');
+    assert.equal(s.server.requests.length, 0);
+  });
+
+  test('the status that is named is the one of the last answer', async () => {
+    const s = await scenario('b01-the-author-is-an-owner');
+    const t = trying(on('GET', REPO_URL, 500, 502, 504, 'ok'));
+    assert.deepEqual(await dry(s, t), failure('GET /repos/o/r answered 504'));
+    assert.deepEqual(t.waits, [1000, 2000]);
+  });
+
+  test('the whole range from 500 to 599 is asked again, one answer of each kind', async () => {
+    const s = await scenario('b01-the-author-is-an-owner');
+    for (const status of [500, 501, 502, 503, 504, 507, 511, 599]) {
+      const t = trying(on('GET', REPO_URL, status, 'ok'));
+      const got = await dry(s, t);
+      assert.equal(got.code, 0, `${status}: ${got.stderr}`);
+      assert.deepEqual(t.waits, [1000], String(status));
+      assert.equal(t.times('GET', REPO_URL), 2, String(status));
+    }
+  });
+
+  test('a status below 500 or above 599 is asked once, with no wait', async () => {
+    const s = await scenario('b01-the-author-is-an-owner');
+    for (const status of [400, 401, 403, 404, 405, 409, 410, 422, 429, 499]) {
+      const t = trying(on('GET', REPO_URL, status, 'ok'));
+      assert.deepEqual(await dry(s, t), failure(`GET /repos/o/r answered ${status}`), String(status));
+      assert.deepEqual(t.waits, [], String(status));
+      assert.equal(t.calls.length, 1, String(status));
+    }
+    const beyond = trying(on('GET', REPO_URL, odd(600), 'ok'));
+    assert.deepEqual(await dry(s, beyond), failure('GET /repos/o/r answered 600'));
+    assert.deepEqual(beyond.waits, []);
+    assert.equal(beyond.calls.length, 1);
+  });
+
+  test('a 403 that asks to wait, and a 429, are not asked again: only a 5xx and a reset are', async () => {
+    const s = await scenario('b01-the-author-is-an-owner');
+    const limit = new Response('{"message":"rate limit"}', { status: 403, headers: { 'content-type': 'application/json', 'retry-after': '1', 'x-ratelimit-remaining': '0' } });
+    const t = trying(on('GET', REPO_URL, limit, 'ok'));
+    assert.deepEqual(await dry(s, t), failure('GET /repos/o/r answered 403'));
+    assert.deepEqual(t.waits, []);
+    assert.equal(t.calls.length, 1);
+  });
+
+  test('a 404 that the call lists as an answer is not a failure, and a 503 before it is asked again (the lookup of an account)', async () => {
+    const s = await scenario('a01-pin', { spec: announceCases.find((c) => c.id === 'a01-pin'), over: (method, route) => (method === 'GET' && route === '/user/1002' ? { status: 404, body: { message: 'Not Found' } } : undefined) });
+    const t = trying(on('GET', '/user/1002', 503, 'ok'));
+    const got = await live(s, t);
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(t.waits, [1000]);
+    assert.equal(t.times('GET', '/user/1002'), 2);
+    assert.ok(writesOn(s.server)[0].body.body.includes('bob/1002 (no longer an account)'));
+  });
+
+  describe('a reset and an answer 5xx share one limit of three attempts', () => {
+    const reading = [
+      ['a reset, a 503 and then a 200', ['reset', 503, 'ok'], 3, [1000, 2000], null],
+      ['a 503, a reset and then a 200', [503, 'reset', 'ok'], 3, [1000, 2000], null],
+      ['two resets and then a 200', ['reset', 'reset', 'ok'], 3, [1000, 2000], null],
+      ['three resets', ['reset', 'reset', 'reset', 'ok'], 3, [1000, 2000], 'GET /repos/o/r failed: read ECONNRESET'],
+      ['a reset and two 503: the limit is shared, so there is no fourth attempt', ['reset', 503, 503, 'ok'], 3, [1000, 2000], 'GET /repos/o/r answered 503'],
+      ['two 503 and a reset: the last attempt is the one that is named', [503, 503, 'reset', 'ok'], 3, [1000, 2000], 'GET /repos/o/r failed: read ECONNRESET'],
+      ['two resets and a 503', ['reset', 'reset', 503, 'ok'], 3, [1000, 2000], 'GET /repos/o/r answered 503'],
+      ['a 503, a reset and a 503', [503, 'reset', 503, 'ok'], 3, [1000, 2000], 'GET /repos/o/r answered 503'],
+    ];
+    for (const [name, answers, calls, waits, message] of reading) {
+      test(name, async () => {
+        const s = await scenario('b01-the-author-is-an-owner');
+        const t = trying(on('GET', REPO_URL, ...answers));
+        const got = await dry(s, t);
+        if (message === null) assert.equal(got.code, 0, got.stderr);
+        else assert.deepEqual(got, failure(message));
+        assert.equal(t.times('GET', REPO_URL), calls);
+        assert.deepEqual(t.waits, waits);
+      });
+    }
+  });
+
+  test('a write that GitHub answers with 5xx is not made again: a second one could open a second issue', async () => {
+    for (const status of [500, 503, 599]) {
+      const s = await scenario('b02-no-owner-approved');
+      const t = trying(on('POST', ISSUES, status, status, status, status));
+      assert.deepEqual(await live(s, t), failure(`POST /repos/o/r/issues answered ${status}`), String(status));
+      assert.equal(t.times('POST', ISSUES), 1, String(status));
+      assert.deepEqual(t.waits, [], 'no wait: nothing is asked again');
+      assert.equal(writesOn(s.server).length, 0);
+    }
+  });
+
+  test('the write that announces an act is not made again either: a second one could announce it twice', async () => {
+    const s = await scenario('a01-pin', { spec: announceCases.find((c) => c.id === 'a01-pin') });
+    const t = trying(on('POST', ISSUES, 503, 503, 503, 503));
+    assert.deepEqual(await live(s, t), failure('POST /repos/o/r/issues answered 503'));
+    assert.equal(t.times('POST', ISSUES), 1);
+    assert.deepEqual(t.waits, []);
+  });
+
+  test('a PATCH that GitHub answers with 502 is not made again', async () => {
+    const c = byId('e05-the-body-differs');
+    const { repo, ids } = build(c, `patch-${(worlds += 1)}`);
+    const work = workdir(repo);
+    const fill = fillWith(ids);
+    const server = await serve(github(c, ids, { issues: JSON.parse(fill(JSON.stringify(c.issues))) }));
+    const plan = JSON.parse(fill(JSON.stringify(c.expect.plan)));
+    const patched = `${ISSUES}/${plan.issues.find((action) => action.action === 'update').number}`;
+    const t = trying(on('PATCH', patched, 502, 502, 502, 502));
+    assert.deepEqual(await runAudit(options(c, work, server, { fetch: t.fetch, sleep: t.sleep })), failure(`PATCH ${patched} answered 502`));
+    assert.equal(t.times('PATCH', patched), 1);
+    assert.deepEqual(t.waits, []);
+    assert.equal(writesOn(server).length, 0);
+  });
+
+  test('a 503 on the second page of a listing: the second page is asked again and the first is not', async () => {
+    const s = await scenario('b01-the-author-is-an-owner', {
+      over: (method, route, query, body, seen, origin) => (method === 'GET' && route === ISSUES
+        ? (query.get('page') === '2' ? { body: [] } : { body: [], headers: { link: `<${origin}${route}?page=2>; rel="next"` } }) : undefined),
+    });
+    const t = trying(on('GET', `${ISSUES}?page=2`, 503, 'ok'));
+    const got = await dry(s, t);
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(t.waits, [1000]);
+    assert.equal(t.times('GET', `${ISSUES}?page=2`), 2);
+    assert.equal(t.calls.filter(({ target }) => target.startsWith(`${ISSUES}?state=all`)).length, 1, 'the first page was asked once');
+  });
+
+  test('the answer of a 5xx is not read as JSON: a page of HTML is not "what the audit needs", and its body is let go', async () => {
+    const s = await scenario('b01-the-author-is-an-owner');
+    const seen = { cancelled: 0, read: 0 };
+    const spy = (status) => ({ status, headers: new Headers({ 'content-type': 'text/html' }), body: { cancel: async () => { seen.cancelled += 1; } }, json: async () => { seen.read += 1; throw new SyntaxError('Unexpected token <'); } });
+    const once = trying(on('GET', REPO_URL, spy(503), 'ok'));
+    const got = await dry(s, once);
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(seen, { cancelled: 1, read: 0 });
+    seen.cancelled = 0;
+    const always = trying(on('GET', REPO_URL, spy(503), spy(503), spy(503), 'ok'));
+    assert.deepEqual(await dry(s, always), failure('GET /repos/o/r answered 503'));
+    assert.equal(seen.read, 0, 'not read, not even the last one');
+    assert.equal(seen.cancelled, 2, 'the two that are asked again are let go');
+    const html = trying(on('GET', REPO_URL, 503, 503, 503, 'ok'));
+    assert.deepEqual(await dry(s, html), failure('GET /repos/o/r answered 503'));
+  });
+
+  test('an answer that has no body to let go is asked again all the same', async () => {
+    const s = await scenario('b01-the-author-is-an-owner');
+    const bare = { status: 503, headers: new Headers(), json: async () => { throw new Error('this answer must not be read'); } };
+    const t = trying(on('GET', REPO_URL, bare, 'ok'));
+    const got = await dry(s, t);
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(t.waits, [1000]);
+  });
+
+  test('every attempt is the same request: the same address, the token only for the API, no redirect followed', async () => {
+    const s = await scenario('b01-the-author-is-an-owner');
+    const t = trying(on('GET', REPO_URL, 502, 503, 'ok'));
+    await dry(s, t);
+    const attempts = t.calls.filter(({ target }) => target === REPO_URL);
+    assert.equal(attempts.length, 3);
+    for (const { url, init } of attempts) {
+      assert.equal(url, `${s.server.url}${REPO_URL}`);
+      assert.equal(init.method, 'GET');
+      assert.equal(init.redirect, 'error');
+      assert.equal(init.headers.Authorization, 'Bearer tok');
+      assert.equal(init.body, undefined);
+    }
+    for (const { url } of t.calls) assert.ok(url.startsWith(`${s.server.url}/`), url);
+  });
+
+  test('the one function that waits is the one of the run: it gets the pause of the announcements and the wait before a read is asked again', async () => {
+    const s = await scenario('d01', { spec: announceCases.find((c) => c.id === 'd01-two-commits-in-order') });
+    const t = trying(on('GET', REPO_URL, 503, 'ok'));
+    const got = await live(s, t, { pause: 250 });
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(t.waits, [1000, 250]);
+  });
+
+  test('a run that is given no function to wait with waits for real: a second', async () => {
+    const s = await scenario('b01-the-author-is-an-owner');
+    const t = trying(on('GET', REPO_URL, 503, 'ok'));
+    const started = Date.now();
+    const got = await runAudit(options(s.c, s.work, s.server, { fetch: t.fetch, dryRun: true, sleep: undefined }));
+    const took = Date.now() - started;
+    assert.equal(got.code, 0, got.stderr);
+    assert.ok(took >= 900, `${took} ms`);
   });
 });
 
@@ -1284,7 +1534,7 @@ describe('more details', () => {
     }
   });
 
-  test('a connection that was reset is tried again whatever the code that says so, and a timeout is not', async () => {
+  test('a connection that was reset is asked again whatever the code that says so, and a timeout is not', async () => {
     const error = (code) => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error(code), { code }) });
     for (const code of ['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET']) {
       const s = await scenario('b01-the-author-is-an-owner');
