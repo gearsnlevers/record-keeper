@@ -16,11 +16,18 @@ FULL_ID = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
 TIME = approval_ref.TIME
 BOT_LOGIN, BOT_TYPE = 'github-actions[bot]', 'Bot'
 MARKER_KEY = re.compile(r'(?:[0-9]{4}|other|-):[A-Z]-[0-9]{2}')
-INTRO = ('The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. '
-         'To resolve it: revert the commit, add an erratum to the record, or add a note to its Known deviations that names the commit.')
-FIRST_SEAL = ('A record that has never been sealed gets its first seal from `seal --adopt` in a pull request instead '
-              '([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); '
-              'the audit closes this issue when the seals are merged.')
+INTRO = 'The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.'
+# The sentences that docs/audit-effects.md ("What resolves a violation") gives for where the audit found a violation.
+AT_COMMIT = ('A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, '
+             'and a revert that removes a record adds the violation P-01 (a record is never removed). '
+             'A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.')
+AT_TIP = 'A violation found at the tip is not at a commit, so no note excuses it: it closes when the tip no longer has it.'
+AT_TIP_FIRST_SEAL = ('A violation found at the tip is not at a commit, so no note excuses it. '
+                     'A record that has never been sealed gets its first seal from `seal --adopt` in a pull request '
+                     '([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); '
+                     'the audit closes this issue when the seals are merged.')
+NO_EXIT = 'A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.'
+LATE_APPROVAL = 'An approval that comes after the merge does not count.'
 RESOLVED = 'No violation of this kind stands. Closed by the audit.'
 ORDER = {'open': 0, 'reopen': 1, 'update': 2, 'close': 3}
 EVENT = {'open': 'opened', 'reopen': 'reopened', 'update': 'changed', 'close': 'closed'}
@@ -142,6 +149,21 @@ def key_of(violation):
 def marker(key): return '<!-- record-keeper:incident %s -->' % key
 
 
+def incident_line(rule, violations):
+    """The line that follows the marker: the sentence of every place where the audit found a violation of the key, as the page says."""
+    in_record = lambda v: v['kind'] in ('commit', 'register') and v['file'] is not None and RECORD_FILE.match(v['file']) is not None
+    at_commit = any(in_record(v) for v in violations)
+    at_tip = any(v['kind'] == 'state' for v in violations)
+    not_record = any(v['kind'] in ('commit', 'register') and not in_record(v) for v in violations)
+    unsealed = all(v['kind'] == 'state' and v['rule'] == 'P-06' and v['detail'] == 'no seal' for v in violations)
+    parts = [INTRO]
+    if at_commit: parts.append(AT_COMMIT)
+    if at_tip: parts.append(AT_TIP_FIRST_SEAL if unsealed else AT_TIP)
+    if not_record: parts.append(NO_EXIT)
+    if rule == 'A-03' and (at_commit or not_record): parts.append(LATE_APPROVAL)
+    return ' '.join(parts)
+
+
 def issue_key(issue):
     user = issue['user']
     if user is None or user['type'] != BOT_TYPE or user['login'] != BOT_LOGIN: return None
@@ -186,8 +208,7 @@ def plan(repo, head_rev, adopted, from_, since, evidence, issues, now, texts):
         if k in by_key:
             label = 'other files' if subject == 'other' else 'the repository' if subject == '-' else subject
             title = 'Records: %s: [%s] %s' % (label, rule, texts[rule])
-            sealless = all(v['rule'] == 'P-06' and v['detail'] == 'no seal' for v in by_key[k])
-            body = marker(k) + '\n' + INTRO + (' ' + FIRST_SEAL if sealless else '') + '\n\n' + ''.join(line(v) for v in by_key[k])
+            body = marker(k) + '\n' + incident_line(rule, by_key[k]) + '\n\n' + ''.join(line(v) for v in by_key[k])
             if not found: actions.append({'action': 'open', 'key': k, 'title': title, 'body': body})
             elif opened:
                 if opened[0]['title'] != title or opened[0]['body'] != body: actions.append({'action': 'update', 'key': k, 'number': opened[0]['number'], 'title': title, 'body': body})

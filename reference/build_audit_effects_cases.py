@@ -32,12 +32,26 @@ TEXT = {
     'V-08': 'has record numbers that are not 0001, 0002, 0003 and so on without a gap',
     'V-32': 'has an index row for a record that does not exist',
 }
-INTRO = ('The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. '
-         'To resolve it: revert the commit, add an erratum to the record, or add a note to its Known deviations that names the commit.')
-# What a record that has no seal line at all is told as well (docs/audit-effects.md, "The sentence for a record with no seal").
-FIRST_SEAL = ('A record that has never been sealed gets its first seal from `seal --adopt` in a pull request instead '
-              '([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); '
-              'the audit closes this issue when the seals are merged.')
+INTRO = 'The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.'
+# What resolves a violation (docs/audit-effects.md): one sentence for each place where the audit found a violation of the key.
+AT_COMMIT = ('A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, '
+             'and a revert that removes a record adds the violation P-01 (a record is never removed). '
+             'A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.')
+AT_TIP = 'A violation found at the tip is not at a commit, so no note excuses it: it closes when the tip no longer has it.'
+# What a record that has no seal line at all at the tip is told as well (docs/audit-effects.md, "The sentence for a record with no seal").
+AT_TIP_FIRST_SEAL = ('A violation found at the tip is not at a commit, so no note excuses it. '
+                     'A record that has never been sealed gets its first seal from `seal --adopt` in a pull request '
+                     '([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); '
+                     'the audit closes this issue when the seals are merged.')
+NO_EXIT = 'A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.'
+LATE_APPROVAL = 'An approval that comes after the merge does not count.'
+# The text that every incident had before the audit said where it found a violation, and the sentence about the first seal that went with it:
+# an open issue that has it is updated once, and a closed one is reopened with the new text.
+OLD_INTRO = ('The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. '
+             'To resolve it: revert the commit, add an erratum to the record, or add a note to its Known deviations that names the commit.')
+OLD_FIRST_SEAL = ('A record that has never been sealed gets its first seal from `seal --adopt` in a pull request instead '
+                  '([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); '
+                  'the audit closes this issue when the seals are merged.')
 RESOLVED = 'No violation of this kind stands. Closed by the audit.'
 
 
@@ -100,8 +114,18 @@ def labels(value, ids):
 # ---- the expected plan, written with the words of the page ------------------------------------------------------------------------------
 def mark(key): return f'<!-- record-keeper:incident {key} -->'
 def vline(place, where, rule, detail=''): return f'- {place}: {where}: [{rule}] {TEXT[rule]}' + (f' ({detail})' if detail else '') + '\n'
-def sealless(violations): return len(violations) > 0 and all(v['rule'] == 'P-06' and v['detail'] == 'no seal' for v in violations)
-def body(key, *lines, first_seal=False): return mark(key) + '\n' + INTRO + (' ' + FIRST_SEAL if first_seal else '') + '\n\n' + ''.join(lines)
+def in_record(v): return v['kind'] in ('commit', 'register') and v['file'] is not None and re.match(r'^[0-9]{4}-', v['file']) is not None
+def unsealed(violations): return len(violations) > 0 and all(v['kind'] == 'state' and v['rule'] == 'P-06' and v['detail'] == 'no seal' for v in violations)
+def says(rule, violations):
+    """The line that follows the marker, written from the page: the sentence of every place where the audit found a violation of the key."""
+    out = [INTRO]
+    if any(in_record(v) for v in violations): out.append(AT_COMMIT)
+    if any(v['kind'] == 'state' for v in violations): out.append(AT_TIP_FIRST_SEAL if unsealed(violations) else AT_TIP)
+    if any(v['kind'] in ('commit', 'register') and not in_record(v) for v in violations): out.append(NO_EXIT)
+    if rule == 'A-03' and any(v['kind'] in ('commit', 'register') for v in violations): out.append(LATE_APPROVAL)
+    return ' '.join(out)
+def body(key, violations, *lines): return mark(key) + '\n' + says(key.split(':')[1], violations) + '\n\n' + ''.join(lines)
+def old_body(key, *lines, first_seal=False): return mark(key) + '\n' + OLD_INTRO + (' ' + OLD_FIRST_SEAL if first_seal else '') + '\n\n' + ''.join(lines)
 def label_of(key):
     subject = key.split(':')[0]
     return 'the repository' if subject == '-' else 'other files' if subject == 'other' else subject
@@ -120,11 +144,11 @@ def key_of(v):
 
 def OPEN(violations, head=None, key=None, lines=None):
     key = key or key_of(violations[0])
-    b = body(key, *(lines if lines is not None else [line_of(v, head=head) for v in violations]), first_seal=sealless(violations))
+    b = body(key, violations, *(lines if lines is not None else [line_of(v, head=head) for v in violations]))
     return ({'action': 'open', 'key': key, 'title': title(key), 'body': b}, {'at': NOW, 'event': 'opened', 'key': key, 'violations': [{k: v for k, v in x.items() if k != 'line'} for x in violations]})
 def WITH_NUMBER(action, event, number, violations, head=None, key=None):
     key = key or key_of(violations[0])
-    b = body(key, *[line_of(v, head=head) for v in violations], first_seal=sealless(violations))
+    b = body(key, violations, *[line_of(v, head=head) for v in violations])
     return ({'action': action, 'key': key, 'number': number, 'title': title(key), 'body': b}, {'at': NOW, 'event': event, 'key': key, 'violations': violations})
 def REOPEN(number, violations, **kw): return WITH_NUMBER('reopen', 'reopened', number, violations, **kw)
 def UPDATE(number, violations, **kw): return WITH_NUMBER('update', 'changed', number, violations, **kw)
@@ -142,7 +166,7 @@ def PLAN(head, frm, judged, violations, acts=(), excused=0):
 def issue(number, key, state='open', text=None, ttl=None, login='github-actions[bot]', kind='Bot', violations=None, head=None):
     """An issue of the repository as GitHub returns it; by default the very issue the audit would write for the violations."""
     if text is None:
-        text = body(key, *[line_of(v, head=head) for v in violations], first_seal=sealless(violations)) if violations is not None else mark(key) + '\n' + 'old text\n'
+        text = body(key, violations, *[line_of(v, head=head) for v in violations]) if violations is not None else mark(key) + '\n' + 'old text\n'
     return {'number': number, 'state': state, 'title': title(key) if ttl is None else ttl, 'body': text, 'user': None if login is None else {'login': login, 'type': kind}}
 
 
@@ -376,9 +400,9 @@ tamper_case('e15-no-account', 'An issue of an account that is gone.', [issue(11,
 tamper_case('e16-pull-requests-are-not-issues', 'An entry with a pull_request key that carries the marker and the right text is a pull request, and does not count.',
             [{**issue(11, K02, violations=[V02]), 'pull_request': {}}, issue(12, K06, violations=[V06])], [OPEN([V02])])
 tamper_case('e17-a-carriage-return-after-the-marker', 'The editor of GitHub may have made the line ending CRLF: the marker is still read, and the body is written again with line feeds.',
-            [issue(11, K02, text=body(K02, line_of(V02)).replace(mark(K02) + '\n', mark(K02) + '\r\n', 1)), issue(12, K06, violations=[V06])], [UPDATE(11, [V02])])
+            [issue(11, K02, text=body(K02, [V02], line_of(V02)).replace(mark(K02) + '\n', mark(K02) + '\r\n', 1)), issue(12, K06, violations=[V06])], [UPDATE(11, [V02])])
 tamper_case('e18-the-marker-must-be-the-whole-line', 'A marker followed by a space is not the marker.', [issue(11, K02, text=mark(K02) + ' \nold\n'), issue(12, K06, violations=[V06])], [OPEN([V02])])
-tamper_case('e19-the-marker-must-be-the-first-line', 'A marker on the second line is not the marker.', [issue(11, K02, text='Look:\n' + body(K02, line_of(V02))), issue(12, K06, violations=[V06])], [OPEN([V02])])
+tamper_case('e19-the-marker-must-be-the-first-line', 'A marker on the second line is not the marker.', [issue(11, K02, text='Look:\n' + body(K02, [V02], line_of(V02))), issue(12, K06, violations=[V06])], [OPEN([V02])])
 tamper_case('e20-a-marker-that-is-not-a-key', 'A marker with text that is not a key of the audit.', [issue(11, K02, text='<!-- record-keeper:incident 0002:P-2 -->\nx\n'), issue(12, K06, violations=[V06])], [OPEN([V02])])
 tamper_case('e21-a-key-that-no-longer-stands-is-closed', 'An open issue of a key with no violation is closed with the resolved text; a closed one is left alone.',
             [issue(30, '0009:P-02'), issue(31, '0008:P-02', 'closed'), issue(12, K06, violations=[V06]), issue(11, K02, violations=[V02])], [CLOSE('0009:P-02', 30)])
@@ -406,9 +430,10 @@ case('e30-a-character-that-hides-text', 'A workflow with a right-to-left overrid
      plan=PLAN('@c1@', '@c0@', 1, 1, [OPEN([lv('@c1@', 'commit', None, 'P-15', '.github/workflows/x‮.yml')])]))
 
 
-# ---- the sentence for a record that has no seal line at all -------------------------------------------------------------------------------
+# ---- the sentence for a record that has no seal line at all, and what resolves a violation -------------------------------------------------
 # A record that says accepted and has no seal at the tip is the violation P-06 `no seal` (a repository that has installed the kit and has records from before): its issue
-# says where the answer is. The three ways out stay in the text. Every other key is written as before, and so is a key that has another detail of P-06 among its violations.
+# says where the answer is. The same detail at a commit is a violation that sealing the record later does not take away: its issue says that only a note does. A key that has
+# another detail of P-06 among its violations has no sentence about the first seal.
 UNSEALED = {**owned(), f'{D}/{name(3)}': rec(3, 'accepted')}   # the kit is adopted at c0, so that the whole audit run can be played from the history to the requests
 FIRST = [commit('c0', dump(UNSEALED)), commit('c1', [rput(7, rec(7)), index(ROWS + [(7, 'proposed')])])]
 NS3 = lv('@c1@', 'state', name(3), 'P-06', 'no seal')
@@ -420,21 +445,39 @@ case('e32-each-record-without-a-seal-has-its-own-issue-with-the-sentence', 'Thre
      [commit('c0', dump(UNSEALED2)), commit('c1', [rput(7, rec(7)), index(ROWS + [(7, 'proposed')])])], frm='c0', issues=[],
      plan=PLAN('@c1@', '@c0@', 1, 3, [OPEN([NS3], head='@c1@'), OPEN([NS8], head='@c1@'), OPEN([NS9], head='@c1@')]))
 K03 = '0003:P-06'
-case('e33-an-issue-of-the-earlier-text-is-updated-once', 'The open issue of the key has the text that every incident had before the sentence: it is updated with the sentence, and the title stays.',
-     FIRST, frm='c0', issues=[issue(11, K03, text=body(K03, line_of(NS3, head='@c1@')))], plan=PLAN('@c1@', '@c0@', 1, 1, [UPDATE(11, [NS3], head='@c1@')]))
+case('e33-an-issue-of-the-earlier-text-is-updated-once', 'The open issue of the key has the text that every incident had before the audit said where it found a violation (the three ways, and no sentence about the first seal): it is updated once, with the number and the title the same.',
+     FIRST, frm='c0', issues=[issue(11, K03, text=old_body(K03, line_of(NS3, head='@c1@')))], plan=PLAN('@c1@', '@c0@', 1, 1, [UPDATE(11, [NS3], head='@c1@')]))
 case('e34-an-issue-with-the-sentence-is-left-alone', 'The open issue of the key already has the text with the sentence: nothing is done, and the run still fails.',
      FIRST, frm='c0', issues=[issue(11, K03, violations=[NS3], head='@c1@')], plan=PLAN('@c1@', '@c0@', 1, 1, []))
-case('e35-a-closed-issue-is-reopened-with-the-sentence', 'A closed issue of the key is reopened with the text that has the sentence.',
-     FIRST, frm='c0', issues=[issue(11, K03, 'closed', text=body(K03, line_of(NS3, head='@c1@')))], plan=PLAN('@c1@', '@c0@', 1, 1, [REOPEN(11, [NS3], head='@c1@')]))
+case('e35-a-closed-issue-is-reopened-with-the-sentence', 'A closed issue of the key, with the earlier text and its sentence about the first seal, is reopened with the text that says where the audit found the violation.',
+     FIRST, frm='c0', issues=[issue(11, K03, 'closed', text=old_body(K03, line_of(NS3, head='@c1@'), first_seal=True))], plan=PLAN('@c1@', '@c0@', 1, 1, [REOPEN(11, [NS3], head='@c1@')]))
 case('e36-the-seals-are-merged-and-the-issue-is-closed', 'The record has its seal at the tip: no violation stands, and the open issue is closed with the resolved text.',
      [commit('c0', dump(UNSEALED)), commit('c1', [rput(3, rec(3, 'accepted', True)), index([(r[0], 'accepted') if r[0] == 3 else r for r in ROWS])])], frm='c0', issues=[issue(11, K03, violations=[NS3], head='@c1@')],
      plan=PLAN('@c1@', '@c0@', 1, 0, [CLOSE(K03, 11)]))
 LOST = [ROOT(), commit('c1', [rput(2, rec(2, 'accepted'))])]
-case('e37-a-record-that-lost-its-seal-in-a-change', 'A push removes the seal line of a sealed record. Its P-06 is a `no seal` too, and the line cannot tell it from a record that was never sealed: the key has the sentence, which says that it is for a record that never was, and the three ways stay in the text. The other key, P-02, has the text of every issue.',
+case('e37-a-record-that-lost-its-seal-in-a-change', 'A push removes the seal line of a sealed record. Its P-06 is a `no seal` too, but it is found at the commit and not at the tip: the key has the sentence for a commit (only a note excuses it), not the one about the first seal. So has the other key, P-02.',
      LOST, frm='c0', issues=[], plan=PLAN('@c1@', '@c0@', 1, 2, [OPEN([lv('@c1@', 'commit', name(2), 'P-02', 'line 6')]), OPEN([lv('@c1@', 'commit', name(2), 'P-06', 'no seal')])]))
 case('e38-a-key-that-has-another-detail-of-p-06-has-no-sentence', 'The seal of a record is broken by a push (`seal does not match`), and the next push removes the seal line (`no seal`): the key holds both, and a record that once had a seal is not told that it has never been sealed.',
      [ROOT(), commit('c1', [TAMPER]), commit('c2', [rput(2, rec(2, 'accepted'))])], frm='c0', issues=[],
      plan=PLAN('@c2@', '@c0@', 2, 3, [OPEN([V02]), OPEN([V06, lv('@c2@', 'commit', name(2), 'P-06', 'no seal')])]))
+
+ACCEPTED_BARE = rput(3, rec(3, 'accepted'))
+ROWS_3 = index([(r[0], 'accepted') if r[0] == 3 else r for r in ROWS])
+NB3 = lv('@c1@', 'commit', name(3), 'P-06', 'no seal')
+case('e39-sealing-a-record-later-does-not-close-the-violation-at-its-commit', 'A push sets a record to accepted with no seal (P-06 at that commit) and a later commit gives it its seal: the tip is clean, the violation at the first commit stays, and the open issue is left as it is (the opposite of e36, where the record was unsealed before the kit).',
+     [ROOT(), commit('c1', [ACCEPTED_BARE, ROWS_3]), commit('c2', [rput(3, rec(3, 'accepted', True))])], frm='c0', issues=[issue(11, K03, violations=[NB3])], plan=PLAN('@c2@', '@c0@', 2, 1, []))
+def dev(n, case, reason='A one-off.', date='2026-11-08'): return [f'### Deviation {n}', '', f'- date: {date}', f'- case: {case}', f'- reason: {reason}']
+def txt(entries): return '\n\n'.join('\n'.join(e) for e in entries)
+case('e42-a-note-does-not-close-a-violation-of-the-tip', 'The record with no seal at the start (as in e31) gets a note that cites the commit after the start: the note is judged as a note and the record still has no seal at the tip, so the violation stands, nothing is excused and the open issue is left as it is. Only the seal closes it (e36).',
+     [commit('c0', dump(UNSEALED)), commit('c1', [rput(7, rec(7)), index(ROWS + [(7, 'proposed')])]), commit('c2', [rput(3, rec(3, 'accepted', deviations=txt([dev(1, 'commit @c1@')]))), index([(r[0], 'accepted') if r[0] == 3 else r for r in ROWS + [(7, 'proposed')]])])],
+     frm='c0', issues=[issue(11, K03, violations=[NS3], head='@c2@')], plan=PLAN('@c2@', '@c0@', 2, 1, []))
+OTHER3 = f'{D}/{name(3, "other")}'
+RENAMED_ROWS = [(n, s_, 'other') if n == 3 else (n, s_) for n, s_ in ROWS]
+case('e40-a-number-comes-back-under-another-name', 'Record 3 is deleted (P-01 of a record, and the gap in the numbers, which has no record) and a record 3 with another name is added (A-02 of the register, at the commit that adds it): three keys, the first with the sentence for a violation that is not of a record, the other two with the one for a commit.',
+     [ROOT(), commit('c1', DEL3), commit('c2', [put(OTHER3, rec(3)), index(RENAMED_ROWS)])], frm='c0', issues=[],
+     plan=PLAN('@c2@', '@c0@', 2, 3, [OPEN([lv('@c1@', 'commit', None, 'V-08')]), OPEN([lv('@c2@', 'register', name(3, 'other'), 'A-02', f'0003: {name(3)} -> {name(3, "other")}')]), OPEN([lv('@c1@', 'commit', name(3), 'P-01')])]))
+tamper_case('e41-an-open-issue-of-the-earlier-text-is-updated-once', 'An open issue of a violation at a commit has the text that every incident had before the audit said where it found a violation: it is updated once, and the other issue, which has the new text, is left alone.',
+            [issue(11, K02, text=old_body(K02, line_of(V02))), issue(12, K06, violations=[V06])], [UPDATE(11, [V02])])
 
 
 # ---- group k: an approval that is carried (approval-covers: change, docs/approvals.md) ---------------------------------------------------------

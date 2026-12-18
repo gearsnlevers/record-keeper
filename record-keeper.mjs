@@ -2038,11 +2038,21 @@ const BOT_LOGIN = 'github-actions[bot]';
 const BOT_TYPE = 'Bot';
 const INCIDENT_KEY = '(?:[0-9]{4}|other|-):[A-Z]-[0-9]{2}';
 const INCIDENT_MARKER = new RegExp(`^<!-- record-keeper:incident (${INCIDENT_KEY}) -->$`);
-const INCIDENT_INTRO = 'The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. '
-  + 'To resolve it: revert the commit, add an erratum to the record, or add a note to its Known deviations that names the commit.';
-// For a record that says it is accepted and has no seal line at all: none of the three ways is its answer, its first seal is (docs/install.md, adopting with records that already exist).
-const INCIDENT_FIRST_SEAL = 'A record that has never been sealed gets its first seal from `seal --adopt` in a pull request instead '
+// What the line that says what the issue is says about a way out depends on where the audit found each violation (docs/audit-effects.md, "What resolves a violation").
+const INCIDENT_INTRO = 'The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.';
+// At a commit of a record (or of the register): the commit is judged again every night against its first parent, so only a note excuses it.
+const INCIDENT_AT_COMMIT = 'A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, '
+  + 'and a revert that removes a record adds the violation P-01 (a record is never removed). '
+  + 'A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.';
+// At the tip only: no commit reported it, a note excuses nothing, and it is gone when the tip no longer has it.
+const INCIDENT_AT_TIP = 'A violation found at the tip is not at a commit, so no note excuses it';
+const INCIDENT_AT_TIP_CLOSES = `${INCIDENT_AT_TIP}: it closes when the tip no longer has it.`;
+// For a record that says it is accepted and has no seal line at all at the tip: its first seal is the answer (docs/install.md, adopting with records that already exist).
+const INCIDENT_AT_TIP_FIRST_SEAL = `${INCIDENT_AT_TIP}. A record that has never been sealed gets its first seal from \`seal --adopt\` in a pull request `
   + '([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); the audit closes this issue when the seals are merged.';
+// At a commit, and not of a record (the settings, the pin, a workflow, the code, the folder or the index): no note can hold the excuse.
+const INCIDENT_NO_EXIT = 'A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.';
+const INCIDENT_LATE_APPROVAL = 'An approval that comes after the merge does not count.';
 const INCIDENT_RESOLVED = 'No violation of this kind stands. Closed by the audit.';
 const marker = (key) => `<!-- record-keeper:incident ${key} -->`;
 
@@ -2064,6 +2074,21 @@ const detailOf = ({ rule, detail }) => (rule.startsWith('V-') ? '' : detail);
 
 /** Where a violation is, as `audit` prints it. */
 const placeOf = ({ rule, file, line }, folder) => (rule.startsWith('S-') ? `${SETTINGS_PATH}${line ? `:${line}` : ''}` : file === null ? folder : `${folder}/${file}`);
+
+/**
+ * The line of an incident that says what the issue is, and what resolves the violations of its key (docs/audit-effects.md, "What resolves a violation"):
+ * it follows from where the audit found each violation. At a commit of a record only a note excuses it; at the tip only, it closes when the tip is fixed
+ * and no note excuses it; at a commit with no record file nothing resolves it; the history (A-01) has no sentence. Only A-03 adds that an approval after the merge does not count.
+ */
+function incidentLine(rule, violations) {
+  const atCommit = violations.some(({ kind, file }) => (kind === 'commit' || kind === 'register') && file !== null && RECORD_FILE.test(file));
+  const atTip = violations.some(({ kind }) => kind === 'state');
+  const noExit = violations.some(({ kind, file }) => (kind === 'commit' || kind === 'register') && (file === null || !RECORD_FILE.test(file)));
+  // Every violation is the tip of a record that says it is accepted and has no seal line at all (P-06, `no seal`): its first seal is the answer. At a commit the same words are a violation that stays.
+  const unsealed = violations.every(({ kind, rule: ruleOf, detail }) => kind === 'state' && ruleOf === 'P-06' && detail === 'no seal');
+  return [INCIDENT_INTRO, ...(atCommit ? [INCIDENT_AT_COMMIT] : []), ...(atTip ? [unsealed ? INCIDENT_AT_TIP_FIRST_SEAL : INCIDENT_AT_TIP_CLOSES] : []),
+    ...(noExit ? [INCIDENT_NO_EXIT] : []), ...(rule === 'A-03' && (atCommit || noExit) ? [INCIDENT_LATE_APPROVAL] : [])].join(' ');
+}
 
 /**
  * What to do with the incident issues, the log and the record of the run, from the result of `audit`, the issues of the repository
@@ -2104,9 +2129,7 @@ export function planAudit(result, issues, now) {
     }
     const [subject, rule] = key.split(':');
     const title = `Records: ${subject === '-' ? 'the repository' : subject === 'other' ? 'other files' : subject}: [${rule}] ${ruleText(rule)}`;
-    // The sentence is for a key whose every violation is a record with no seal (P-06, `no seal`); the intro stays whole, for a record that lost its seal in a change is still reverted or corrected.
-    const unsealed = violations.every(({ rule, detail }) => rule === 'P-06' && detail === 'no seal');
-    const text = `${marker(key)}\n${INCIDENT_INTRO}${unsealed ? ` ${INCIDENT_FIRST_SEAL}` : ''}\n\n${violations.map(line).join('')}`;
+    const text = `${marker(key)}\n${incidentLine(rule, violations)}\n\n${violations.map(line).join('')}`;
     if (found.length === 0) act('open', key, undefined, title, text, {}, violations);
     else if (open.length === 0) act('reopen', key, found[0].number, title, text, {}, violations);
     else {
