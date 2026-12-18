@@ -79,7 +79,7 @@ Each row is a trial: a change made to a scratch repository, the audit of v1.4.0,
 
 - **It is listed as undone, and not counted.** The result of `audit --json` has a list `undone` after `excused`, and every violation of the three lists has `paths`. The status of the run, the exit status and the field `failed` of `audit-plan` count the standing violations only: `audit: 0 violations` is exit status 0 even when undone violations are listed.
 - **The count line** says `audit: N violations, M excused, U undone, K commits judged` (with the singular forms as now) when `U` is above 0, and is the line of v1.4.0 byte for byte when it is 0. The run record `last-run.json` has the key `undone` only when it is above 0, for the same reason.
-- **An incident closes** when no violation of its key stands: every one is undone, excused or gone. The plan closes it as it does today, with the text of a resolved issue ([the plan](audit-effects.md#what-the-plan-says-about-each-key)); tried with the audit of v1.4.0 and the violations left out of the list, the plan says `close` for both keys of the example and `failed` is false. The body of an open issue lists the violations that stand, as now.
+- **An incident closes** when no violation of its key stands: every one is undone, excused or gone. The plan closes it as it does today, with the text of a resolved issue ([the plan](audit-effects.md#what-the-plan-says-about-each-key)); tried with the audit of v1.4.0 and the violations left out of the list, the plan says `close` for both keys of an edited record (`0003:P-02` and `0003:P-06`) and `failed` is false. The body of an open issue lists the violations that stand, as now.
 - **The log** keeps what happened. An entry that the plan writes for a key (`opened`, `reopened`, `changed`, `closed`) has the key `undone`, after `violations`, exactly when the key has undone violations; each undone violation is written as the violations of the entry are.
 - **A tip problem is not hidden by an undone violation.** The audit does not repeat a problem of the tip that a commit already reported ([the audit](audit.md#what-it-judges)). The commit violations that count for that are the ones that are not undone: a problem that stands at the tip stands (inference: not tried).
 - **`announce-plan` must treat an undone act as unapproved.** The announcements skip an act of a commit that has a violation of A-03, standing or excused, so that an act that was not approved is not announced as approved. Slice 2 moves such a violation out of `violations`, and `planAnnouncements` reads `violations` and `excused` only. Tried with the code of v1.4.0 and an A-03 taken out of the list: `announce-plan` stops with `TypeError: Cannot read properties of null (reading 'number')` for an act that came with no pull request. For an act that came with a pull request and too few approvals it would announce an approval that was never given (inference). Slice 2 reads `undone` there too, and has a case for it.
@@ -420,12 +420,12 @@ Decided by the owner on 2026-12-18, and stated here as the design:
 
 1. **The audit learns `undone`,** after the words of the incident issue are fixed, and an undone violation no longer keeps the incident open. It is content-based: the state at the tip equals the state at the first parent, absent equals absent.
 2. **A revert pull request undoes only the violating paths,** restored to their state at the first parent of the violating commit; the other files of the commit are listed as left alone.
-3. **One revert pull request for each violating commit, newest first.**
-4. **Offered only when no later commit touched the same paths.**
-5. **A cap on how many are open at once, and scheduled and manual runs only,** no push trigger.
-6. **A conflict means "no revert possible",** never a half-built pull request.
-7. **Report mode first.** Slice 2 computes `undone`, slice 3 writes the plan into the incident issue; they ship together as one minor release, and the part that writes comes in a later one.
-8. **When no revert is possible, the line is `No revert pull request can be made: <the check's own reason>`,** and the exits that work stay.
+3. **One revert pull request for each violating commit, newest first,** offered only when no later commit touched the same paths.
+4. **A cap on how many are open at once, and scheduled and manual runs only,** no push trigger.
+5. **A conflict means "no revert possible",** never a half-built pull request.
+6. **Report mode first.** Slice 2 computes `undone`, slice 3 writes the plan into the incident issue; they ship together as one minor release, and the part that writes comes in a later one.
+7. **When no revert is possible, the line is `No revert pull request can be made: <the check's own reason>`,** and the exits that work stay (an erratum, a note). Nothing is opened: no draft pull request that can never merge.
+8. **The exits are equal.** If the change was meant, the plan says not to make the revert and to add a note that names the commit, and the next run drops the plan once the violation is excused. A revert is never the default.
 9. **Names:** the state `undone`, the command `revert-plan`, the feature `revert`, the term "revert pull request". Rejected for the state: reverted, cleared, resolved (the name of the resolver command).
 
 Made while writing this page, for you to decide:
@@ -438,3 +438,4 @@ Made while writing this page, for you to decide:
 6. **The line is written for each commit, after the violations, with the whole id,** and the count line and the run record change only when something is undone.
 7. **The narrower reading of `undone`** for a series of commits on one path, in which the middle one of three can stay stuck, against a reading that asks about the oldest commit of the run.
 8. **`applies-to` of record 0003** names this page and the program: both exist, and both are what the record constrains.
+9. **The reasons are a fixed list of four** (`refused`, `later-change`, `needs-the-bar`, `no-path`). The reasons that the study proposed, `not caused by one commit` and `conflicts with later changes`, are `no-path` and `later-change` here; `too many are open` is slice 4's.
