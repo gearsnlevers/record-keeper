@@ -76,7 +76,7 @@ Each act of the commit that is not met is a violation of the rule **A-03**, foun
 | `<h>h of 168h` | the owners all approve, and the last approval came less than seven days after `started` |
 | `no owners`, `no clock` | the bar cannot be met: the settings name no owner, or `started` is `null` |
 
-The wording of the last three is that of `check-pr`, which prints them for the same cause. A violation of **A-03** has the file of the act when the act is one of a record (`accept`, `erratum`, `deviation`, `amendment` of a record file), so a `Known deviations` note of that record that names the commit excuses it, as it excuses any violation of that record ([the audit](audit.md#what-a-note-excuses)). For an act of the settings, the pin, the workflow files or the code the file is `null`, and nothing excuses it but a revert.
+The wording of the last three is that of `check-pr`, which prints them for the same cause. A violation of **A-03** has the file of the act when the act is one of a record (`accept`, `erratum`, `deviation`, `amendment` of a record file), so a `Known deviations` note of that record that names the commit excuses it, as it excuses any violation of that record ([the audit](audit.md#what-a-note-excuses)). For an act of the settings, the pin, the workflow files or the code the file is `null`, and nothing resolves it: a note belongs to a record, a revert does not take a violation away, and an approval that comes after the merge does not count ([what resolves a violation](#what-resolves-a-violation)).
 
 ## The plan: `audit-plan`
 
@@ -126,26 +126,61 @@ An `open` has no `number`; a `close` has no `title`; every other action has both
 
 ```
 <!-- record-keeper:incident 0012:P-02 -->
-The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. To resolve it: revert the commit, add an erratum to the record, or add a note to its Known deviations that names the commit.
+The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, and a revert that removes a record adds the violation P-01 (a record is never removed). A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.
 
 - 9f2c1d0b...: docs/decisions/0012-the-name.md: [P-02] is sealed and its text has changed
 ```
 
 A violation line is `- <place>: <where>: [<rule>] <what>`, and ` (<detail>)` when there is one, as `audit` prints it, except that `<place>` is the whole commit id, `the tip <id of the head>` for a violation of the state, and `the history` for a rewritten one. A violation of the settings has the settings path (and `:<line>` when it has one) as `<where>`, a violation with no file the records folder, and any other the path of the file in it. The full id is there so that GitHub links it.
 
-The three ways to resolve it that the body names are those of the protocol. None of them is the answer for a repository that adopted the kit with records that already existed and has not sealed them yet: each such record gets an issue with the violation `P-06 ... (no seal)`, and what resolves them all is the pull request that seals the records. The next run then closes the issues ([the tip of the audit](audit.md#what-it-judges), [adopting with records that already exist](install.md#adopting-with-records-that-already-exist)).
-
-**The sentence for a record with no seal.** When **every** violation of a key is `P-06` with the detail `no seal` (a record that says `accepted` or `superseded by NNNN` and has no `seal:` line), the line that says what the issue is has one sentence more, after a space, so that the body keeps the shape above: the marker, that line, an empty line, the violations. It says where the answer is:
-
-```
-A record that has never been sealed gets its first seal from `seal --adopt` in a pull request instead ([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); the audit closes this issue when the seals are merged.
-```
-
-The three ways stay in the line, and the sentence says "instead" only of a record that never had a seal: the detail `no seal` is also what a record that **lost** its seal line in a change has, and the audit cannot tell the two apart, so that record is still reverted or corrected. A key that holds another detail of `P-06` among its violations (`seal does not match`, `unknown generation gN`) is a record that had a seal, and its body has no sentence; so has every key of another rule. The marker, which is how the audit finds its issues, is the same line as before. An issue that an earlier release wrote for such a key has the text without the sentence, so the first run after an update that brings this text updates it, once (the table above: an open issue whose body differs).
+The line that says what the issue is says what resolves the violations of the key, and what does not, and that depends on where the audit found each of them ([what resolves a violation](#what-resolves-a-violation)).
 
 A **resolved** issue has the marker, a line feed, and `No violation of this kind stands. Closed by the audit.` and a line feed. A **duplicate** has the marker, a line feed, and `Duplicate of #<number>.` and a line feed.
 
 An issue whose first line is the marker, read up to the first line feed with one carriage return before it taken off, belongs to the key; GitHub keeps the line endings that were written.
+
+### What resolves a violation
+
+The audit judges every commit against its first parent, on every run ([the audit](audit.md#what-it-judges)). A violation found **at a commit** is a property of that commit's change, so a later commit that undoes the change does not take it away. A violation found **at the tip** is a property of the tree as it is, so it goes when the tree no longer has it. A note excuses a violation of a record at a commit, and only that ([the audit](audit.md#what-a-note-excuses)). This is what each way does:
+
+| Where the audit found it | Closes the issue | Leaves it open | Adds a violation |
+| ------------------------ | ---------------- | -------------- | ---------------- |
+| **At a commit, in a record:** the kind is `commit` or `register` and the file is a record (every rule of a record, and A-03 for an act of a record) | a note in the `Known deviations` of the record, at the tip, that names the commit | a revert, an erratum, a seal or another repair of the tip, an approval that comes after the merge (A-03) | a revert that removes a record is P-01, and a note can excuse that only once the record is in the tip again |
+| **At the tip only:** the kind is `state` (P-04 to P-07, P-10, P-19) | the tip no longer has it; for a record with no seal, its first seal from `seal --adopt` | a note | a revert that removes a record is P-01, with a gap in the numbers and an index row for a record that does not exist |
+| **At a commit, not in a record:** the file is `null` or is not a record (A-03 for the settings, the owners, the pin, a workflow, the code, the files that agents read or the README of the folder; every rule S; the rules of the folder, V and T; P-08, P-09 and P-15) | nothing | a note, a revert, a repair of the settings or of the folder, an approval that comes after the merge (A-03) | a revert is judged like any commit: its act needs an approval of its own (A-03), and a change in the shared folder is P-08 again |
+| **The history:** the kind is `history` (A-01) | a start that is in the history | | |
+
+The run of the workflow starts at `--adopted` and gives no `--since`, so it does not find A-01. A violation at a commit that has no record has no way out in the audit: the issue stays open and the audit reports it on every run.
+
+The line that follows the marker is the sentence `The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.`, which is true for every key, and then, after a space each, the sentence of every row of the table that the key has a violation in, in the order of the table. A key has the sentence of a row when one of its violations is in that row; the history has none.
+
+```
+A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, and a revert that removes a record adds the violation P-01 (a record is never removed). A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.
+```
+
+```
+A violation found at the tip is not at a commit, so no note excuses it: it closes when the tip no longer has it.
+```
+
+```
+A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.
+```
+
+When the rule of the key is **A-03** and the key has a violation of the first or the third row, the line ends with one sentence more, because the audit leaves out the reviews that came after the merge ([evidence](#evidence---evidence-file)):
+
+```
+An approval that comes after the merge does not count.
+```
+
+**The sentence for a record with no seal.** When **every** violation of a key is `P-06` with the detail `no seal` found at the tip (a record that says `accepted` or `superseded by NNNN` and has no `seal:` line, and that no commit of the history reported: it was in the tree when the kit was adopted), the sentence of the second row says where the answer is, in place of the one above:
+
+```
+A violation found at the tip is not at a commit, so no note excuses it. A record that has never been sealed gets its first seal from `seal --adopt` in a pull request ([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); the audit closes this issue when the seals are merged.
+```
+
+The same detail at a commit, a record that was accepted with no seal or that lost its seal line in a change, is in the first row: sealing it later does not take the violation at that commit away, and a note that names the commit does. A key that holds another detail of `P-06` among its violations (`seal does not match`, `unknown generation gN`) has no sentence for a record with no seal, and so has every key of another rule.
+
+An open issue whose body differs from the text that the audit would write now is updated by the next run, once (the table of [what the plan says about each key](#what-the-plan-says-about-each-key)). The update writes the body; the title, the number and the labels of the issue stay.
 
 ### The log and the run record
 
@@ -161,6 +196,7 @@ For each action in the plan the `log` has one entry, in the same order: `{"at": 
 - **It does not read a pull request that is not merged.** Evidence is only for what reached the branch.
 - **It does not know whether the bot is the author of an issue.** It believes the fields of the issues file. That the file is GitHub's answer is the program's to see to.
 - **It does not remember anything.** Every run plans from the whole history and the issues as they are; the log and the last-run record are written, never read.
+- **It does not know that a commit undoes another.** A revert is a commit like any other, and the plan keeps the violations of the commit it reverts ([what resolves a violation](#what-resolves-a-violation)).
 
 ## Choices in this draft for you to decide
 
@@ -173,6 +209,7 @@ For each action in the plan the `log` has one entry, in the same order: `{"at": 
 7. **The files that are not records share an issue for each rule,** whatever their names, so that a marker never holds a name that could break out of the comment.
 8. **The verdict is a field, not the exit status,** so that the program can always carry out the plan.
 9. **Only `github-actions[bot]` is trusted** as the author. A deployment that uses an app of its own would need a setting; none exists yet.
+10. **The line says what resolves the violations of the key by where the audit found them, not the three ways of the protocol.** A violation at a commit is a property of that commit, so a later commit does not take it away: a revert and an erratum were offered as ways out and are not, and a revert that removes a record adds P-01. The text says what the audit does: a note excuses a violation of a record at a commit, the tip closes when it is fixed, and a violation with no record has no way out. The alternative, to keep the three ways in the text, tells a person to do what makes it worse.
 
 ## The fixtures
 
