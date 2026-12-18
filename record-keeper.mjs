@@ -686,6 +686,7 @@ export function emptyCommit() {
     empty: true,
     attributeFiles: false,
     kind: () => undefined,
+    state: () => undefined,
     children: () => [],
     prefetch: () => {},
     leaves: () => new Map(),
@@ -711,7 +712,7 @@ export function openCommit(repo, rev) {
     const slash = entryPath.lastIndexOf('/');
     const parent = slash < 0 ? '' : entryPath.slice(0, slash);
     const name = entryPath.slice(slash + 1);
-    entries.set(entryPath, { kind, id: match[2] });
+    entries.set(entryPath, { kind, id: match[2], mode: match[1] });
     byParent.set(parent, [...(byParent.get(parent) ?? []), { name, kind, id: match[2] }]);
     if (name === '.gitattributes') attributeFiles = true;
   }
@@ -724,6 +725,8 @@ export function openCommit(repo, rev) {
     commit,
     attributeFiles,
     kind: (entryPath) => entries.get(entryPath)?.kind,
+    /** What git holds for a path: its mode and object id (a folder has its tree), or undefined when the path is absent (docs/revert.md, "What `undone` is"). */
+    state: (entryPath) => (entries.has(entryPath) ? `${entries.get(entryPath).mode} ${entries.get(entryPath).id}` : undefined),
     children: (dir) => byParent.get(dir) ?? [],
     prefetch: fetch,
     /** Every entry that is not a directory: Map path -> 'kind id'. */
@@ -1694,11 +1697,33 @@ function refuseShallow(repo) {
   }
 }
 
+/** The paths in which a commit differs from its first parent (the net change of a merge commit), sorted by bytes. */
+function changedPaths(base, commit) {
+  const before = base.leaves();
+  const after = commit.leaves();
+  return [...new Set([...before.keys(), ...after.keys()])].filter((entryPath) => before.get(entryPath) !== after.get(entryPath)).sort(byBytes);
+}
+
+/**
+ * The paths that a problem of a commit concerns, from what the audit knows and never from its detail (docs/revert.md, "The paths of a violation"), sorted by bytes.
+ * `changed` is the paths that the commit changed against its first parent and `folder` the records folder of that first parent. P-15 has the workflow file that it
+ * names and T-03 the paths of the commit under the other folder; any other rule has its file when the commit changed it, and otherwise every path that the commit
+ * changed in the records folder. (An act, a problem of the settings and a violation of the register have their paths where they are found.)
+ */
+function pathsOfProblem({ file, rule, detail }, changed, folder) {
+  if (rule === 'P-15') return [detail];
+  if (rule === 'T-03') return changed.filter((entryPath) => entryPath.startsWith(`${detail}/`));
+  if (file !== null && changed.includes(`${folder}/${file}`)) return [`${folder}/${file}`];
+  return changed.filter((entryPath) => entryPath.startsWith(`${folder}/`));
+}
+
 /**
  * Audits the history of a repository up to `headRev` (docs/audit.md). `from` is the full id of the commit where the protocol began and
  * `since` that of the last commit audited; neither is judged. With `evidence` (readEvidence, docs/audit-effects.md) the acts of each
- * commit are judged against the reviews of the pull request that brought them in (rule A-03). Returns
- * { head, from, folder, judged, violations, excused, acts, cases }. Throws Unreadable.
+ * commit are judged against the reviews of the pull request that brought them in (rule A-03). Every violation has `paths`. A violation
+ * that a note excuses is in `excused`; of the rest, one of a commit or of the register whose paths are, at the tip, as they were at the first
+ * parent of its commit is in `undone` (docs/revert.md, "What `undone` is"), and the others are in `violations`. Returns
+ * { head, from, folder, judged, violations, excused, undone, acts, cases }. Throws Unreadable.
  */
 export function audit(repo, headRev, { from, since, evidence } = {}) {
   const tip = openCommit(repo, headRev);
@@ -1708,10 +1733,11 @@ export function audit(repo, headRev, { from, since, evidence } = {}) {
   for (const [which, id] of [['from', from], ['since', since]]) {
     if (id === undefined) continue;
     if (commitExists(repo, id) && isAncestor(repo, id, tip.commit)) bounds.push(id);
-    else found.push({ commit: tip.commit, kind: 'history', file: null, rule: 'A-01', detail: `${which} ${id}` });
+    else found.push({ commit: tip.commit, kind: 'history', file: null, rule: 'A-01', detail: `${which} ${id}`, paths: [] });
   }
   const listing = gitLines(repo, ['rev-list', '--first-parent', '--reverse', '--parents', tip.commit, ...bounds.map((id) => `^${id}`)]);
   const order = new Map(listing.map((line, index) => [line.split(' ')[0], index]));
+  const parentOf = new Map(listing.map((line) => line.split(' ')).map(([id, parent]) => [id, parent]));
 
   const cache = new Map();
   const acts = [];
@@ -1739,12 +1765,13 @@ export function audit(repo, headRev, { from, since, evidence } = {}) {
         }
       }
     }
+    const changed = refused.length + result.settings.length + result.problems.length === 0 ? [] : changedPaths(base, commit);
     for (const { act, reason } of refused) {
       const named = RECORD_ACTS.has(act.kind) && act.path.startsWith(`${result.folder}/`) ? act.path.slice(result.folder.length + 1) : null;
-      found.push({ commit: id, kind: 'commit', file: named !== null && RECORD_FILE.test(named) ? named : null, rule: 'A-03', detail: `${act.kind} ${act.path}: ${reason}` });
+      found.push({ commit: id, kind: 'commit', file: named !== null && RECORD_FILE.test(named) ? named : null, rule: 'A-03', detail: `${act.kind} ${act.path}: ${reason}`, paths: [act.path] });
     }
-    for (const problem of result.settings) found.push({ commit: id, kind: 'commit', file: null, rule: problem.rule, detail: problem.detail ?? '', line: problem.line });
-    for (const problem of result.problems) found.push({ commit: id, kind: 'commit', file: problem.file, rule: problem.rule, detail: problem.detail ?? '' });
+    for (const problem of result.settings) found.push({ commit: id, kind: 'commit', file: null, rule: problem.rule, detail: problem.detail ?? '', line: problem.line, paths: [SETTINGS_PATH] });
+    for (const problem of result.problems) found.push({ commit: id, kind: 'commit', file: problem.file, rule: problem.rule, detail: problem.detail ?? '', paths: pathsOfProblem({ ...problem, detail: problem.detail ?? '' }, changed, result.folder) });
     for (const act of result.acts) acts.push({ commit: id, kind: act.kind, path: act.path, ...(act.kind === 'erratum' && result.needs.sameChange !== undefined ? { sameChange: result.needs.sameChange } : {}) });
     for (const cited of result.needs.cases) cases.push({ commit: id, kind: cited.kind, number: cited.number });
     previous = commit;
@@ -1767,22 +1794,10 @@ export function audit(repo, headRev, { from, since, evidence } = {}) {
     if (name.includes('/') || !RECORD_FILE.test(name)) continue;
     const number = Number(name.slice(0, 4));
     if (!names.has(number)) names.set(number, name);
-    else if (names.get(number) !== name && order.has(at)) found.push({ commit: at, kind: 'register', file: name, rule: 'A-02', detail: `${name.slice(0, 4)}: ${names.get(number)} -> ${name}` });
+    else if (names.get(number) !== name && order.has(at)) found.push({ commit: at, kind: 'register', file: name, rule: 'A-02', detail: `${name.slice(0, 4)}: ${names.get(number)} -> ${name}`, paths: [`${folder}/${name}`] });
   }
 
   const records = recordsOf(tip, folder, cache);
-  const seen = new Set(found.filter(({ kind }) => kind === 'commit').map(({ file, rule, detail }) => JSON.stringify([file, rule, detail])));
-  for (const problem of stateProblems(records)) {
-    if (!seen.has(JSON.stringify([problem.file, problem.rule, problem.detail ?? '']))) found.push({ commit: tip.commit, kind: 'state', file: problem.file, rule: problem.rule, detail: problem.detail ?? '' });
-  }
-  const files = regularFiles(tip.leaves());
-  for (const [name, record] of records) {
-    if (!record.sealed || record.status !== 'accepted') continue;
-    for (const item of appliesToItems(record)) {
-      const pattern = appliesToPattern(item);
-      if (!files.some((file) => pattern.test(file)) && !seen.has(JSON.stringify([name, 'P-18', item]))) found.push({ commit: tip.commit, kind: 'state', file: name, rule: 'P-19', detail: item });
-    }
-  }
 
   const messages = new Map();
   const message = (id) => {
@@ -1803,22 +1818,48 @@ export function audit(repo, headRev, { from, since, evidence } = {}) {
     }
     return notes.get(name);
   };
+  // A note excuses first. Of the rest, a violation of a commit or of the register is undone when it has paths and each of them, at the tip, has the mode and the object
+  // that it had at the first parent of its commit (absent is equal to absent): nothing else is read, not a message and not who made the commit (docs/revert.md).
+  const parents = new Map();
+  const atParent = (id) => {
+    if (!parents.has(id)) parents.set(id, parentOf.get(id) === undefined ? emptyCommit() : openCommit(repo, parentOf.get(id)));
+    return parents.get(id);
+  };
+  const isUndone = (violation) => (violation.kind === 'commit' || violation.kind === 'register') && violation.paths.length > 0
+    && violation.paths.every((entryPath) => tip.state(entryPath) === atParent(violation.commit).state(entryPath));
   const violations = [];
   const excused = [];
+  const undone = [];
   for (const violation of found) {
     const note = (violation.kind === 'commit' || violation.kind === 'register') && violation.file !== null && RECORD_FILE.test(violation.file)
       ? notesOf(violation.file).find(({ cited }) => namesCommit(cited, violation.commit, message(violation.commit)))
       : undefined;
     if (note) excused.push({ ...violation, note: { file: violation.file, number: note.number, case: note.case } });
+    else if (isUndone(violation)) undone.push(violation);
     else violations.push(violation);
+  }
+
+  // A problem of the tip that a commit already reported is not repeated: it is the same violation, with that commit's excuse. A violation that is undone does not stand in for it.
+  const seen = new Set([...violations, ...excused].filter(({ kind }) => kind === 'commit').map(({ file, rule, detail }) => JSON.stringify([file, rule, detail])));
+  for (const problem of stateProblems(records)) {
+    if (!seen.has(JSON.stringify([problem.file, problem.rule, problem.detail ?? '']))) violations.push({ commit: tip.commit, kind: 'state', file: problem.file, rule: problem.rule, detail: problem.detail ?? '', paths: [] });
+  }
+  const files = regularFiles(tip.leaves());
+  for (const [name, record] of records) {
+    if (!record.sealed || record.status !== 'accepted') continue;
+    for (const item of appliesToItems(record)) {
+      const pattern = appliesToPattern(item);
+      if (!files.some((file) => pattern.test(file)) && !seen.has(JSON.stringify([name, 'P-18', item]))) violations.push({ commit: tip.commit, kind: 'state', file: name, rule: 'P-19', detail: item, paths: [] });
+    }
   }
 
   const position = (violation) => (violation.kind === 'history' ? -1 : violation.kind === 'state' ? Infinity : order.get(violation.commit));
   const sorter = (a, b) => (position(a) === position(b) ? 0 : position(a) < position(b) ? -1 : 1) || byBytes(a.file, b.file) || byBytes(a.rule, b.rule) || byBytes(a.detail, b.detail) || (a.line ?? 0) - (b.line ?? 0);
   violations.sort(sorter);
   excused.sort(sorter);
+  undone.sort(sorter);
   for (const act of acts) act.pull = pullOf(subjectOf(message(act.commit)));
-  return { head: tip.commit, from: from ?? null, folder, judged: listing.length, violations, excused, acts, cases };
+  return { head: tip.commit, from: from ?? null, folder, judged: listing.length, violations, excused, undone, acts, cases };
 }
 
 /** The oldest commit of the first-parent history of `headRev` whose tree holds the settings file as a regular file, or null (docs/audit-effects.md). */
@@ -2092,13 +2133,21 @@ function incidentLine(rule, violations) {
 
 /**
  * What to do with the incident issues, the log and the record of the run, from the result of `audit`, the issues of the repository
- * (readIssues) and the time of the run as text (docs/audit-effects.md). Returns { run, failed, issues, log }.
+ * (readIssues) and the time of the run as text (docs/audit-effects.md). Only the violations that stand keep an incident open and make the
+ * run fail; the ones that are undone are written to the log, with their key, and counted in the record of the run
+ * (docs/revert.md, "What the audit does with an undone violation"). Returns { run, failed, issues, log }.
  */
 export function planAudit(result, issues, now) {
   const incidents = new Map();
   for (const violation of result.violations) {
     const key = incidentKey(violation);
     incidents.set(key, [...(incidents.get(key) ?? []), violation]);
+  }
+  const undone = result.undone ?? [];
+  const undoneOf = new Map();
+  for (const violation of undone) {
+    const key = incidentKey(violation);
+    undoneOf.set(key, [...(undoneOf.get(key) ?? []), violation]);
   }
   const trusted = new Map();
   for (const issue of issues) {
@@ -2117,7 +2166,7 @@ export function planAudit(result, issues, now) {
   const log = [];
   const act = (action, key, number, title, text, extra, violations) => {
     issuesOut.push({ action, key, ...(number === undefined ? {} : { number }), ...(title === undefined ? {} : { title }), body: text });
-    log.push({ at: now, event: { open: 'opened', reopen: 'reopened', update: 'changed', close: 'closed' }[action], key, ...extra, violations: violations.map(shown) });
+    log.push({ at: now, event: { open: 'opened', reopen: 'reopened', update: 'changed', close: 'closed' }[action], key, ...extra, violations: violations.map(shown), ...(undoneOf.has(key) ? { undone: undoneOf.get(key).map(shown) } : {}) });
   };
   for (const key of [...keys].sort(byBytes)) {
     const found = (trusted.get(key) ?? []).sort((a, b) => a.number - b.number);
@@ -2138,7 +2187,7 @@ export function planAudit(result, issues, now) {
     }
   }
   return {
-    run: { at: now, head: result.head, from: result.from, judged: result.judged, violations: result.violations.length, excused: result.excused.length },
+    run: { at: now, head: result.head, from: result.from, judged: result.judged, violations: result.violations.length, excused: result.excused.length, ...(undone.length > 0 ? { undone: undone.length } : {}) },
     failed: result.violations.length !== 0,
     issues: issuesOut,
     log,
@@ -2192,7 +2241,7 @@ const joinAnd = (items) => (items.length === 1 ? items[0] : `${items.slice(0, -1
  * witnesses } and diff(parent, commit, path) -> text. Returns { announcements, log, lookups }.
  */
 export function planAnnouncements(result, evidence, issues, logins, now, facts) {
-  const unapproved = [...result.violations, ...result.excused].filter(({ rule }) => rule === 'A-03');
+  const unapproved = [...result.violations, ...result.excused, ...(result.undone ?? [])].filter(({ rule }) => rule === 'A-03');
   const approved = (act) => {
     const prefix = `${act.kind} ${act.path}: `;
     return !unapproved.some(({ commit, detail }) => commit === act.commit && (detail ?? '').startsWith(prefix));
@@ -2655,7 +2704,7 @@ function runAudit(args, readFile) {
   if (options.flags.has('--json')) return { code: 0, stdout: `${JSON.stringify(result)}\n`, stderr: '' };
   const place = ({ kind, commit }) => (kind === 'history' ? 'history' : kind === 'state' ? 'tip' : commit.slice(0, 12));
   const lines = result.violations.map((violation) => `${place(violation)}: ${printable(placeOf(violation, result.folder))}: [${violation.rule}] ${ruleText(violation.rule)}${violation.detail ? ` (${printable(violation.detail)})` : ''}\n`);
-  const count = `audit: ${result.violations.length} violation${result.violations.length === 1 ? '' : 's'}, ${result.excused.length} excused, ${result.judged} commit${result.judged === 1 ? '' : 's'} judged\n`;
+  const count = `audit: ${result.violations.length} violation${result.violations.length === 1 ? '' : 's'}, ${result.excused.length} excused, ${result.undone.length > 0 ? `${result.undone.length} undone, ` : ''}${result.judged} commit${result.judged === 1 ? '' : 's'} judged\n`;
   return result.violations.length === 0 ? { code: 0, stdout: count, stderr: '' } : { code: 1, stdout: '', stderr: lines.join('') + count };
 }
 

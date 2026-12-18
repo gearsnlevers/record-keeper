@@ -152,6 +152,11 @@ describe('the plans of the page', () => {
     assert.ok(plans.some((p) => p.log.some((l) => l.duplicate !== undefined)));
     assert.ok(plans.some((p) => p.run.from === null));
     assert.ok(plans.some((p) => p.run.excused > 0));
+    assert.ok(plans.some((p) => p.run.undone > 0));
+    assert.ok(plans.every((p) => p.run.undone === undefined || p.run.undone > 0), 'the key of the run record is there only when something is undone');
+    assert.ok(plans.some((p) => p.log.some((l) => l.undone !== undefined)));
+    assert.ok(plans.every((p) => p.log.every((l) => l.undone === undefined || l.undone.length > 0)), 'the key of an entry of the log is there only when the key has an undone violation');
+    for (const event of ['opened', 'changed', 'reopened', 'closed']) assert.ok(plans.some((p) => p.log.some((l) => l.event === event && l.undone !== undefined)), event);
     assert.ok(AUDIT_RULES['A-03']);
     assert.ok(plans.some((p) => p.log.some((l) => l.violations.some((v) => v.rule === 'A-03'))));
   });
@@ -168,6 +173,16 @@ describe('the plans of the page', () => {
     const close = JSON.parse(run(planArguments(cases.find((c) => c.id === 'e09-duplicates')).args).stdout);
     assert.deepEqual(Object.keys(close.issues[0]), ['action', 'key', 'number', 'body']);
     assert.deepEqual(Object.keys(close.log[0]), ['at', 'event', 'key', 'duplicate', 'violations']);
+    const undone = JSON.parse(run(planArguments(cases.find((c) => c.id === 'u04-one-key-with-standing-and-undone-violations-opens-with-both')).args).stdout);
+    assert.deepEqual(Object.keys(undone.run), ['at', 'head', 'from', 'judged', 'violations', 'excused', 'undone'], 'the key is after excused');
+    assert.deepEqual(Object.keys(undone.log[0]), ['at', 'event', 'key', 'violations'], 'a key with nothing undone has no key for it');
+    assert.deepEqual(Object.keys(undone.log[1]), ['at', 'event', 'key', 'violations', 'undone'], 'after the violations that stand');
+    assert.deepEqual(Object.keys(undone.log[1].undone[0]), ['commit', 'kind', 'file', 'rule', 'detail'], 'the shape of a violation of the log, without its paths');
+    const closed = JSON.parse(run(planArguments(cases.find((c) => c.id === 'u01-an-edit-that-is-put-back-closes-its-issues')).args).stdout);
+    assert.deepEqual(Object.keys(closed.log[0]), ['at', 'event', 'key', 'violations', 'undone']);
+    assert.deepEqual(closed.log[0].violations, []);
+    const duplicate = JSON.parse(run(planArguments(cases.find((c) => c.id === 'u07-a-duplicate-of-a-key-with-undone-violations')).args).stdout);
+    assert.deepEqual(Object.keys(duplicate.log[0]), ['at', 'event', 'key', 'duplicate', 'violations', 'undone']);
   });
 });
 
@@ -322,7 +337,8 @@ describe('the commands', () => {
     assert.equal(got.code, 0);
     assert.equal(got.stderr, '');
     const result = JSON.parse(got.stdout);
-    assert.deepEqual(Object.keys(result), ['head', 'from', 'folder', 'judged', 'violations', 'excused', 'acts', 'cases']);
+    assert.deepEqual(Object.keys(result), ['head', 'from', 'folder', 'judged', 'violations', 'excused', 'undone', 'acts', 'cases']);
+    assert.deepEqual(result.undone, [], 'the list is there when nothing is undone');
     assert.equal(result.violations.length, 2);
     assert.equal(got.stdout, `${JSON.stringify(result)}\n`);
   });

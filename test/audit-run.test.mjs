@@ -332,6 +332,23 @@ describe('what the job shows and what it writes', () => {
     assert.equal(log.message(log.commits[0]).trim(), `Audit of ${s.ids.c1} at 2026-11-10T03:00:00Z: 0 violations, 0 entries`);
   });
 
+  test('violations that are undone: the issues of their keys are closed, the log says what was undone, the record of the run counts them, and the status is good', async () => {
+    // The job always asks for the evidence, so the commit that puts the record back, which carries the act accept, has a pull request that its author, an owner, approved.
+    const approved = { pull: { number: 7, user: { id: 1001 }, head: { sha: 'e'.repeat(40) }, merged_at: '2026-11-09T12:00:00Z' }, started: '2026-11-09T09:00:00Z', reviews: [] };
+    const c = { ...byId('u01-an-edit-that-is-put-back-closes-its-issues'), evidence: { '@c2@': approved } };
+    const { repo, ids } = build(c, `s${(worlds += 1)}-${c.id}`);
+    const server = await serve(github(c, ids, { issues: JSON.parse(fillWith(ids)(JSON.stringify(c.issues))) }));
+    const got = await runAudit(options(c, workdir(repo), server));
+    assert.equal(got.code, 0);
+    assert.equal(got.stderr, '', 'an undone violation has no line');
+    assert.equal(got.stdout, 'audit: 0 violations, 0 excused, 2 undone, 2 commits judged\nclosed 0002:P-02 #11\nclosed 0002:P-06 #12\nlog: 2 entries and the record of the run pushed to record-keeper/log\n');
+    const log = logOf(repo);
+    const entries = log.incidents.trim().split('\n').map((line) => JSON.parse(line));
+    assert.deepEqual(entries.map((entry) => [entry.event, entry.key, entry.violations, entry.undone.map((v) => [v.commit, v.rule])]), [['closed', '0002:P-02', [], [[ids.c1, 'P-02']]], ['closed', '0002:P-06', [], [[ids.c1, 'P-06']]]]);
+    assert.equal(log.last, `${JSON.stringify({ at: '2026-11-10T03:00:00Z', head: ids.c2, from: ids.c0, judged: 2, violations: 0, excused: 0, undone: 2 })}\n`);
+    assert.deepEqual(writesOn(server).map(({ method, path: route }) => `${method} ${route}`), ['PATCH /repos/o/r/issues/11', 'PATCH /repos/o/r/issues/12']);
+  });
+
   test('a dry run says what it would do and writes nothing: no issue, no log', async () => {
     const s = await scenario('b02-no-owner-approved');
     const got = await runAudit(options(s.c, s.work, s.server, { dryRun: true }));

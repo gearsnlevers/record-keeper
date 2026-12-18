@@ -284,9 +284,9 @@ describe('what git is asked', () => {
     assert.equal(got.announcements[0].title, 'Act: erratum (#7)');
   });
 
-  test('leave out an act with a violation of A-03, standing or excused, and only that act', () => {
+  test('leave out an act with a violation of A-03, standing, excused or undone, and only that act', () => {
     const detail = 'pin p1: 0 of 1 approvals';
-    for (const where of ['violations', 'excused']) {
+    for (const where of ['violations', 'excused', 'undone']) {
       const got = plan([['pin', 'p1'], ['workflow', 'p2']], {}, { [where]: [{ commit: 'a'.repeat(40), kind: 'commit', file: null, rule: 'A-03', detail }] });
       assert.equal(got.announcements[0].title, 'Act: workflow (#7)', where);
     }
@@ -294,6 +294,15 @@ describe('what git is asked', () => {
     assert.equal(other.announcements.length, 1, 'a violation at another commit');
     const similar = plan([['pin', 'p1']], {}, { violations: [{ commit: 'a'.repeat(40), kind: 'commit', file: null, rule: 'A-03', detail: 'pin p10: no pull request' }] });
     assert.equal(similar.announcements.length, 1, 'the path p10 is not the path p1');
+  });
+
+  test('an act that no pull request brought in, whose violation is undone, is left out and does not stop the plan: its evidence has no pull request to name', () => {
+    const none = new Map([['a'.repeat(40), { pull: null, started: null, reviews: [] }]]);
+    const detail = 'pin p1: no pull request';
+    const undone = [{ commit: 'a'.repeat(40), kind: 'commit', file: null, rule: 'A-03', detail, paths: ['p1'] }];
+    const got = planAnnouncements({ ...result([['pin', 'p1']]), undone }, none, [], new Map([[1, 'alice']]), '2026-11-10T03:00:00Z', FACTS({}));
+    assert.deepEqual(got, { announcements: [], log: [], lookups: [] });
+    assert.deepEqual(planAnnouncements(result([['pin', 'p1']]), evidence, [], new Map([[1, 'alice']]), '2026-11-10T03:00:00Z', FACTS({})).announcements.map((a) => a.title), ['Act: pin (#7)'], 'with no violation the same act is announced');
   });
 });
 
