@@ -180,8 +180,12 @@ describe('the page and the code agree', () => {
     }
   });
 
-  test('every sentence of the line that says what the issue is, word for word, is on the page', () => {
-    for (const sentence of Object.values(SENTENCES)) assert.ok(page.includes(sentence), sentence);
+  test('every sentence of the line that says what the issue is, word for word, is in the section of the page that says what resolves a violation, and the example body on the page has the line of the code', () => {
+    const section = page.split('### What resolves a violation')[1].split('### The log and the run record')[0];
+    assert.ok(section.includes(`\`${SENTENCES.intro}\``), 'the first two sentences, in code');
+    for (const [name, sentence] of Object.entries(SENTENCES)) if (name !== 'intro') assert.ok(section.includes(`\`\`\`\n${sentence}\n\`\`\``), `${name}: a block of its own`);
+    const example = page.split('<!-- record-keeper:incident 0012:P-02 -->\n')[1].split('\n')[0];
+    assert.equal(example, lineFor('P-02', [{ kind: 'commit', file: '0012-the-name.md', rule: 'P-02', detail: '' }]), 'the example body shows what the code writes for a violation of a record at a commit');
     assert.match(fs.readFileSync(path.join(root, 'docs/install.md'), 'utf8'), /^## Adopting with records that already exist$/m, 'the section that the first seal links to is there');
   });
 
@@ -251,6 +255,7 @@ describe('the page and the code agree', () => {
     assert.equal(body([at('state', record, 'P-06', 'no seal')]), `${intro} ${tipFirstSeal}`);
     assert.equal(body([at('state', record, 'P-06', 'no seal'), at('state', record, 'P-06', 'no seal')]), `${intro} ${tipFirstSeal}`);
     assert.equal(body([at('state', record, 'P-06', 'no seal'), at('commit', record, 'P-06', 'seal does not match')]), `${intro} ${atCommit} ${atTip}`, 'one at a commit and one at the tip');
+    assert.equal(body([at('state', record, 'P-06', 'no seal'), at('commit', record, 'P-06', 'no seal')]), `${intro} ${atCommit} ${atTip}`, 'the first seal is for a key whose every violation is a record with no seal at the tip: a violation at a commit stays when the seals are merged');
     assert.equal(body([at('state', record, 'P-06', 'no seal'), at('state', record, 'P-06', 'seal does not match')]), `${intro} ${atTip}`, 'another detail of P-06 at the tip: no first seal');
     assert.equal(body([at('state', record, 'P-19', 'README.md')]), `${intro} ${atTip}`);
     assert.equal(body([at('register', record, 'A-02', '0003: a -> b')]), `${intro} ${atCommit}`);
