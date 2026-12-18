@@ -219,11 +219,15 @@ def plan(repo, head_rev, adopted, from_, since, evidence, issues, now, texts):
     actions.sort(key=lambda a: (a['key'].encode(), ORDER[a['action']], a.get('number', 0)))
 
     def shown(v): return {'commit': v['commit'], 'kind': v['kind'], 'file': v['file'], 'rule': v['rule'], 'detail': v['detail']}
+    # the violations of a key that are undone (docs/revert.md, "What the audit does with an undone violation"): the entry has them, after `violations`, when there are any
+    undone_by_key = {}
+    for v in result['undone']: undone_by_key.setdefault(key_of(v), []).append(v)
     log = []
     for a in actions:
         entry = {'at': now, 'event': EVENT[a['action']], 'key': a['key']}
         if 'duplicate' in a: entry['duplicate'] = a['duplicate']
         entry['violations'] = [] if a['action'] == 'close' else [shown(v) for v in by_key[a['key']]]
+        if a['key'] in undone_by_key: entry['undone'] = [shown(v) for v in undone_by_key[a['key']]]
         log.append(entry)
     issues_out = []
     for a in actions:
@@ -232,5 +236,6 @@ def plan(repo, head_rev, adopted, from_, since, evidence, issues, now, texts):
         if 'title' in a: o['title'] = a['title']
         o['body'] = a['body']
         issues_out.append(o)
-    return ('ok', {'run': {'at': now, 'head': result['head'], 'from': from_, 'judged': result['judged'], 'violations': len(result['violations']), 'excused': len(result['excused'])},
-                   'failed': len(result['violations']) != 0, 'issues': issues_out, 'log': log})
+    run = {'at': now, 'head': result['head'], 'from': from_, 'judged': result['judged'], 'violations': len(result['violations']), 'excused': len(result['excused'])}
+    if result['undone']: run['undone'] = len(result['undone'])
+    return ('ok', {'run': run, 'failed': len(result['violations']) != 0, 'issues': issues_out, 'log': log})

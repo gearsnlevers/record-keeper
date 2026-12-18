@@ -24,12 +24,15 @@ def commit(label, changes=(), message=None, parents=None):
 def dump(tree): return [put(p, c) if isinstance(c, str) else {'symlink': p, 'target': c[1]} for p, c in tree.items()]
 
 
-def history(hid, note, commits, *, head=None, frm=None, since=None, judged, violations=(), excused=(), acts=(), cases=()):
-    HISTORIES.append(dict(id=hid, note=note, commits=commits, head=head, frm=frm, since=since, want=dict(judged=judged, violations=list(violations), excused=list(excused), acts=list(acts), cases=list(cases))))
+def history(hid, note, commits, *, head=None, frm=None, since=None, judged, violations=(), excused=(), undone=(), acts=(), cases=()):
+    HISTORIES.append(dict(id=hid, note=note, commits=commits, head=head, frm=frm, since=since, want=dict(judged=judged, violations=list(violations), excused=list(excused), undone=list(undone), acts=list(acts), cases=list(cases))))
 
 
-def v(c, rule, file=None, detail='', kind='commit', line=None): return (c, kind, file, rule, detail, line)
-def ex(c, rule, file, detail, note_file, number, case, kind='commit'): return (c, kind, file, rule, detail, None, note_file, number, case)
+# What a history is written to show for a violation: the commit, the kind, the file, the rule, the detail and the line, and then, only when the history is written to show it,
+# the paths of the violation as docs/revert.md ("The paths of a violation") says (the last element of the tuple). The fixture has the paths that the reference computed for all of them.
+def v(c, rule, file=None, detail='', kind='commit', line=None, paths=None): return (c, kind, file, rule, detail, line) + (() if paths is None else (tuple(paths),))
+def ex(c, rule, file, detail, note_file, number, case, kind='commit', paths=None): return (c, kind, file, rule, detail, None, note_file, number, case) + (() if paths is None else (tuple(paths),))
+BASE = {6: 6, 9: 9}   # the length of a tuple without the paths: violation (6) and excused (9)
 def ac(c, kind, path, pull=None, same=None): return (c, kind, path, pull) if same is None else (c, kind, path, pull, tuple(sorted(same)))
 def cs(c, kind, number): return (c, kind, number)
 
@@ -87,9 +90,11 @@ def lab(ids, cid): return next(k for k, val in ids.items() if val == cid)
 def shown(result, ids):
     to = lambda c: lab(ids, c)
     swap = lambda text: re.sub(r'\b[0-9a-f]{40}\b', lambda m: '@%s@' % lab(ids, m.group(0)) if m.group(0) in ids.values() else m.group(0), text)
+    plain = lambda q: (to(q['commit']), q['kind'], q['file'], q['rule'], '' if q['rule'].startswith('V-') else swap(q['detail']), q.get('line'))
     return dict(judged=result['judged'],
-                violations=[(to(q['commit']), q['kind'], q['file'], q['rule'], '' if q['rule'].startswith('V-') else swap(q['detail']), q.get('line')) for q in result['violations']],
-                excused=[(to(q['commit']), q['kind'], q['file'], q['rule'], '' if q['rule'].startswith('V-') else swap(q['detail']), q.get('line'), q['note']['file'], q['note']['number'], swap(q['note']['case'])) for q in result['excused']],
+                violations=[plain(q) + (tuple(q['paths']),) for q in result['violations']],
+                excused=[plain(q) + (q['note']['file'], q['note']['number'], swap(q['note']['case'])) + (tuple(q['paths']),) for q in result['excused']],
+                undone=[plain(q) + (tuple(q['paths']),) for q in result['undone']],
                 acts=[(to(a['commit']), a['kind'], a['path'], a['pull']) + ((tuple(sorted(to(x) for x in a['sameChange'])),) if 'sameChange' in a else ()) for a in result['acts']],
                 cases=[(to(c['commit']), c['kind'], c['number']) for c in result['cases']])
 
@@ -112,20 +117,20 @@ history('h01-clean-history-judged-from-the-root', 'A tree is created, a proposed
         [ROOT(), commit('c1', [EDIT3]), commit('c2', PLAIN)], judged=3, acts=WORLD_ACTS)
 history('h02-from-the-first-commit', 'The same history from the first commit on: it is the base of the next one.', [ROOT(), commit('c1', [EDIT3]), commit('c2', PLAIN)], frm='c0', judged=2)
 history('h03-direct-edit-of-a-sealed-record', 'A sealed record is edited in a direct push: P-02 and, as the seal no longer matches, P-06, at that commit; the tip does not repeat them.',
-        [ROOT(), commit('c1', [TAMPER])], frm='c0', judged=1, violations=[v('c1', 'P-02', name(2), 'line 17'), v('c1', 'P-06', name(2), 'seal does not match')])
-history('h04-the-edit-is-reverted', 'The edit is reverted: the record is sealed again, which counts as an acceptance (an act for M2.9), and the violation of the first commit stays.',
+        [ROOT(), commit('c1', [TAMPER])], frm='c0', judged=1, violations=[v('c1', 'P-02', name(2), 'line 17', paths=[f'{D}/{name(2)}']), v('c1', 'P-06', name(2), 'seal does not match', paths=[f'{D}/{name(2)}'])])
+history('h04-the-edit-is-reverted', 'The edit is reverted: the record has the bytes it had at the first parent of the edit, so the two violations of the first commit are undone and not counted; the commit that reverts seals the record again, which counts as an acceptance (an act for M2.9), and has no violation.',
         [ROOT(), commit('c1', [TAMPER]), commit('c2', [rput(2, rec(2, 'accepted', True))])], frm='c0', judged=2,
-        violations=[v('c1', 'P-02', name(2), 'line 17'), v('c1', 'P-06', name(2), 'seal does not match')], acts=[ac('c2', 'accept', f'{D}/{name(2)}')])
+        undone=[v('c1', 'P-02', name(2), 'line 17', paths=[f'{D}/{name(2)}']), v('c1', 'P-06', name(2), 'seal does not match', paths=[f'{D}/{name(2)}'])], acts=[ac('c2', 'accept', f'{D}/{name(2)}')])
 history('h05-a-sealed-record-is-deleted', 'A sealed record is deleted and the index follows: P-01 and the gap in the numbers.',
-        [ROOT(), commit('c1', [drop(f'{D}/{name(2)}'), index([r for r in ROWS if r[0] != 2])])], frm='c0', judged=1, violations=[v('c1', 'P-01', name(2)), v('c1', 'V-08')])
+        [ROOT(), commit('c1', [drop(f'{D}/{name(2)}'), index([r for r in ROWS if r[0] != 2])])], frm='c0', judged=1, violations=[v('c1', 'P-01', name(2), paths=[f'{D}/{name(2)}']), v('c1', 'V-08', paths=[f'{D}/{name(2)}', f'{D}/README.md'])])
 OTHER3 = f'{D}/{name(3, "other")}'
 RENAMED_ROWS = [(n, s, 'other') if n == 3 else (n, s) for n, s in ROWS]
 history('h06-a-number-comes-back-under-another-name', 'Record 3 is deleted, and later a record 3 with another name is added.',
         [ROOT(), commit('c1', [drop(f'{D}/{name(3)}'), index([r for r in ROWS if r[0] != 3])]), commit('c2', [put(OTHER3, rec(3)), index(RENAMED_ROWS)])],
-        frm='c0', judged=2, violations=[v('c1', 'P-01', name(3)), v('c1', 'V-08'), v('c2', 'A-02', name(3, 'other'), f'0003: {name(3)} -> {name(3, "other")}', kind='register')])
-history('h07-the-same-file-comes-back', 'Record 3 is deleted and the very same file is restored: the number has its name again.',
+        frm='c0', judged=2, violations=[v('c1', 'P-01', name(3)), v('c1', 'V-08'), v('c2', 'A-02', name(3, 'other'), f'0003: {name(3)} -> {name(3, "other")}', kind='register', paths=[OTHER3])])
+history('h07-the-same-file-comes-back', 'Record 3 is deleted and the very same file is restored, with its row of the index: the number has its name again, and both violations of the deleting commit are undone. The paths of the gap in the numbers (V-08, a rule of the folder) are the paths that the commit changed in the folder: the record and the index.',
         [ROOT(), commit('c1', [drop(f'{D}/{name(3)}'), index([r for r in ROWS if r[0] != 3])]), commit('c2', [rput(3, rec(3)), index(ROWS)])],
-        frm='c0', judged=2, violations=[v('c1', 'P-01', name(3)), v('c1', 'V-08')])
+        frm='c0', judged=2, undone=[v('c1', 'P-01', name(3), paths=[f'{D}/{name(3)}']), v('c1', 'V-08', paths=[f'{D}/{name(3)}', f'{D}/README.md'])])
 history('h08-a-record-is-renamed', 'Record 3 is renamed: the old name is gone and the new name has the old number.',
         [ROOT(), commit('c1', [drop(f'{D}/{name(3)}'), put(OTHER3, rec(3)), index(RENAMED_ROWS)])],
         frm='c0', judged=1, violations=[v('c1', 'P-01', name(3)), v('c1', 'A-02', name(3, 'other'), f'0003: {name(3)} -> {name(3, "other")}', kind='register')])
@@ -133,10 +138,10 @@ history('h09-the-last-audited-commit-is-not-in-the-history', 'The commit that wa
         [ROOT(), commit('c1', [EDIT3], parents=['c0']), commit('x1', [rput(3, rec(3, consequences='- Side.'))], parents=['c0']), commit('c2', PLAIN, parents=['c1'])],
         head='c2', frm='c0', since='@x1@', judged=2, violations=[v('c2', 'A-01', None, 'since @x1@', kind='history')])
 history('h10-the-start-is-unknown', 'The commit the audit started from is not in the repository at all.',
-        [ROOT(), commit('c1', [EDIT3])], frm=HEX0, judged=2, acts=WORLD_ACTS, violations=[v('c1', 'A-01', None, f'from {HEX0}', kind='history')][:0] + [v('c1', 'A-01', None, f'from {HEX0}', kind='history')])
+        [ROOT(), commit('c1', [EDIT3])], frm=HEX0, judged=2, acts=WORLD_ACTS, violations=[v('c1', 'A-01', None, f'from {HEX0}', kind='history', paths=[])])
 history('h11-the-start-is-not-an-ancestor', 'The start is a commit of another branch.',
         [ROOT(), commit('x1', [EDIT3], parents=['c0']), commit('c1', PLAIN, parents=['c0'])], head='c1', frm='@x1@', judged=2, acts=WORLD_ACTS, violations=[v('c1', 'A-01', None, 'from @x1@', kind='history')])
-history('h12-the-last-file-of-an-item-goes', 'README.md is deleted: the only file the item of record 2 matches.', [ROOT(APP), commit('c1', [drop('README.md')])], frm='c0', judged=1, violations=[P18('c1', 'README.md')])
+history('h12-the-last-file-of-an-item-goes', 'README.md is deleted: the only file the item of record 2 matches.', [ROOT(APP), commit('c1', [drop('README.md')])], frm='c0', judged=1, violations=[v('c1', 'P-18', name(2), 'README.md', paths=[])])
 NOTE_C1 = lambda cite, **kw: commit('c2', [R2(txt([dev(1, cite)]))], **kw)
 history('h13-excused-by-the-commit', 'A note on the record cites the commit that took the file away: the violation is excused, the note is an act.',
         [ROOT(APP), commit('c1', [drop('README.md')]), NOTE_C1('commit @c1@')], frm='c0', judged=2,
@@ -176,7 +181,7 @@ history('h24-acts-and-their-pull-requests', 'Acts are listed with the number of 
          commit('c2', [put('.github/record-keeper/settings.yml', 'extra-keys: [repos]\n')], message='Settings (#6)'), commit('c3', [put('record-keeper.mjs', '// x\n')], message='Code')], frm='c0', judged=3,
         acts=[ac('c1', 'accept', f'{D}/{name(7)}', 5), ac('c2', 'settings', '.github/record-keeper/settings.yml', 6), ac('c3', 'code', 'record-keeper.mjs', None)])
 history('h25-since-skips-the-commits-up-to-it', 'The commit after --since is clean; the loss in the commit before it was reported earlier, so the tip reports it as a state.',
-        [ROOT(APP), commit('c1', [drop('README.md')]), commit('c2', [EDIT3])], frm='c0', since='@c1@', judged=1, violations=[v('c2', 'P-19', name(2), 'README.md', kind='state')])
+        [ROOT(APP), commit('c1', [drop('README.md')]), commit('c2', [EDIT3])], frm='c0', since='@c1@', judged=1, violations=[v('c2', 'P-19', name(2), 'README.md', kind='state', paths=[])])
 history('h26-since-is-the-head', 'Nothing is left to judge; the tip is still read.', [ROOT(APP), commit('c1', [drop('README.md')])], frm='c0', since='@c1@', judged=0, violations=[v('c1', 'P-19', name(2), 'README.md', kind='state')])
 BROKEN = rput(3, rec(3, 'accepted'))
 history('h27-a-problem-that-predates-the-start', 'An accepted record without a seal is in the tree at the start: the tip reports it, since no judged commit did.',
@@ -187,9 +192,9 @@ history('h28-a-vouching-that-predates-the-start', 'Record 5 is superseded by 6, 
         violations=[v('c1', 'P-04', name(5), '0006: does not list this record', kind='state'), v('c1', 'P-05', name(6), '0005', kind='state')][:1])
 history('h29-a-problem-of-the-settings', 'A settings file with an unknown setting is committed.',
         [ROOT(), commit('c1', [put('.github/record-keeper/settings.yml', 'branches: [a]\n')])], frm='c0', judged=1,
-        violations=[v('c1', 'S-05', None, 'branches', line=1)], acts=[ac('c1', 'settings', '.github/record-keeper/settings.yml')])
+        violations=[v('c1', 'S-05', None, 'branches', line=1, paths=['.github/record-keeper/settings.yml'])], acts=[ac('c1', 'settings', '.github/record-keeper/settings.yml')])
 history('h30-a-workflow-that-names-the-check', 'A workflow of someone else names the check.',
-        [ROOT(), commit('c1', [put('.github/workflows/fake.yml', 'name: Records integrity\n')])], frm='c0', judged=1, violations=[v('c1', 'P-15', None, '.github/workflows/fake.yml')])
+        [ROOT(), commit('c1', [put('.github/workflows/fake.yml', 'name: Records integrity\n')])], frm='c0', judged=1, violations=[v('c1', 'P-15', None, '.github/workflows/fake.yml', paths=['.github/workflows/fake.yml'])])
 history('h31-a-deviation-citing-a-commit-that-is-not-in-the-history', 'The note cites a commit of another branch.',
         [ROOT(APP), commit('x1', [EDIT3], parents=['c0']), commit('c1', [R2(txt([dev(1, 'commit @x1@')]))], parents=['c0'])], head='c1', frm='c0', judged=1,
         violations=[v('c1', 'P-14', name(2), 'entry 1: case does not resolve')], acts=[ac('c1', 'deviation', f'{D}/{name(2)}')])
@@ -320,21 +325,85 @@ history('h63-a-draft-is-not-the-change', 'The pull request has a draft of the er
         acts=[ac('m2', 'erratum', f'{D}/{name(2)}', 7, same=['b2'])])
 
 
-# ---- what a later commit does to a violation (docs/audit.md, "What this does not do"; docs/audit-effects.md, "What resolves a violation") ---------------------------
-# The audit judges every commit against its first parent, so a violation at a commit stays whatever is done after it. These histories show it for a revert, which is a commit like any other,
-# and for a seal that comes later; a violation of the tip, which no commit reported, closes when the tip is fixed. They show what the audit does today, not what it should do.
+# ---- what a later commit does to a violation (docs/audit.md, "What it does not do"; docs/revert.md, "What `undone` is") ---------------------------------------------------
+# The audit judges every commit against its first parent, and a violation at a commit is undone when every path it concerns is, at the tip, as it was at that first parent. A revert is a commit like any
+# other: it is judged against its own first parent, and what it undoes is listed as undone. A seal that comes later does not put the record back, so the violation stays; a violation of the tip, which no
+# commit reported, closes when the tip is fixed.
 SEVENTH_BARE = [rput(7, rec(7, 'accepted')), index(ROWS + [(7, 'accepted')])]
 SEVENTH_GONE = [drop(f'{D}/{name(7)}'), index(ROWS)]
-history('h64-the-revert-of-a-record-keeps-the-violation-and-adds-p-01', 'A push adds a record that says accepted and has no seal (P-06 at that commit), and a revert takes the file and its row away: the violation of the first commit stays, and the revert is P-01, because a record is never removed.',
-        [ROOT(), commit('c1', SEVENTH_BARE), commit('c2', SEVENTH_GONE)], frm='c0', judged=2, violations=[v('c1', 'P-06', name(7), 'no seal'), v('c2', 'P-01', name(7))])
-history('h65-the-revert-of-a-change-of-the-settings-keeps-the-violation', 'A settings file with an unknown setting is committed (S-05) and a revert takes the file away: the violation of the first commit stays.',
+history('h64-the-revert-of-a-record-undoes-the-violation-and-adds-p-01', 'A push adds a record that says accepted and has no seal (P-06 at that commit), and a revert takes the file and its row away: the file is as it was at the first parent of the first commit (absent), so its violation is undone, and the revert is P-01, because a record is never removed: undoing is not hiding.',
+        [ROOT(), commit('c1', SEVENTH_BARE), commit('c2', SEVENTH_GONE)], frm='c0', judged=2, violations=[v('c2', 'P-01', name(7), paths=[f'{D}/{name(7)}'])], undone=[v('c1', 'P-06', name(7), 'no seal', paths=[f'{D}/{name(7)}'])])
+history('h65-the-revert-of-a-change-of-the-settings-undoes-the-violation', 'A settings file with an unknown setting is committed (S-05) and a revert takes the file away: the settings file is as it was at the first parent of the first commit (absent), so the violation is undone. Its path is the settings file.',
         [ROOT(), commit('c1', [put(SETP, 'branches: [a]\n')]), commit('c2', [drop(SETP)])], frm='c0', judged=2,
-        violations=[v('c1', 'S-05', None, 'branches', line=1)], acts=[ac('c1', 'settings', SETP), ac('c2', 'settings', SETP)])
+        undone=[v('c1', 'S-05', None, 'branches', line=1, paths=[SETP])], acts=[ac('c1', 'settings', SETP), ac('c2', 'settings', SETP)])
 history('h66-sealing-a-record-later-keeps-the-violation-at-its-commit', 'A push sets a record to accepted with no seal (P-06 at that commit) and a later commit seals it: the tip is clean, and the violation of the first commit stays.',
         [ROOT(), commit('c1', [ACCEPTED_BARE, ROWS_3]), commit('c2', [rput(3, rec(3, 'accepted', True))])], frm='c0', judged=2,
         violations=[v('c1', 'P-06', name(3), 'no seal')], acts=[ac('c2', 'accept', f'{D}/{name(3)}')])
 history('h67-a-violation-of-the-tip-closes-when-the-tip-is-fixed', 'A record that says accepted and has no seal is in the tree at the start (the tip reports it, as in h27) and the next commit seals it: nothing is reported.',
         [commit('c0', dump({**W, f'{D}/{name(3)}': rec(3, 'accepted')})), commit('c1', [rput(3, rec(3, 'accepted', True)), ROWS_3])], frm='c0', judged=1, acts=[ac('c1', 'accept', f'{D}/{name(3)}')])
+
+
+# ---- undone (docs/revert.md, "What `undone` is" and "What was tried"): each history is a trial of the page; the paths are written by hand from its table "The paths of a violation" ------------
+P2, P3, P6 = f'{D}/{name(2)}', f'{D}/{name(3)}', f'{D}/{name(6)}'
+RD = f'{D}/README.md'
+TAMPER_B = rput(2, rec(2, 'accepted', True).replace('- Rule 2.', '- Rule 2, changed twice.'))
+ORIGINAL2 = rput(2, rec(2, 'accepted', True))
+STRAY = f'{D}/notes.txt'
+history('h68-a-stray-file-added-and-removed', 'A file that is no record is added to the records folder (V-05) and removed again: it is absent at the first parent and absent at the tip, so the violation is undone.',
+        [ROOT(), commit('c1', [put(STRAY, 'a\n')]), commit('c2', [drop(STRAY)])], frm='c0', judged=2, undone=[v('c1', 'V-05', 'notes.txt', paths=[STRAY])])
+history('h69-a-stray-file-added-edited-and-removed', 'The file is added (V-05), edited (V-05) and removed: the first violation is undone, and the second never is, because the state that the edit left is not at the tip.',
+        [ROOT(), commit('c1', [put(STRAY, 'a\n')]), commit('c2', [put(STRAY, 'b\n')]), commit('c3', [drop(STRAY)])], frm='c0', judged=3,
+        violations=[v('c2', 'V-05', 'notes.txt', paths=[STRAY])], undone=[v('c1', 'V-05', 'notes.txt', paths=[STRAY])])
+history('h70-the-newest-of-two-edits-is-reverted', 'A sealed record is edited twice and the second edit is put back: the violation of the second edit is undone, the violations of the first stand, and the commit that puts back has its own (the record does not verify).',
+        [ROOT(), commit('c1', [TAMPER]), commit('c2', [TAMPER_B]), commit('c3', [TAMPER])], frm='c0', judged=3,
+        violations=[v('c1', 'P-02', name(2), 'line 17', paths=[P2]), v('c1', 'P-06', name(2), 'seal does not match', paths=[P2]), v('c3', 'P-06', name(2), 'seal does not match', paths=[P2])],
+        undone=[v('c2', 'P-06', name(2), 'seal does not match', paths=[P2])])
+history('h71-a-merge-commit-with-a-good-file', 'A merge commit whose pull request added a good file and edited a sealed record is judged by its net change against its first parent; the record is put back by the next commit and the good file is not touched: the violations are undone, and they concern the record only.',
+        [ROOT(), commit('x1', [put('good.txt', 'good\n')], parents=['c0']), commit('m', [put('good.txt', 'good\n'), TAMPER], parents=['c0', 'x1'], message='Merge pull request #4 from a/b'), commit('c3', [ORIGINAL2], parents=['m'])],
+        head='c3', frm='c0', judged=2, undone=[v('m', 'P-02', name(2), 'line 17', paths=[P2]), v('m', 'P-06', name(2), 'seal does not match', paths=[P2])], acts=[ac('c3', 'accept', P2)])
+EXEC3 = rput(3, rec(3, consequences='- Edited.'))
+EXEC3['mode'] = '100755'
+BACK3 = rput(3, rec(3))
+BACK3_EXEC = {**rput(3, rec(3)), 'mode': '100755'}
+history('h72-the-content-comes-back-and-the-mode-does-not', 'A proposed record is edited and made executable (T-01), and the next commit puts the content back and leaves the mode: the state is the mode and the object, so the violation is not undone, and the commit has the same violation.',
+        [ROOT(), commit('c1', [EXEC3]), commit('c2', [BACK3_EXEC])], frm='c0', judged=2, violations=[v('c1', 'T-01', name(3), paths=[P3]), v('c2', 'T-01', name(3), paths=[P3])])
+history('h73-the-content-and-the-mode-come-back', 'The same, and the next commit puts back the mode too: the record is as it was, and the violation is undone.',
+        [ROOT(), commit('c1', [EXEC3]), commit('c2', [BACK3])], frm='c0', judged=2, undone=[v('c1', 'T-01', name(3), paths=[P3])])
+history('h74-a-record-is-renamed-and-renamed-back', 'Record 3 is renamed (the old name is gone, P-01, and the new name is a violation of the register, A-02) and a direct push renames it back: both violations of the rename are undone, and the push that renames back has a violation of its own, because the record with the new name is removed.',
+        [ROOT(), commit('c1', [drop(P3), put(OTHER3, rec(3)), index(RENAMED_ROWS)]), commit('c2', [rput(3, rec(3)), drop(OTHER3), index(ROWS)])], frm='c0', judged=2,
+        violations=[v('c2', 'P-01', name(3, 'other'), paths=[OTHER3])],
+        undone=[v('c1', 'P-01', name(3), paths=[P3]), v('c1', 'A-02', name(3, 'other'), f'0003: {name(3)} -> {name(3, "other")}', kind='register', paths=[OTHER3])])
+DROP3_ONLY = drop(P3)
+history('h75-a-deleted-record-is-restored-byte-for-byte', 'A record is deleted and its row of the index stays: P-01, the gap in the numbers (V-08) and the row that points at nothing (V-32). The paths of the last two are the record that was deleted. The record is restored byte for byte: all three are undone.',
+        [ROOT(), commit('c1', [DROP3_ONLY]), commit('c2', [rput(3, rec(3))])], frm='c0', judged=2,
+        undone=[v('c1', 'P-01', name(3), paths=[P3]), v('c1', 'V-08', paths=[P3]), v('c1', 'V-32', 'README.md', paths=[P3])])
+NOTE_FOR_C1 = txt([dev(1, 'commit @c1@')])
+history('h76-a-deleted-record-is-restored-with-other-bytes-and-a-note', 'The record is restored with other bytes, and carries a note that names the deleting commit: the note excuses P-01, and the gap and the row stand, because the record is not as it was and no note excuses a violation of the folder or of the index.',
+        [ROOT(), commit('c1', [DROP3_ONLY]), commit('c2', [rput(3, rec(3, consequences='- Back, differently.', deviations=NOTE_FOR_C1))])], frm='c0', judged=2,
+        violations=[v('c1', 'V-08', paths=[P3]), v('c1', 'V-32', 'README.md', paths=[P3])], excused=[ex('c1', 'P-01', name(3), '', name(3), 1, 'commit @c1@', paths=[P3])])
+UNLISTED6 = rput(6, rec(6, 'accepted', True, supersedes=[5]).replace('supersedes:\n  - 0005\n', ''))
+NOTE_ON_5 = rput(5, rec(5, 'superseded by 0006', True, deviations=NOTE_FOR_C1))
+history('h77-an-excused-violation-is-not-also-undone', 'The record that supersedes record 5 is edited so that it no longer lists it: record 6 breaks P-02 and P-06, and record 5 breaks P-04 (a violation of a record whose file the commit did not change, so its path is the record that the commit changed). A note in record 5 names the commit, and a later commit puts record 6 back: the violations of record 6 are undone, and the P-04 is excused, and not also undone, although its path is as it was.',
+        [ROOT(), commit('c1', [UNLISTED6]), commit('c2', [NOTE_ON_5]), commit('c3', [rput(6, rec(6, 'accepted', True, supersedes=[5]))])], frm='c0', judged=3,
+        excused=[ex('c1', 'P-04', name(5), '0006: not sealed', name(5), 1, 'commit @c1@', paths=[P6])],
+        undone=[v('c1', 'P-02', name(6), 'line 6', paths=[P6]), v('c1', 'P-06', name(6), 'seal does not match', paths=[P6])], acts=[ac('c2', 'deviation', f'{D}/{name(5)}'), ac('c3', 'accept', P6)])
+UNSEALED_AT_START = {**W, f'{D}/{name(3)}': rec(3, 'accepted'), RD: L.readme([(r[0], 'accepted') if r[0] == 3 else r for r in ROWS])}
+history('h78-undoing-is-not-hiding', 'A record that says accepted and has no seal is in the tree when the audit starts. An edit of it breaks P-06 at that commit, and the next commit puts it back: the violation of the edit is undone, and the commit that puts it back has the same violation of its own, which stands, because the record still has no seal. Undoing one commit does not make the next one clean.',
+        [commit('c0', dump(UNSEALED_AT_START)), commit('c1', [rput(3, rec(3, 'accepted', consequences='- Edited.'))]), commit('c2', [rput(3, rec(3, 'accepted'))])], frm='c0', judged=2,
+        violations=[v('c2', 'P-06', name(3), 'no seal', paths=[P3])], undone=[v('c1', 'P-06', name(3), 'no seal', paths=[P3])])
+history('h79-a-violation-of-the-first-commit-is-undone', 'The first commit of the history holds a record that breaks the format (V-14). It is judged against an empty tree, so its record was absent at the first parent; a later commit removes the record, and the violation is undone (the commit that removes it has violations of its own).',
+        [commit('c0', dump({**W, P3: rec(3, makers='single')})), commit('c1', [drop(P3), index([r for r in ROWS if r[0] != 3])])], judged=2, acts=WORLD_ACTS,
+        violations=[v('c1', 'P-01', name(3), paths=[P3]), v('c1', 'V-08', paths=[P3, RD])], undone=[v('c0', 'V-14', name(3), paths=[P3])])
+history('h80-a-folder-is-not-absent', 'A file is added to the records folder under a name (V-05), and later the name is a folder with a file in it (V-06): a path that is a folder at the tip is not absent, so the violation of the first commit is not undone, and the folder is not the file that the second commit found (it stands too).',
+        [ROOT(), commit('c1', [put(f'{D}/sub', 'a\n')]), commit('c2', [put(f'{D}/sub/y.txt', 'b\n')])], frm='c0', judged=2, violations=[v('c1', 'V-05', 'sub', paths=[f'{D}/sub']), v('c2', 'V-06', 'sub', paths=[f'{D}/sub'])])
+history('h81-a-second-folder-of-records-is-removed', 'A README is added to another folder where tools look for records (T-03, a violation of no record whose paths are the files that the commit put under that folder), and removed: undone.',
+        [ROOT(), commit('c1', [put('docs/adr/README.md', '# adr\n')]), commit('c2', [drop('docs/adr/README.md')])], frm='c0', judged=2, undone=[v('c1', 'T-03', None, 'docs/adr', paths=['docs/adr/README.md'])])
+
+
+def same(want, got, base):
+    """The answer of the reference is what the history was written to show: the tuples without their paths, and the paths of every tuple that states them."""
+    if sorted((w[:base] for w in want), key=repr) != sorted((g[:base] for g in got), key=repr): return False
+    return all(any(g[base] == w[base] for g in got if g[:base] == w[:base]) for w in want if len(w) > base)
 
 
 def run():
@@ -349,13 +418,12 @@ def run():
         mine = shown(got, ids)
         want = h['want']
         # expectations written with @label@ in details are compared as written
-        expect = dict(judged=want['judged'], violations=sorted(want['violations'], key=repr), excused=sorted(want['excused'], key=repr), acts=sorted(want['acts'], key=repr), cases=sorted(want['cases'], key=repr))
-        ordered = {k: (sorted(val, key=repr) if isinstance(val, list) else val) for k, val in mine.items()}
-        if ordered != expect:
+        bad = [k for k, base in (('violations', 6), ('excused', 9), ('undone', 6)) if not same(want[k], mine[k], base)]
+        bad += [k for k in ('judged', 'acts', 'cases') if (sorted(want[k], key=repr) if isinstance(want[k], list) else want[k]) != (sorted(mine[k], key=repr) if isinstance(mine[k], list) else mine[k])]
+        if bad:
             failed += 1
             print('DIFFERENT', h['id'])
-            for k in expect:
-                if ordered[k] != expect[k]: print('  ', k, '\n     want', expect[k], '\n     got ', ordered[k])
+            for k in bad: print('  ', k, '\n     want', sorted(want[k], key=repr) if isinstance(want[k], list) else want[k], '\n     got ', sorted(mine[k], key=repr) if isinstance(mine[k], list) else mine[k])
         out.append((h, mine))
     shutil.rmtree(work, ignore_errors=True)
     if failed:
@@ -365,8 +433,9 @@ def run():
         doc['histories'].append({'id': h['id'], 'note': h['note'], 'head': h['head'], 'from': h['frm'], 'since': h['since'],
                                  'commits': [{'id': c['id'], 'parents': c['parents'], 'message': c['message'], 'changes': c['changes']} for c in h['commits']],
                                  'expect': {'judged': mine['judged'],
-                                            'violations': [dict(commit=q[0], kind=q[1], file=q[2], rule=q[3], detail=q[4], **({'line': q[5]} if q[5] else {})) for q in mine['violations']],
-                                            'excused': [dict(commit=q[0], kind=q[1], file=q[2], rule=q[3], detail=q[4], **({'line': q[5]} if q[5] else {}), note={'file': q[6], 'number': q[7], 'case': q[8]}) for q in mine['excused']],
+                                            'violations': [dict(commit=q[0], kind=q[1], file=q[2], rule=q[3], detail=q[4], **({'line': q[5]} if q[5] else {}), paths=list(q[6])) for q in mine['violations']],
+                                            'excused': [dict(commit=q[0], kind=q[1], file=q[2], rule=q[3], detail=q[4], **({'line': q[5]} if q[5] else {}), paths=list(q[9]), note={'file': q[6], 'number': q[7], 'case': q[8]}) for q in mine['excused']],
+                                            'undone': [dict(commit=q[0], kind=q[1], file=q[2], rule=q[3], detail=q[4], **({'line': q[5]} if q[5] else {}), paths=list(q[6])) for q in mine['undone']],
                                             'acts': [dict(commit=q[0], kind=q[1], path=q[2], pull=q[3], **({'sameChange': list(q[4])} if len(q) > 4 else {})) for q in mine['acts']],
                                             'cases': [dict(commit=q[0], kind=q[1], number=q[2]) for q in mine['cases']]}})
     json.dump(doc, open(OUT, 'w'), indent=1, ensure_ascii=True)

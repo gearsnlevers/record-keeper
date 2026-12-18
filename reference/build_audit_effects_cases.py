@@ -142,24 +142,28 @@ def key_of(v):
     return '%s:%s' % ('-' if f is None else f[:4] if re.match(r'^[0-9]{4}-', f) else 'other', v['rule'])
 
 
-def OPEN(violations, head=None, key=None, lines=None):
+def undone_of(log, undone):
+    """The entry of the log, with the violations of the key that are undone after `violations` when there are any (docs/revert.md)."""
+    return {**log, 'undone': [{k: v for k, v in x.items() if k != 'line'} for x in undone]} if undone else log
+def OPEN(violations, head=None, key=None, lines=None, undone=None):
     key = key or key_of(violations[0])
     b = body(key, violations, *(lines if lines is not None else [line_of(v, head=head) for v in violations]))
-    return ({'action': 'open', 'key': key, 'title': title(key), 'body': b}, {'at': NOW, 'event': 'opened', 'key': key, 'violations': [{k: v for k, v in x.items() if k != 'line'} for x in violations]})
-def WITH_NUMBER(action, event, number, violations, head=None, key=None):
+    return ({'action': 'open', 'key': key, 'title': title(key), 'body': b}, undone_of({'at': NOW, 'event': 'opened', 'key': key, 'violations': [{k: v for k, v in x.items() if k != 'line'} for x in violations]}, undone))
+def WITH_NUMBER(action, event, number, violations, head=None, key=None, undone=None):
     key = key or key_of(violations[0])
     b = body(key, violations, *[line_of(v, head=head) for v in violations])
-    return ({'action': action, 'key': key, 'number': number, 'title': title(key), 'body': b}, {'at': NOW, 'event': event, 'key': key, 'violations': violations})
+    return ({'action': action, 'key': key, 'number': number, 'title': title(key), 'body': b}, undone_of({'at': NOW, 'event': event, 'key': key, 'violations': violations}, undone))
 def REOPEN(number, violations, **kw): return WITH_NUMBER('reopen', 'reopened', number, violations, **kw)
 def UPDATE(number, violations, **kw): return WITH_NUMBER('update', 'changed', number, violations, **kw)
-def CLOSE(key, number, duplicate=None):
+def CLOSE(key, number, duplicate=None, undone=None):
     text = (f'Duplicate of #{duplicate}.' if duplicate else RESOLVED)
     log = {'at': NOW, 'event': 'closed', 'key': key, **({'duplicate': duplicate} if duplicate else {}), 'violations': []}
-    return ({'action': 'close', 'key': key, 'number': number, 'body': mark(key) + '\n' + text + '\n'}, log)
+    return ({'action': 'close', 'key': key, 'number': number, 'body': mark(key) + '\n' + text + '\n'}, undone_of(log, undone))
 
 
-def PLAN(head, frm, judged, violations, acts=(), excused=0):
-    return {'run': {'at': NOW, 'head': head, 'from': frm, 'judged': judged, 'violations': violations, 'excused': excused}, 'failed': violations != 0,
+def PLAN(head, frm, judged, violations, acts=(), excused=0, undone=0):
+    """`undone` is the number of violations that are undone: the run record has the key, after `excused`, only when it is above 0."""
+    return {'run': {'at': NOW, 'head': head, 'from': frm, 'judged': judged, 'violations': violations, 'excused': excused, **({'undone': undone} if undone else {})}, 'failed': violations != 0,
             'issues': [a[0] for a in acts], 'log': [a[1] for a in acts]}
 
 
@@ -541,6 +545,64 @@ case('k13-a-squash-merge-whose-commits-are-not-in-the-clone', 'The pull request 
      evidence={'@s1@': entry(author=1001, head=HEAD, reviews=[rv(1002, commit_id=OLD)])}, plan=PLAN('@s1@', '@c0@', 2, 1, [OPEN([lv('@s1@', 'commit', None, 'A-03', f'pin {PIN}: 1 of 2 approvals')])]))
 case('k14-a-squash-merge-whose-branch-is-in-the-clone', 'The same, with the branch still in the clone (the commits are there, though not in the history of main): b1 is an ancestor of b2 and holds the changed file, so the approval is carried. This is the same rule, and the audit does not ask how the pull request was merged.',
      SQ, frm='c0', evidence={'@s1@': entry(author=1001, head='@b2@', reviews=BOB_B1)}, plan=PLAN('@s1@', '@c0@', 2, 0))
+
+
+
+# ---- group u: undone violations (docs/revert.md, "What the audit does with an undone violation") -----------------------------------------------
+# A violation of a commit whose paths are, at the tip, as they were at the first parent of the commit is undone: it is not counted, it does not keep its incident open, the log says it, and the
+# run record has the key only when it is above 0. The violations that are excused are never also undone.
+ORIGINAL2 = rput(2, rec(2, 'accepted', True))
+BACK = [ROOT(), commit('c1', [TAMPER]), commit('c2', [ORIGINAL2])]
+case('u01-an-edit-that-is-put-back-closes-its-issues', 'A sealed record is edited by a push and the next commit puts it back: the two violations of the first commit are undone and nothing stands. The open issues are closed with the text of a resolved issue, and the entry of the log for each key says what was undone. The run fails no more.',
+     BACK, frm='c0', issues=[issue(11, K02, violations=[V02]), issue(12, K06, violations=[V06])], plan=PLAN('@c2@', '@c0@', 2, 0, [CLOSE(K02, 11, undone=[V02]), CLOSE(K06, 12, undone=[V06])], undone=2))
+case('u02-an-undone-violation-opens-nothing', 'The same history with no issue: nothing is opened for an undone violation, the log has no entry, and the run record counts what was undone.',
+     BACK, frm='c0', issues=[], plan=PLAN('@c2@', '@c0@', 2, 0, undone=2))
+case('u03-a-closed-issue-is-left-alone', 'The same history with the issues closed already: nothing is done.',
+     BACK, frm='c0', issues=[issue(11, K02, 'closed', violations=[V02]), issue(12, K06, 'closed', violations=[V06])], plan=PLAN('@c2@', '@c0@', 2, 0, undone=2))
+TAMPER_B = rput(2, rec(2, 'accepted', True).replace('- Rule 2.', '- Rule 2, changed twice.'))
+SERIES = [ROOT(), commit('c1', [TAMPER]), commit('c2', [TAMPER_B]), commit('c3', [TAMPER])]
+V06_C2, V06_C3 = lv('@c2@', 'commit', name(2), 'P-06', 'seal does not match'), lv('@c3@', 'commit', name(2), 'P-06', 'seal does not match')
+case('u04-one-key-with-standing-and-undone-violations-opens-with-both', 'A sealed record is edited, edited again and put back to the first edit: the violation of the second edit is undone, and those of the first edit and of the commit that put it back stand. The issue of P-06 lists the two that stand, and the entry of the log has the one that is undone after them.',
+     SERIES, frm='c0', issues=[], plan=PLAN('@c3@', '@c0@', 3, 3, [OPEN([V02]), OPEN([V06, V06_C3], undone=[V06_C2])], undone=1))
+case('u05-an-open-issue-with-standing-and-undone-violations-is-updated', 'The same history, and the open issue of P-06 has the text that a run wrote before the third commit: it is updated, and the entry says `changed` and has the violation that is undone.',
+     SERIES, frm='c0', issues=[issue(11, K02, violations=[V02]), issue(12, K06, violations=[V06])], plan=PLAN('@c3@', '@c0@', 3, 3, [UPDATE(12, [V06, V06_C3], undone=[V06_C2])], undone=1))
+case('u06-a-closed-issue-is-reopened-with-the-standing-violations', 'The same history, and the issue of P-06 was closed: it is reopened with the violations that stand, and the entry says `reopened` and has the one that is undone.',
+     SERIES, frm='c0', issues=[issue(11, K02, violations=[V02]), issue(12, K06, 'closed', violations=[V06])], plan=PLAN('@c3@', '@c0@', 3, 3, [REOPEN(12, [V06, V06_C3], undone=[V06_C2])], undone=1))
+case('u07-a-duplicate-of-a-key-with-undone-violations', 'The same history, with two open issues of P-06 that say what the audit says: the second is closed as a duplicate, and the entry of the log for it has the violation that is undone as well, as every entry of that key has.',
+     SERIES, frm='c0', issues=[issue(11, K02, violations=[V02]), issue(12, K06, violations=[V06, V06_C3]), issue(13, K06, violations=[V06, V06_C3])], plan=PLAN('@c3@', '@c0@', 3, 3, [CLOSE(K06, 13, duplicate=12, undone=[V06_C2])], undone=1))
+NOTE12 = txt([dev(1, 'issue 12')])
+NOTED = lambda text: rput(2, rec(2, 'accepted', True, deviations=NOTE12).replace('- Rule 2.', text))
+EX = [ROOT({**W, f'{D}/{name(2)}': rec(2, 'accepted', True, deviations=NOTE12)}), commit('c1', [NOTED('- Rule 2, changed.')], message='Edit rule 2 (#12)'), commit('c2', [NOTED('- Rule 2, changed twice.')], message='Edit rule 2 again'),
+      commit('c3', [NOTED('- Rule 2, changed.')], message='Put it back (#12)')]
+case('u08-excused-and-undone-violations-close-an-issue-together', 'The record has a note that cites issue 12 before the audit starts. Two edits that mention #12 are excused, and the edit between them, which does not, is undone by the third: no violation stands, so both incidents close. An excused violation is not also undone, and the key that has only excused violations has no `undone` in its entry.',
+     EX, frm='c0', issues=[issue(11, K02, violations=[V02]), issue(12, K06, violations=[V06])],
+     plan=PLAN('@c3@', '@c0@', 3, 0, [CLOSE(K02, 11), CLOSE(K06, 12, undone=[V06_C2])], excused=3, undone=1))
+PINBACK = put(PIN, 'version: 1\n')
+A03_PIN = lv('@c1@', 'commit', None, 'A-03', f'pin {PIN}: no pull request')
+case('u09-an-act-that-was-not-approved-and-is-put-back', 'The pin is changed by a push (A-03: no pull request) and the next commit, a pull request that an owner approved, puts it back: the violation of the push is undone, the incident of the key `-:A-03` is closed, and the commit that undoes it has no violation.',
+     [ROOT(), commit('c1', [PINCHG]), commit('c2', [PINBACK], message=PULL7)], frm='c0', evidence={'@c1@': NOPULL, '@c2@': entry(author=1001)}, issues=[issue(11, '-:A-03', violations=[A03_PIN])],
+     plan=PLAN('@c2@', '@c0@', 2, 0, [CLOSE('-:A-03', 11, undone=[A03_PIN])], undone=1))
+case('u10-the-commit-that-puts-it-back-by-a-push-has-its-own-violation', 'The same, and the commit that puts the pin back is a push too: the first violation is undone, and the second stands: undoing is not hiding. The one issue of the key lists the second only.',
+     [ROOT(), commit('c1', [PINCHG]), commit('c2', [PINBACK])], frm='c0', evidence={'@c1@': NOPULL, '@c2@': NOPULL}, issues=[],
+     plan=PLAN('@c2@', '@c0@', 2, 1, [OPEN([lv('@c2@', 'commit', None, 'A-03', f'pin {PIN}: no pull request')], undone=[A03_PIN])], undone=1))
+WFTREE = {**owned(), WF: 'name: Records integrity\n'}
+WF_EDIT = {**put(WF, 'name: Records integrity\n# edited\n'), 'mode': '100755'}
+WF_BACK_EXEC = {**put(WF, 'name: Records integrity\n'), 'mode': '100755'}
+WF_BACK = put(WF, 'name: Records integrity\n')
+A03_WF = lv('@c1@', 'commit', None, 'A-03', f'workflow {WF}: no pull request')
+case('u11-the-content-comes-back-and-the-mode-does-not', 'A workflow file is edited and made executable by a push (A-03). The next commit, approved, puts the content back and leaves the mode: the state of a path is its mode and its object, so the violation is not undone.',
+     [ROOT(WFTREE), commit('c1', [WF_EDIT]), commit('c2', [WF_BACK_EXEC], message=PULL7)], frm='c0', evidence={'@c1@': NOPULL, '@c2@': entry(author=1001)}, issues=[],
+     plan=PLAN('@c2@', '@c0@', 2, 1, [OPEN([A03_WF])]))
+case('u12-the-content-and-the-mode-come-back', 'The same, and the approved commit puts back the mode as well: the file is as it was at the first parent of the push, and the violation is undone.',
+     [ROOT(WFTREE), commit('c1', [WF_EDIT]), commit('c2', [WF_BACK], message=PULL7)], frm='c0', evidence={'@c1@': NOPULL, '@c2@': entry(author=1001)}, issues=[],
+     plan=PLAN('@c2@', '@c0@', 2, 0, undone=1))
+A03_PIN_TWO = lv('@c1@', 'commit', None, 'A-03', f'pin {PIN}: 1 of 2 approvals')
+case('u13-too-few-approvals-and-put-back', 'The settings need two approvals. A change of the pin has one (A-03: 1 of 2 approvals) and a later pull request with two approvals puts it back: the violation is undone, and the log says so at the close of the incident.',
+     [ROOT(owned(approvals=2)), commit('c1', [PINCHG], message=PULL7), commit('c2', [PINBACK], message='Merge pull request #8 from a/b')], frm='c0',
+     evidence={'@c1@': entry(author=1001), '@c2@': entry(number=8, author=1001, reviews=[rv(1002)])}, issues=[issue(11, '-:A-03', violations=[A03_PIN_TWO])],
+     plan=PLAN('@c2@', '@c0@', 2, 0, [CLOSE('-:A-03', 11, undone=[A03_PIN_TWO])], undone=1))
+case('u14-a-violation-of-the-history-is-never-undone', 'A start that is not in the history (A-01) is no commit: it stands, with no path, whatever the tip is.', [ROOT(), commit('c1', [TAMPER]), commit('c2', [ORIGINAL2])], frm=HEX0, issues=[],
+     plan=PLAN('@c2@', HEX0, 3, 1, [OPEN([lv('@c2@', 'history', None, 'A-01', f'from {HEX0}')])], undone=2))
 
 
 # ---- run every case: build the history, run the reference, compare with the plan written above ---------------------------------------------------
