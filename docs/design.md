@@ -69,7 +69,7 @@ The protocol cannot be designed once and for all, so it carries its own way to c
 | 2 | Sealing | A record carries its seal, so any later change to it is visible to a hash comparison, and a copy can be verified on its own. | Say whether an allowed change was right. | yes |
 | 3 | Detection | A nightly audit re-checks every record against its seal, the erratum chain and the history since the last audit, and again on every push to the default branch. | Look at what it cannot read: a rewritten history is only noticed because the audit remembers the last commit it saw. | yes |
 | 4 | Logging | Each violation opens one deduplicated issue and is appended to an incident log. A deviation that a maintainer accepted lives in the record's `Known deviations`. | Decide whether a violation matters. | yes |
-| 5 | Reaction | The audit opens a pull request that reverts the offending change, and the default branch shows a red status until it is resolved. A person merges it. | Revert by itself: no bot writes to the default branch. | later |
+| 5 | Reaction | The audit opens a pull request that reverts the offending change, and the default branch shows a red status until it is resolved. A person merges it. Specified in [the revert](revert.md). | Revert by itself: no bot writes to the default branch. | later |
 
 Layers 1 and 2 are the ones that cost a contributor something. Layers 3 and 4 exist because layer 1 can be bypassed by a person who is allowed to, and the audit must not trust anything in the repository that a bypass could have rewritten.
 
