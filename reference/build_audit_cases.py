@@ -398,6 +398,8 @@ history('h80-a-folder-is-not-absent', 'A file is added to the records folder und
         [ROOT(), commit('c1', [put(f'{D}/sub', 'a\n')]), commit('c2', [put(f'{D}/sub/y.txt', 'b\n')])], frm='c0', judged=2, violations=[v('c1', 'V-05', 'sub', paths=[f'{D}/sub']), v('c2', 'V-06', 'sub', paths=[f'{D}/sub'])])
 history('h81-a-second-folder-of-records-is-removed', 'A README is added to another folder where tools look for records (T-03, a violation of no record whose paths are the files that the commit put under that folder), and removed: undone.',
         [ROOT(), commit('c1', [put('docs/adr/README.md', '# adr\n')]), commit('c2', [drop('docs/adr/README.md')])], frm='c0', judged=2, undone=[v('c1', 'T-03', None, 'docs/adr', paths=['docs/adr/README.md'])])
+history('h82-the-paths-of-a-second-folder-are-the-ones-under-it', 'The commit that adds the README of another folder where tools look for records adds a good file elsewhere too, and the next commit removes the README only. The paths of T-03 are the ones of the commit under that folder, so the violation is undone and the good file stays; a rule that took every path of the commit would not undo it.',
+        [ROOT(), commit('c1', [put('docs/adr/README.md', '# adr\n'), put('good.txt', 'good\n')]), commit('c2', [drop('docs/adr/README.md')])], frm='c0', judged=2, undone=[v('c1', 'T-03', None, 'docs/adr', paths=['docs/adr/README.md'])])
 
 
 def same(want, got, base):
