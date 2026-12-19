@@ -52,9 +52,10 @@ Slice 2 gives every violation a field `paths`: a list of paths from the root of 
 | P-15 | the workflow file that the detail names |
 | T-03 | the paths of the commit under the other folder that the detail names |
 | any other rule, with a file that the commit changed | that file, with the records folder in front of it |
+| T-02 (a git attribute), when the commit did not change the record file that the rule names | the attribute files that the commit changed: every changed path whose last name is `.gitattributes`, at any depth |
 | any other rule | every path that the commit changed inside the records folder |
 
-The last row catches the rules that have no file or whose file the commit did not change: a folder rule such as V-08, a rule of the index (V-32 for a row that points at a record the commit deleted), a rule of a git attribute (T-02: the attribute file is the path, not the record the rule names). When no path is found, the violation has none: it is never undone and no revert is made for it (inference: no trial reached it).
+The last row catches the rules that have no file or whose file the commit did not change: a folder rule such as V-08, a rule of the index (V-32 for a row that points at a record the commit deleted). A rule of a git attribute (T-02) has its own row before it: the attribute file is the path, not the record the rule names, because a commit that sets an attribute with a file above the records folder changes nothing inside it; the last row is for a commit that changed no attribute file. When no path is found, the violation has none: it is never undone and no revert is made for it (inference: no trial reached it).
 
 ### What was tried
 
@@ -72,6 +73,9 @@ Each row is a trial: a change made to a scratch repository, the audit of v1.4.0,
 | Two commits that changed the same workflow file (two violations), the newer one reverted | the newer is undone; the older is offered next. The test is on the state, not on who touched the path last |
 | A stray file added (V-05), edited (V-05), removed by a pull request | the first is undone; **the second never is**: the state it left cannot come back ([what cannot be closed](#what-cannot-be-closed)) |
 | A record deleted, then restored with other bytes and a note that names the deleting commit | P-01 is excused by the note; V-08 and V-32 stay, and are **not undone**: no note excuses a violation of the index or the folder |
+| An attribute file at the root of the repository (T-02 for every file of the records folder that its pattern names), removed again | undone: the path of T-02 is the attribute file (taken from the last row alone, the commit changed nothing inside the records folder, so the violation would have no path and would never be undone) |
+| The same, the attribute file in the folder above the records folder, and in the records folder next to a stray file (V-05) | undone for T-02, with the attribute file as its only path; the stray file is the path of V-05, which stands when only the attribute file is removed |
+| An attribute file added and an edit of the record that carries the attribute, in one commit; the record put back and the attribute left | the record is the path of T-02 (the file that the commit changed comes first): the violation of the first commit is undone, and the commit that puts the record back has the same violation of its own, which stands |
 | A rewritten history (`--since` with an id that is not in the history) | A-01 is listed, with no path, at the tip; never undone, no entry in the plan |
 | A record that says `accepted` and has no seal, in the adoption commit itself | kind `state`: the audit closes the incident when the records are sealed, as it does today; the plan has no entry |
 
