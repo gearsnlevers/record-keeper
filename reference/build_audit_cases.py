@@ -401,6 +401,21 @@ history('h81-a-second-folder-of-records-is-removed', 'A README is added to anoth
 history('h82-the-paths-of-a-second-folder-are-the-ones-under-it', 'The commit that adds the README of another folder where tools look for records adds a good file elsewhere too, and the next commit removes the README only. The paths of T-03 are the ones of the commit under that folder, so the violation is undone and the good file stays; a rule that took every path of the commit would not undo it.',
         [ROOT(), commit('c1', [put('docs/adr/README.md', '# adr\n'), put('good.txt', 'good\n')]), commit('c2', [drop('docs/adr/README.md')])], frm='c0', judged=2, undone=[v('c1', 'T-03', None, 'docs/adr', paths=['docs/adr/README.md'])])
 
+P4 = f'{D}/{name(4)}'
+DROP4 = drop(P4)
+RESTORE3, RESTORE4 = rput(3, rec(3)), rput(4, rec(4, 'rejected'))
+history('h83-two-records-are-deleted-and-one-is-restored', 'Two records are deleted and their rows of the index stay: each has its P-01, and the gap in the numbers (V-08) and the two rows that point at nothing (V-32) concern both records. One record is restored byte for byte: the P-01 of that record is undone, and the rest stands, because a violation with two paths is undone only when every one of them is back (the record that is still absent is not as it was).',
+        [ROOT(), commit('c1', [DROP3_ONLY, DROP4]), commit('c2', [RESTORE3])], frm='c0', judged=2,
+        violations=[v('c1', 'P-01', name(4), paths=[P4]), v('c1', 'V-08', paths=[P3, P4]), v('c1', 'V-32', 'README.md', paths=[P3, P4]), v('c1', 'V-32', 'README.md', paths=[P3, P4])],
+        undone=[v('c1', 'P-01', name(3), paths=[P3])])
+history('h84-two-records-are-deleted-and-both-are-restored', 'The same, and the next commit restores both records: every path of every violation is back, so all of them are undone.',
+        [ROOT(), commit('c1', [DROP3_ONLY, DROP4]), commit('c2', [RESTORE3, RESTORE4])], frm='c0', judged=2,
+        undone=[v('c1', 'P-01', name(3), paths=[P3]), v('c1', 'P-01', name(4), paths=[P4]), v('c1', 'V-08', paths=[P3, P4]), v('c1', 'V-32', 'README.md', paths=[P3, P4]), v('c1', 'V-32', 'README.md', paths=[P3, P4])])
+ADR_README, ADR_SIBLING, ADR_OTHER = 'docs/adr/README.md', 'docs/adr.md', 'docs/adr-x/notes.txt'
+history('h85-the-paths-of-a-second-folder-end-at-its-name', 'The commit that adds the README of another folder where tools look for records (docs/adr) also adds a file next to that folder that begins with its name (docs/adr.md) and a file in a folder whose name begins with it (docs/adr-x): they are not under docs/adr, so they are not paths of T-03. The next commit removes the README only: the violation is undone, and the two files stay.',
+        [ROOT(), commit('c1', [put(ADR_README, '# adr\n'), put(ADR_SIBLING, 'a\n'), put(ADR_OTHER, 'b\n')]), commit('c2', [drop(ADR_README)])], frm='c0', judged=2,
+        undone=[v('c1', 'T-03', None, 'docs/adr', paths=[ADR_README])])
+
 
 def same(want, got, base):
     """The answer of the reference is what the history was written to show: the tuples without their paths, and the paths of every tuple that states them."""

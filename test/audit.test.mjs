@@ -287,6 +287,32 @@ describe('the violations that are undone (docs/revert.md)', () => {
   });
 });
 
+describe('the paths of a violation that has more than one, and the rules that name paths of other files (docs/revert.md)', () => {
+  const shape = (id) => histories.find((h) => h.id === id).expect;
+  const rulesOf = (list) => list.map((v) => v.rule).sort();
+
+  test('a violation with two paths is undone only when both are back: one restored record leaves the gap and the two rows standing, two restored undo all of them', () => {
+    const one = shape('h83-two-records-are-deleted-and-one-is-restored');
+    assert.deepEqual(one.undone.map((v) => [v.rule, v.paths.length]), [['P-01', 1]]);
+    assert.deepEqual(rulesOf(one.violations), ['P-01', 'V-08', 'V-32', 'V-32']);
+    for (const v of one.violations.filter((q) => q.rule === 'V-08' || q.rule === 'V-32')) assert.equal(v.paths.length, 2, `${v.rule} concerns both records`);
+    const both = shape('h84-two-records-are-deleted-and-both-are-restored');
+    assert.deepEqual(both.violations, []);
+    assert.deepEqual(rulesOf(both.undone), ['P-01', 'P-01', 'V-08', 'V-32', 'V-32']);
+  });
+
+  test('the paths of T-03 are the ones under the other folder: a file next to it and a file in a folder that begins with its name are not among them', () => {
+    const history = histories.find((h) => h.id === 'h85-the-paths-of-a-second-folder-end-at-its-name');
+    const added = history.commits.find((c) => c.id === 'c1').changes.map((change) => change.write).sort();
+    assert.deepEqual(added, ['docs/adr-x/notes.txt', 'docs/adr.md', 'docs/adr/README.md']);
+    assert.deepEqual(history.expect.undone.map((v) => [v.rule, v.detail, v.paths]), [['T-03', 'docs/adr', ['docs/adr/README.md']]]);
+    const { repo, ids } = built.get(history.id);
+    const got = audit(repo, ids.c2, { from: ids.c0 });
+    assert.deepEqual(got.undone.map((v) => v.paths), [['docs/adr/README.md']]);
+    assert.deepEqual(got.violations, []);
+  });
+});
+
 describe('the setting shared-changes', () => {
   const judged = (id) => {
     const { repo, ids } = built.get(id);
