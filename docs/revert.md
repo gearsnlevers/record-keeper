@@ -310,7 +310,7 @@ No revert pull request can be made: <reason.text>
 
 **Undone and excused** commits get no line: their violations are not in the body.
 
-**Untrusted text.** A path and the detail of a problem can be anything a person committed. They are written as above, so that an `@` in a file name mentions nobody (tried: the existing violation line of an issue for a file named `@someone-please-look.txt` shows the name as it is; the lines of the revert plan do not; how GitHub renders either is not tried here). A commit message is not read. A closing keyword is never written: an issue that a merge could close would close an incident that the audit still reports.
+**Untrusted text.** A path and the detail of a problem can be anything a person committed. They are written as above, so that an `@` in a file name mentions nobody (tried: the existing violation line of an issue for a file named `@someone-please-look.txt` shows the name as it is; the lines of the revert plan do not; how GitHub renders either is not tried here). A commit message is not read. A closing keyword is never written: an issue that a merge could close would close an incident that the audit still reports. A detail that has a closing keyword in it (close, fix or resolve, in any form and any case) is written in a code span, as a path is, where it closes nothing.
 
 **Slice 4** adds a line for a commit that has a revert pull request open (words proposed, decided with slice 4): `A revert pull request is open: #<number>. Merging it undoes this. If the change was meant, close that pull request and add a note to Known deviations instead.`
 
