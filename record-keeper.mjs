@@ -2146,9 +2146,10 @@ function incidentLine(rule, violations) {
  * What to do with the incident issues, the log and the record of the run, from the result of `audit`, the issues of the repository
  * (readIssues) and the time of the run as text (docs/audit-effects.md). Only the violations that stand keep an incident open and make the
  * run fail; the ones that are undone are written to the log, with their key, and counted in the record of the run
- * (docs/revert.md, "What the audit does with an undone violation"). Returns { run, failed, issues, log }.
+ * (docs/revert.md, "What the audit does with an undone violation"). `lines` (incidentLines of the revert plan) is the text that follows the violation lines of
+ * an issue, by key: with none, the body is the violation lines and nothing more. Returns { run, failed, issues, log }.
  */
-export function planAudit(result, issues, now) {
+export function planAudit(result, issues, now, lines = new Map()) {
   const incidents = new Map();
   for (const violation of result.violations) {
     const key = incidentKey(violation);
@@ -2189,7 +2190,7 @@ export function planAudit(result, issues, now) {
     }
     const [subject, rule] = key.split(':');
     const title = `Records: ${subject === '-' ? 'the repository' : subject === 'other' ? 'other files' : subject}: [${rule}] ${ruleText(rule)}`;
-    const text = `${marker(key)}\n${incidentLine(rule, violations)}\n\n${violations.map(line).join('')}`;
+    const text = `${marker(key)}\n${incidentLine(rule, violations)}\n\n${violations.map(line).join('')}${lines.get(key) ?? ''}`;
     if (found.length === 0) act('open', key, undefined, title, text, {}, violations);
     else if (open.length === 0) act('reopen', key, found[0].number, title, text, {}, violations);
     else {
@@ -2207,6 +2208,7 @@ export function planAudit(result, issues, now) {
 
 // ---- the revert plan: docs/revert.md --------------------------------------------------------------------------------------------
 
+const REVERT_LINK = 'https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand';
 const REVERT_NO_PATH = 'the violation names no path of the commit';
 const REVERT_BAR = 'it would change the owners or the protocol, which needs every owner and seven days (the amendment bar)';
 const REVERT_MADE_BY = { name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com' };
@@ -2226,6 +2228,7 @@ const revertDetail = (detail) => (CLOSING_KEYWORD.test(detail) ? revertSpan(deta
 /** The first ten items joined with ", ", and ` and N more` for the rest. */
 const revertNamed = (items) => `${items.slice(0, REVERT_NAMED).join(', ')}${items.length > REVERT_NAMED ? ` and ${items.length - REVERT_NAMED} more` : ''}`;
 const revertPaths = (paths) => revertNamed(paths.map(revertSpan));
+const revertActs = (acts) => revertNamed(acts.map(({ kind, path: actPath }) => `${kind} ${revertSpan(actPath)}`));
 /** A problem as the check words it, without the place: [rule] what is wrong (detail). The detail of a rule of the format is left out, as the log of the audit leaves it out. */
 const revertProblem = ({ rule, detail }) => `[${rule}] ${ruleText(rule)}${detailOf({ rule, detail }) ? ` (${revertDetail(detailOf({ rule, detail }))})` : ''}`;
 
@@ -2338,6 +2341,46 @@ export function planReverts(repo, result) {
     entries.push({ ...shown, built });
   }
   return entries;
+}
+
+/** The words that follow `- <id>: ` in an incident issue, for an entry that is offered or not possible (docs/revert.md, "The lines in the incident issue"). */
+function revertWords(entry) {
+  if (entry.status === 'not-possible') return `No revert pull request can be made: ${entry.reason.text}`;
+  const { restore, leftAlone, built } = entry;
+  const where = entry.parent === null ? 'in the empty tree, which a commit with no first parent is judged against' : `at ${entry.parent.slice(0, 12)}, the first parent of the commit`;
+  let words = `A revert pull request can be made: it puts ${revertPaths(restore)} back as ${restore.length === 1 ? 'it was' : 'they were'} ${where}.`;
+  if (leftAlone.length > 0) words += ` It leaves ${revertPaths(leftAlone)} alone.`;
+  words += ` The check accepts it, and ${built.acts.length === 0 ? 'it carries no act' : `it carries the act${built.acts.length === 1 ? '' : 's'} ${revertActs(built.acts)}, which the owners must approve`}.`;
+  if (entry.violations.filter(({ state }) => state === 'standing').every(({ file }) => file !== null && RECORD_FILE.test(file))) {
+    words += ' If the change was meant, do not make the revert: add a note that names the commit to the Known deviations of the record.';
+  }
+  return `${words} By hand: ${REVERT_LINK}`;
+}
+
+/**
+ * The lines that follow the violation lines of an incident issue, by the key of the issue: an empty line, and one line for each commit of the key that has an entry offered or
+ * not possible, the oldest commit first (docs/revert.md, "The lines in the incident issue"). A key with no such commit is not in the map, and its issue is as it was.
+ */
+export function incidentLines(entries, violations) {
+  const byCommit = new Map(entries.map((entry) => [entry.commit, entry]));
+  const position = new Map(entries.map((entry, index) => [entry.commit, index]));
+  const commitsOf = new Map();
+  for (const violation of violations) {
+    if (violation.kind !== 'commit' && violation.kind !== 'register') continue;
+    const key = incidentKey(violation);
+    commitsOf.set(key, new Set([...(commitsOf.get(key) ?? []), violation.commit]));
+  }
+  const lines = new Map();
+  for (const [key, commits] of commitsOf) {
+    const asked = [...commits].filter((id) => ['offered', 'not-possible'].includes(byCommit.get(id)?.status)).sort((a, b) => position.get(b) - position.get(a));
+    if (asked.length > 0) lines.set(key, `\n${asked.map((id) => `- ${id}: ${revertWords(byCommit.get(id))}\n`).join('')}`);
+  }
+  return lines;
+}
+
+/** The result of `audit` and the revert plan of it: the lines of the incident issues, by key. */
+function revertLines(repo, result) {
+  return incidentLines(planReverts(repo, result), result.violations);
 }
 
 // ---- announcements: docs/announcements.md -----------------------------------------------------------------------------------------------
@@ -2876,7 +2919,14 @@ function runAuditPlan(args, readFile) {
     if (!(error instanceof Unreadable)) throw error;
     return { code: 2, stdout: '', stderr: `record-keeper: ${error.message}\n` };
   }
-  return { code: 0, stdout: `${JSON.stringify(planAudit(result, issues.value, only('--now')))}\n`, stderr: '' };
+  let lines;
+  try {
+    lines = revertLines(only('--repo') ?? '.', result);
+  } catch (error) {
+    if (!(error instanceof Unreadable)) throw error;
+    return { code: 2, stdout: '', stderr: `record-keeper: ${error.message}\n` };
+  }
+  return { code: 0, stdout: `${JSON.stringify(planAudit(result, issues.value, only('--now'), lines))}\n`, stderr: '' };
 }
 
 function runRevertPlan(args, readFile) {
