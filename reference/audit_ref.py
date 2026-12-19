@@ -106,6 +106,8 @@ def audit(repo, head_rev, from_=None, since=None, evidence=None):
             if rule == 'P-15': paths = [detail]
             elif rule == 'T-03': paths = [p for p in changed if p.startswith(detail + '/')]
             elif f is not None and folder_prefix + f in changed: paths = [folder_prefix + f]
+            # a rule of a git attribute (T-02) whose record the commit did not change: the attribute files that the commit changed, at any depth
+            elif rule == 'T-02' and any(p.split('/')[-1] == '.gitattributes' for p in changed): paths = [p for p in changed if p.split('/')[-1] == '.gitattributes']
             else: paths = in_folder
             found.append({'commit': cid, 'kind': 'commit', 'file': f, 'rule': rule, 'detail': detail or '', 'paths': by_bytes(paths)})
         for kind, p in res['acts']:

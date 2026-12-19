@@ -415,6 +415,23 @@ ADR_README, ADR_SIBLING, ADR_OTHER = 'docs/adr/README.md', 'docs/adr.md', 'docs/
 history('h85-the-paths-of-a-second-folder-end-at-its-name', 'The commit that adds the README of another folder where tools look for records (docs/adr) also adds a file next to that folder that begins with its name (docs/adr.md) and a file in a folder whose name begins with it (docs/adr-x): they are not under docs/adr, so they are not paths of T-03. The next commit removes the README only: the violation is undone, and the two files stay.',
         [ROOT(), commit('c1', [put(ADR_README, '# adr\n'), put(ADR_SIBLING, 'a\n'), put(ADR_OTHER, 'b\n')]), commit('c2', [drop(ADR_README)])], frm='c0', judged=2,
         undone=[v('c1', 'T-03', None, 'docs/adr', paths=[ADR_README])])
+ATTR = 'linguist-generated: set'
+history('h86-an-attribute-file-at-the-root-is-added-and-removed', 'A .gitattributes file at the root of the repository gives record 3 a git attribute (T-02). The commit changed no file of that record, so the path of the violation is the attribute file; a file whose name only ends with the name of an attribute file (docs/x.gitattributes) is not one. The next commit removes the attribute file and leaves the other: the violation is undone.',
+        [ROOT(), commit('c1', [put('.gitattributes', f'{D}/0003-* linguist-generated\n'), put('docs/x.gitattributes', 'x\n')]), commit('c2', [drop('.gitattributes')])], frm='c0', judged=2,
+        undone=[v('c1', 'T-02', name(3), ATTR, paths=['.gitattributes'])])
+history('h87-an-attribute-file-above-the-folder-is-added-and-removed', 'The attribute file is in the folder above the records folder (docs), not at the root and not in the records folder: any attribute file that the commit changed is the path, at any depth. Removing it undoes the violation.',
+        [ROOT(), commit('c1', [put('docs/.gitattributes', 'decisions/0003-* linguist-generated\n')]), commit('c2', [drop('docs/.gitattributes')])], frm='c0', judged=2,
+        undone=[v('c1', 'T-02', name(3), ATTR, paths=['docs/.gitattributes'])])
+history('h88-an-attribute-file-that-stays-keeps-the-violation', 'The attribute file is added at the root and stays: the violation is not undone.',
+        [ROOT(), commit('c1', [put('.gitattributes', f'{D}/0003-* linguist-generated\n')])], frm='c0', judged=1,
+        violations=[v('c1', 'T-02', name(3), ATTR, paths=['.gitattributes'])])
+history('h89-the-attribute-file-of-the-records-folder-and-a-stray-file', 'A commit adds an attribute file to the records folder and a stray file to it (V-05). The path of T-02 is the attribute file, and that of V-05 the stray file (it is no record the rule names, and the attribute file is not in the paths of a rule that is not about an attribute). The next commit removes the attribute file only: T-02 is undone, and V-05 stands.',
+        [ROOT(), commit('c1', [put(f'{D}/.gitattributes', '0003-* linguist-generated\n'), put(STRAY, 'a\n')]), commit('c2', [drop(f'{D}/.gitattributes')])], frm='c0', judged=2,
+        violations=[v('c1', 'V-05', 'notes.txt', paths=[STRAY])], undone=[v('c1', 'T-02', name(3), ATTR, paths=[f'{D}/.gitattributes'])])
+EDITED3 = rput(3, rec(3, consequences='- Edited.'))
+history('h90-a-record-that-the-commit-changed-keeps-its-file', 'A commit adds an attribute file at the root and edits record 3, which the attribute is set on: the commit changed the record, so the path of T-02 is the record and not the attribute file (the row "a file that the commit changed" comes first). The next commit puts the record back and leaves the attribute: the violation of the first commit is undone, and the second commit has the same violation of its own, which stands.',
+        [ROOT(), commit('c1', [put('.gitattributes', f'{D}/0003-* linguist-generated\n'), EDITED3]), commit('c2', [rput(3, rec(3))])], frm='c0', judged=2,
+        violations=[v('c2', 'T-02', name(3), ATTR, paths=[P3])], undone=[v('c1', 'T-02', name(3), ATTR, paths=[P3])])
 
 
 def same(want, got, base):

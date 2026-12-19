@@ -311,6 +311,17 @@ describe('the paths of a violation that has more than one, and the rules that na
     assert.deepEqual(got.undone.map((v) => v.paths), [['docs/adr/README.md']]);
     assert.deepEqual(got.violations, []);
   });
+
+  test('the path of T-02 is the attribute file that the commit changed, at any depth, when the commit did not change the record; the record itself when it did', () => {
+    const paths = (id, list) => shape(id)[list].map((v) => [v.rule, v.paths]);
+    assert.deepEqual(paths('h86-an-attribute-file-at-the-root-is-added-and-removed', 'undone'), [['T-02', ['.gitattributes']]]);
+    assert.deepEqual(paths('h87-an-attribute-file-above-the-folder-is-added-and-removed', 'undone'), [['T-02', ['docs/.gitattributes']]]);
+    assert.deepEqual(paths('h88-an-attribute-file-that-stays-keeps-the-violation', 'violations'), [['T-02', ['.gitattributes']]]);
+    assert.deepEqual(paths('h89-the-attribute-file-of-the-records-folder-and-a-stray-file', 'undone'), [['T-02', ['docs/decisions/.gitattributes']]]);
+    assert.deepEqual(paths('h89-the-attribute-file-of-the-records-folder-and-a-stray-file', 'violations'), [['V-05', ['docs/decisions/notes.txt']]]);
+    assert.deepEqual(paths('h90-a-record-that-the-commit-changed-keeps-its-file', 'undone'), [['T-02', ['docs/decisions/0003-third.md']]]);
+    assert.deepEqual(paths('h90-a-record-that-the-commit-changed-keeps-its-file', 'violations'), [['T-02', ['docs/decisions/0003-third.md']]]);
+  });
 });
 
 describe('the setting shared-changes', () => {

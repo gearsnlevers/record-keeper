@@ -1707,13 +1707,18 @@ function changedPaths(base, commit) {
 /**
  * The paths that a problem of a commit concerns, from what the audit knows and never from its detail (docs/revert.md, "The paths of a violation"), sorted by bytes.
  * `changed` is the paths that the commit changed against its first parent and `folder` the records folder of that first parent. P-15 has the workflow file that it
- * names and T-03 the paths of the commit under the other folder; any other rule has its file when the commit changed it, and otherwise every path that the commit
- * changed in the records folder. (An act, a problem of the settings and a violation of the register have their paths where they are found.)
+ * names and T-03 the paths of the commit under the other folder; any other rule has its file when the commit changed it. T-02 (a git attribute) has, when the commit
+ * did not change the record, the attribute files that it changed, at any depth; and the rest have every path that the commit changed in the records folder.
+ * (An act, a problem of the settings and a violation of the register have their paths where they are found.)
  */
 function pathsOfProblem({ file, rule, detail }, changed, folder) {
   if (rule === 'P-15') return [detail];
   if (rule === 'T-03') return changed.filter((entryPath) => entryPath.startsWith(`${detail}/`));
   if (file !== null && changed.includes(`${folder}/${file}`)) return [`${folder}/${file}`];
+  if (rule === 'T-02') {
+    const attributes = changed.filter((entryPath) => entryPath.slice(entryPath.lastIndexOf('/') + 1) === '.gitattributes');
+    if (attributes.length > 0) return attributes;
+  }
   return changed.filter((entryPath) => entryPath.startsWith(`${folder}/`));
 }
 
