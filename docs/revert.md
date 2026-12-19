@@ -132,7 +132,7 @@ For each commit that has a violation of the kind `commit` or `register`, newest 
 
 Slice 4 adds three conditions of its own, which the plan does not know: the number of revert pull requests open, a pull request of the commit that is open already, and that the run was started by the schedule or by hand. A conflict is a case of 2 or 3: **a half-built pull request does not exist.**
 
-**How it is built.** With a temporary index file, `git read-tree <tip>`, one `git update-index --cacheinfo <mode>,<object>,<path>` for each path that the first parent has, `--force-remove` for each that it has not, `git write-tree` and `git commit-tree -p <tip>`, with the date of the tip, the identity `github-actions[bot]` and the subject `revert: <12 hex digits of the commit>`: the same input gives the same commit. There is no work tree, no checkout, no hook and no filter, so nothing a pull request holds is run. The command writes loose objects and removes its temporary index file in the repository it is run in, and writes nothing else, neither to the repository on GitHub nor to a branch.
+**How it is built.** With a temporary index file, `git read-tree <tip>`, one `git update-index -z --index-info` that is given a line for each path (the mode and the object that the first parent has, or the mode `0` and the null object for a path that it has not, which takes it out; the names are read from a stream with a NUL at the end of each, so that no name is ever an argument or is read by a shell), `git write-tree` and `git commit-tree -p <tip>`, with the date of the tip, the identity `github-actions[bot]` and the subject `revert: <12 hex digits of the commit>`: the same input gives the same commit. There is no work tree, no checkout, no hook and no filter, so nothing a pull request holds is run. The command writes loose objects and removes its temporary index file in the repository it is run in, and writes nothing else, neither to the repository on GitHub nor to a branch.
 
 **What it asks of the check.** `check-pr` with the tip as base and the built commit as head, and with no reviews: it returns the problems and the acts. The acts are what the owners must approve when the pull request exists. A change that has `0 problems, 1 act` is offered with that act; a change that has a problem is refused with it.
 
@@ -289,7 +289,7 @@ The sentence that starts `It leaves` is there when the commit changed other path
 
 ```
 <!-- record-keeper:incident 0003:P-02 -->
-The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. To resolve it: revert the commit, add an erratum to the record, or add a note to its Known deviations that names the commit.
+The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert. A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip. A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own (P-01: a record is never removed).
 
 - f3fcec0c235274d4b55b28a8d84b08e8ceffbc39: docs/decisions/0003-use-the-records-folder.md: [P-02] is sealed and its text has changed (line 17)
 
