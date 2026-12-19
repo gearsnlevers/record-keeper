@@ -68,7 +68,7 @@ before(() => {
   for (const c of cases) built.set(c.id, build(c));
 });
 
-const fillWith = (ids) => (text) => text.replace(/@([a-z0-9]+)@/g, (_, label) => ids[label]);
+const fillWith = (ids) => (text) => text.replace(/@([a-z0-9]+)(?::12)?@/g, (whole, label) => (whole.endsWith(':12@') ? ids[label].slice(0, 12) : ids[label]));
 const resolve = (value, ids) => (value === null || value === undefined ? undefined : /^@.+@$/.test(value) ? ids[value.slice(1, -1)] : (ids[value] ?? value));
 
 /** The arguments of audit-plan for a case, with the files it needs written into the scratch folder. */
@@ -238,7 +238,15 @@ describe('the page and the code agree', () => {
         assert.equal(lines[0], `<!-- record-keeper:incident ${action.key} -->`, `${c.id}: the marker is the first line, byte for byte`);
         assert.equal(lines[1], lineFor(action.key.split(':')[1], plan.log[at].violations), `${c.id}: ${action.key}`);
         assert.equal(lines[2], '', `${c.id}: an empty line follows`);
-        assert.equal(lines.length, 3 + plan.log[at].violations.length + 1, `${c.id}: one line for each violation, and the end`);
+        // after the violation lines: the end, or an empty line and the lines of a revert (docs/revert.md), each of a commit, and the end
+        const rest = lines.slice(3 + plan.log[at].violations.length);
+        if (rest.length === 1) assert.equal(rest[0], '', `${c.id}: one line for each violation, and the end`);
+        else {
+          assert.equal(rest[0], '', `${c.id}: an empty line comes before the lines of a revert`);
+          assert.equal(rest.at(-1), '', `${c.id}: the end`);
+          assert.ok(rest.length > 2, `${c.id}: the empty line is there only when there is a line`);
+          for (const line of rest.slice(1, -1)) assert.match(line, /^- (@[a-z0-9]+@|[0-9a-f]{40}): (A revert pull request can be made|No revert pull request can be made): /, `${c.id}: a line of a revert`);
+        }
         seen.add(variantOf(action.key.split(':')[1], plan.log[at].violations));
       });
     }

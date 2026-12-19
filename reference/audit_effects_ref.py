@@ -5,7 +5,9 @@ reference of the audit) and does not share code with the library. The only thing
 adoption(repo, head) -> the full id of the commit that adopted the kit, or None
 read_evidence(data: bytes) -> ('ok', {commit: {'pull', 'started', 'reviews'}}) or ('error', reason)
 read_issues(data: bytes) -> ('ok', [issue]) or ('error', reason)
-plan(repo, head, adopted, from_, since, evidence, issues, now, texts) -> ('ok', the plan as a dict) or ('error', message)"""
+plan(repo, head, adopted, from_, since, evidence, issues, now, texts, blocks_out=None) -> ('ok', the plan as a dict) or ('error', message)
+The body of an issue ends with the lines of the plan of reverts (docs/revert.md, "The lines in the incident issue"), which revert_ref makes; with `blocks_out` (a dict)
+the plan puts there, for each key, the text that it appended to the violation lines of that key."""
 import calendar, json, os, re, sys, time as _time
 sys.path.insert(0, os.path.dirname(__file__))
 import approval_ref, audit_ref, config_ref
@@ -174,7 +176,7 @@ def issue_key(issue):
     return m.group(1) if m and MARKER_KEY.fullmatch(m.group(1)) else None
 
 
-def plan(repo, head_rev, adopted, from_, since, evidence, issues, now, texts):
+def plan(repo, head_rev, adopted, from_, since, evidence, issues, now, texts, blocks_out=None):
     if adopted:
         from_ = adoption(repo, head_rev)
         if from_ is None: return ('error', 'no commit of the history holds %s' % SETTINGS_PATH)
@@ -183,6 +185,9 @@ def plan(repo, head_rev, adopted, from_, since, evidence, issues, now, texts):
     except audit_ref.NoEvidence as e:
         return ('error', 'no evidence for the commit %s' % e.args[0])
     folder = result['folder']
+    import revert_ref   # here and not at the top: revert_ref reads this module
+    blocks = revert_ref.incident_blocks(revert_ref.plan_reverts(repo, result, texts), result['violations'])
+    if blocks_out is not None: blocks_out.update(blocks)
     by_key, order = {}, []
     for v in result['violations']:
         k = key_of(v)
@@ -209,7 +214,7 @@ def plan(repo, head_rev, adopted, from_, since, evidence, issues, now, texts):
         if k in by_key:
             label = 'other files' if subject == 'other' else 'the repository' if subject == '-' else subject
             title = 'Records: %s: [%s] %s' % (label, rule, texts[rule])
-            body = marker(k) + '\n' + incident_line(rule, by_key[k]) + '\n\n' + ''.join(line(v) for v in by_key[k])
+            body = marker(k) + '\n' + incident_line(rule, by_key[k]) + '\n\n' + ''.join(line(v) for v in by_key[k]) + blocks.get(k, '')
             if not found: actions.append({'action': 'open', 'key': k, 'title': title, 'body': body})
             elif opened:
                 if opened[0]['title'] != title or opened[0]['body'] != body: actions.append({'action': 'update', 'key': k, 'number': opened[0]['number'], 'title': title, 'body': body})
