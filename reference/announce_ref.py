@@ -73,7 +73,7 @@ def plan(repo, head_rev, evidence, issues, logins, now):
         result = audit_ref.audit(repo, head_rev, from_, None, evidence)
     except audit_ref.NoEvidence as e:
         return ('error', 'no evidence for the commit %s' % e.args[0])
-    unapproved = {(v['commit'], v['detail']) for v in result['violations'] + result['excused'] if v['rule'] == 'A-03'}
+    unapproved = {(v['commit'], v['detail']) for v in result['violations'] + result['excused'] + result['undone'] if v['rule'] == 'A-03'}
 
     def approved(act):
         prefix = '%s %s: ' % (act['kind'], act['path'])

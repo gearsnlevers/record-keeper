@@ -47,7 +47,7 @@ The branch is `record-keeper/log`. It holds, at its root:
 | ---- | ---- |
 | `incidents.jsonl` | The entries of the `log` of every plan, one JSON document on each line, appended. Never rewritten by the program. |
 | `announcements.jsonl` | The `log` of every plan of announcements, one JSON document on each line, appended. Made by the first announcement; a run that announces nothing leaves it as it is. |
-| `last-run.json` | The `run` of the last plan, one line, replaced at every run. It is what [the setup check](setup-check.md) reads to see that the audit runs. |
+| `last-run.json` | The `run` of the last plan, one line, replaced at every run. It is what [the setup check](setup-check.md) reads to see that the audit runs. It has the key `undone`, the count of the violations that are undone, only when the count is above 0 ([the log and the run record](audit-effects.md#the-log-and-the-run-record)). |
 | `README.md` | Written when the branch is made: what the files are. |
 
 - **One commit for each run,** also when the plan has no entry: the record of the run changes every time. The commit has the author and the committer `github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>`, the time of the run, and the message `Audit of <head> at <at>: <violations> violations, <entries> entries` (`1 violation` and `1 entry` in the singular), with `, <n> announcements` (`1 announcement`) added when the run announced something.

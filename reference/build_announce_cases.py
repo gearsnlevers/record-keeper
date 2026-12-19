@@ -436,6 +436,22 @@ case('g21-logins-with-a-hyphen-inside', 'A login with single hyphens.', PINC, ev
 case('g22-logins-with-a-double-hyphen', 'Two hyphens in a row are not a login.', PINC, evidence={'@c1@': APPROVED}, logins_raw='{"1001": "a--b"}', error=('logins', '1001: is neither a login nor null'))
 
 
+# ---- group u: an act whose violation is undone (docs/revert.md) ------------------------------------------------------------------------------
+# The audit lists a violation that is undone apart from the ones that stand, and an act of the commit that has one is still not an approved act: it is not announced.
+PIN_BACK = put(PIN, 'version: 1\n')
+BACKED = [ROOT(), commit('c1', [PIN2]), commit('c2', [PIN_BACK], message='Merge pull request #8 from a/c')]
+case('u01-an-act-by-a-push-that-is-put-back-is-not-announced', 'The pin is changed by a push (an act with no pull request) and the next commit, a pull request that its author approved, puts it back: the violation of the push is undone, and the push is not announced, as it was not before; the commit that puts it back is.',
+     BACKED, evidence={'@c1@': NOPULL, '@c2@': entry(number=8, author=1001)}, logins=LOGINS,
+     want=WANT((ann('c2', 8, [('pin', PIN)], ALICE_BOB, [block(PIN_DIFF(2, 1))]), logged('c2', [('pin', PIN)], [1001, 1002]))))
+TWO_OF_TWO = owned(approvals=2)
+case('u02-an-act-with-too-few-approvals-that-is-put-back-is-not-announced', 'The settings need two approvals and the change of the pin has one: a violation, which is undone when the next commit puts the pin back with two approvals. The first is not announced, the second is.',
+     [ROOT(TWO_OF_TWO), commit('c1', [PIN2], message=PULL7), commit('c2', [PIN_BACK], message='Merge pull request #8 from a/c')],
+     evidence={'@c1@': entry(author=1001), '@c2@': entry(number=8, author=1001, reviews=[rv(1002)])}, logins=LOGINS,
+     want=WANT((ann('c2', 8, [('pin', PIN)], ALICE_BOB, [block(PIN_DIFF(2, 1))]), logged('c2', [('pin', PIN)], [1001, 1002]))))
+case('u03-a-violation-that-is-not-undone-is-still-not-announced', 'The same as the first, with the pin put back to a third content: the violation of the push stands, and nothing is announced for the push.',
+     [ROOT(), commit('c1', [PIN2]), commit('c2', [put(PIN, 'version: 3\n')], message='Merge pull request #8 from a/c')], evidence={'@c1@': NOPULL, '@c2@': entry(number=8, author=1001)}, logins=LOGINS,
+     want=WANT((ann('c2', 8, [('pin', PIN)], ALICE_BOB, [block(PIN_DIFF(2, 3))]), logged('c2', [('pin', PIN)], [1001, 1002]))))
+
 def labels(value, ids):
     back = {v: k for k, v in ids.items()}
     return json.loads(re.sub(r'\b[0-9a-f]{40}\b', lambda m: '@%s@' % back[m.group(0)] if m.group(0) in back else m.group(0), json.dumps(value)))

@@ -23,7 +23,7 @@ Steps 1 and 3 are this page. Between them there is only a file, so every rule be
 
 ## The result as data: `--json`
 
-`audit --json` prints the result of the audit as one JSON document on one line and exits with 0 whatever it holds (2 for anything unreadable). The document is the object `{ "head", "from", "folder", "judged", "violations", "excused", "acts", "cases" }` that [the audit](audit.md#what-it-returns) returns, in this order: `from` is the full id the audit started at or `null`, and each violation is `{ "commit", "kind", "file", "rule", "detail" }`, with `line` for a violation of the settings. The program reads the commits that carry acts from it. An act `erratum` of a commit has one more key, `sameChange`, when the settings of the first parent say `approval-covers: change` and there are commits of the pull request that have the same change as the commit (a merge commit has its pull request in the history): the list of their ids, in byte order. It is the list that `needs` gives the pull request check ([the 48 hours](errata-and-deviations.md#the-48-hours)); a commit that is not a merge commit, or whose pull request is not in the history, has none.
+`audit --json` prints the result of the audit as one JSON document on one line and exits with 0 whatever it holds (2 for anything unreadable). The document is the object `{ "head", "from", "folder", "judged", "violations", "excused", "undone", "acts", "cases" }` that [the audit](audit.md#what-it-returns) returns, in this order: `from` is the full id the audit started at or `null`, and each violation of the three lists is `{ "commit", "kind", "file", "rule", "detail" }`, with `line` for a violation of the settings, then `paths` (the paths it concerns, [what is undone](audit.md#what-is-undone)) and, for an excused one, `note`. `undone` is a list also when it is empty. The program reads the commits that carry acts from it. An act `erratum` of a commit has one more key, `sameChange`, when the settings of the first parent say `approval-covers: change` and there are commits of the pull request that have the same change as the commit (a merge commit has its pull request in the history): the list of their ids, in byte order. It is the list that `needs` gives the pull request check ([the 48 hours](errata-and-deviations.md#the-48-hours)); a commit that is not a merge commit, or whose pull request is not in the history, has none.
 
 ## Evidence: `--evidence <file>`
 
@@ -90,13 +90,13 @@ The audit options are those of `audit` (`--adopted` and `--from` together are a 
 It prints one JSON document and exits with 0. **Its exit status is not the verdict**: the program has to carry out the plan also when a violation stands. The verdict is the field `failed`. The status is 2 for anything unreadable, as for `audit`.
 
 ```
-{ "run":    { "at", "head", "from", "judged", "violations", "excused" },
+{ "run":    { "at", "head", "from", "judged", "violations", "excused", "undone"? },
   "failed": true | false,
   "issues": [ { "action", "key", "number"?, "title", "body" } ],
-  "log":    [ { "at", "event", "key", "violations": [ ... ] } ] }
+  "log":    [ { "at", "event", "key", "violations": [ ... ], "undone"?: [ ... ] } ] }
 ```
 
-with the keys in this order and no white space but the one inside texts. `failed` is true when `violations` is not 0: when any violation stands that no note excuses.
+with the keys in this order and no white space but the one inside texts. `failed` is true when `violations` is not 0: when any violation stands that no note excuses and that is not undone.
 
 ### Which issue is whose: keys, markers, trust
 
@@ -106,7 +106,7 @@ with the keys in this order and no white space but the one inside texts. `failed
 
 ### What the plan says about each key
 
-For every key that has a violation, or has an open issue of the audit:
+For every key that has a violation that stands, or has an open issue of the audit. A violation that is excused or undone is not one that stands ([the audit](audit.md#what-is-undone)): a key that has only such violations has no violation here, and its open issue is closed. The body of an issue lists the violations that stand and nothing else.
 
 | The key has | The plan has |
 | ----------- | ------------ |
@@ -114,9 +114,9 @@ For every key that has a violation, or has an open issue of the audit:
 | a violation, and an open issue (the one with the lowest number if there are several) whose title or body differs from the one the audit would write | `update` that issue, with `number` |
 | a violation, and an open issue that has the same title and body | nothing |
 | a violation, and only closed issues | `reopen` the one with the lowest number, with the title and body |
-| no violation, and an open issue | `close` every open issue of the key, with `body` the text of a resolved issue |
+| no violation that stands (none, or all of them excused or undone), and an open issue | `close` every open issue of the key, with `body` the text of a resolved issue |
 | a violation, and more than one open issue | the one with the lowest number as above, and `close` for each other, with `body` the marker and `Duplicate of #<number>.` |
-| no violation, and no open issue | nothing |
+| no violation that stands, and no open issue | nothing |
 
 An `open` has no `number`; a `close` has no `title`; every other action has both. The actions come in the order of the keys, as bytes, and for one key in the order `open`, `reopen`, `update`, `close`, with equal actions in the order of their numbers.
 
@@ -126,7 +126,7 @@ An `open` has no `number`; a `close` has no `title`; every other action has both
 
 ```
 <!-- record-keeper:incident 0012:P-02 -->
-The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, and a revert that removes a record adds the violation P-01 (a record is never removed). A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.
+The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert. A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip. A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own (P-01: a record is never removed).
 
 - 9f2c1d0b...: docs/decisions/0012-the-name.md: [P-02] is sealed and its text has changed
 ```
@@ -141,21 +141,21 @@ An issue whose first line is the marker, read up to the first line feed with one
 
 ### What resolves a violation
 
-The audit judges every commit against its first parent, on every run ([the audit](audit.md#what-it-judges)). A violation found **at a commit** is a property of that commit's change, so a later commit that undoes the change does not take it away. A violation found **at the tip** is a property of the tree as it is, so it goes when the tree no longer has it. A note excuses a violation of a record at a commit, and only that ([the audit](audit.md#what-a-note-excuses)). This is what each way does:
+The audit judges every commit against its first parent, on every run ([the audit](audit.md#what-it-judges)). A violation found **at a commit** is a property of that commit's change. It stays while the paths it concerns differ at the tip from what they were before the commit, and it is **undone** when they are as they were ([the revert](revert.md#what-undone-is)): then it is listed apart, it does not count, and an issue whose key has no violation that stands is closed. A violation found **at the tip** is a property of the tree as it is, so it goes when the tree no longer has it. A note excuses a violation of a record at a commit, and only that ([the audit](audit.md#what-a-note-excuses)). This is what each way does:
 
 | Where the audit found it | Closes the issue | Leaves it open | Adds a violation |
 | ------------------------ | ---------------- | -------------- | ---------------- |
-| **At a commit, in a record:** the kind is `commit` or `register` and the file is a record (every rule of a record, and A-03 for an act of a record) | a note in the `Known deviations` of the record, at the tip, that names the commit | a revert, an erratum, a seal or another repair of the tip, an approval that comes after the merge (A-03) | a revert that removes a record is P-01, and a note can excuse that only once the record is in the tip again |
+| **At a commit, in a record:** the kind is `commit` or `register` and the file is a record (every rule of a record, and A-03 for an act of a record) | a note in the `Known deviations` of the record, at the tip, that names the commit; the paths of the violation put back as they were before the commit (a revert that the check accepts) | a seal, an erratum or another repair of the tip, an approval that comes after the merge (A-03) | a revert that removes a record is P-01, and a note can excuse that only once the record is in the tip again |
 | **At the tip only:** the kind is `state` (P-04 to P-07, P-10, P-19) | the tip no longer has it; for a record with no seal, its first seal from `seal --adopt` | a note | a revert that removes a record is P-01, with a gap in the numbers and an index row for a record that does not exist |
-| **At a commit, not in a record:** the file is `null` or is not a record (A-03 for the settings, the owners, the pin, a workflow, the code, the files that agents read or the README of the folder; every rule S; the rules of the folder, V and T; P-08, P-09 and P-15) | nothing | a note, a revert, a repair of the settings or of the folder, an approval that comes after the merge (A-03) | a revert is judged like any commit: its act needs an approval of its own (A-03), and a change in the shared folder is P-08 again |
+| **At a commit, not in a record:** the file is `null` or is not a record (A-03 for the settings, the owners, the pin, a workflow, the code, the files that agents read or the README of the folder; every rule S; the rules of the folder, V and T; P-08, P-09 and P-15) | the paths of the violation put back as they were before the commit | a note, a repair of the settings or of the folder that does not put the paths back, an approval that comes after the merge (A-03) | a revert is judged like any commit: its act needs an approval of its own (A-03), and a change in the shared folder is P-08 again |
 | **The history:** the kind is `history` (A-01) | a start that is in the history | | |
 
-The run of the workflow starts at `--adopted` and gives no `--since`, so it does not find A-01. A violation at a commit that has no record has no way out in the audit: the issue stays open and the audit reports it on every run.
+The run of the workflow starts at `--adopted` and gives no `--since`, so it does not find A-01. A violation at a commit that has no record has one way out: the paths put back. No note excuses it and the kit has no other waiver, so until they are back the issue stays open and the audit reports it on every run. A violation that has no path (a violation of a rule that names a file that the commit did not change, when the commit changed nothing in the records folder) is never undone ([the revert](revert.md#the-paths-of-a-violation)).
 
 The line that follows the marker is the sentence `The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.`, which is true for every key, and then, after a space each, the sentence of every row of the table that the key has a violation in, in the order of the table. A key has the sentence of a row when one of its violations is in that row; the history has none.
 
 ```
-A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, and a revert that removes a record adds the violation P-01 (a record is never removed). A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.
+A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert. A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip. A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own (P-01: a record is never removed).
 ```
 
 ```
@@ -163,7 +163,7 @@ A violation found at the tip is not at a commit, so no note excuses it: it close
 ```
 
 ```
-A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.
+A violation that is not of a record cannot be excused by a note, and the kit has no other waiver for it: it is undone when the paths it concerns are, at the tip, as they were before that commit, so the only way out is to put the change back. An approved pull request that makes the same change again brings the violation back, and a violation that has no path cannot be undone.
 ```
 
 When the rule of the key is **A-03** and the key has a violation of the first or the third row, the line ends with one sentence more, because the audit leaves out the reviews that came after the merge ([evidence](#evidence---evidence-file)):
@@ -184,9 +184,9 @@ An open issue whose body differs from the text that the audit would write now is
 
 ### The log and the run record
 
-For each action in the plan the `log` has one entry, in the same order: `{"at": <now>, "event": <event>, "key": <key>, "violations": [...]}` with `event` `opened`, `reopened`, `changed` (for `update`) or `closed`. `violations` are the violations of the key, each as `{"commit", "kind", "file", "rule", "detail"}` in the order of the audit, and `[]` for `closed`. The `detail` of a violation of a rule of the format (a rule that begins with `V-`) is `""` in the log and absent from the line of the body: the pages do not say what the format rules put there, and the text of an issue should not change with the version of the kit. A duplicate that is closed has the extra key `"duplicate"` with the number it duplicates, before `violations`. M2.9b appends each entry to `incidents.jsonl` on the branch `record-keeper/log`, one line each.
+For each action in the plan the `log` has one entry, in the same order: `{"at": <now>, "event": <event>, "key": <key>, "violations": [...]}` with `event` `opened`, `reopened`, `changed` (for `update`) or `closed`. `violations` are the violations of the key, each as `{"commit", "kind", "file", "rule", "detail"}` in the order of the audit, and `[]` for `closed`. The `detail` of a violation of a rule of the format (a rule that begins with `V-`) is `""` in the log and absent from the line of the body: the pages do not say what the format rules put there, and the text of an issue should not change with the version of the kit. A duplicate that is closed has the extra key `"duplicate"` with the number it duplicates, before `violations`. An entry has the key `"undone"`, after `violations`, exactly when the key has violations that are undone (also the entry of a `closed` whose `violations` is `[]`, and that of a duplicate): they are written as the violations of the entry are, so the log keeps what happened to an incident that was closed because its violations were undone. M2.9b appends each entry to `incidents.jsonl` on the branch `record-keeper/log`, one line each.
 
-`run` is what M2.9b writes as `last-run.json`: `at` is `--now`; `head` the full id of the head; `from` the full id the audit started at, or `null`; `judged`, `violations` and `excused` the counts of the audit. It is what the setup check (M3) reads to see that the audit runs, and what shows the age of the last run.
+`run` is what M2.9b writes as `last-run.json`: `at` is `--now`; `head` the full id of the head; `from` the full id the audit started at, or `null`; `judged`, `violations` and `excused` the counts of the audit, and `undone` the count of the violations that are undone, after `excused`, only when it is above 0. It is what the setup check (M3) reads to see that the audit runs, and what shows the age of the last run.
 
 ## What this does not do
 
@@ -196,7 +196,7 @@ For each action in the plan the `log` has one entry, in the same order: `{"at": 
 - **It does not read a pull request that is not merged.** Evidence is only for what reached the branch.
 - **It does not know whether the bot is the author of an issue.** It believes the fields of the issues file. That the file is GitHub's answer is the program's to see to.
 - **It does not remember anything.** Every run plans from the whole history and the issues as they are; the log and the last-run record are written, never read.
-- **It does not know that a commit undoes another.** A revert is a commit like any other, and the plan keeps the violations of the commit it reverts ([what resolves a violation](#what-resolves-a-violation)).
+- **It does not look for a revert.** It is told by the audit which violations are undone, from the state of the paths and nothing else, and it treats them as it treats the ones that are gone ([what resolves a violation](#what-resolves-a-violation)).
 
 ## Choices in this draft for you to decide
 

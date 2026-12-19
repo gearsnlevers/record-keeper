@@ -8,7 +8,7 @@ for s in json.load(open(os.path.join(d, 'scenarios.json')))[lo:hi]:
     try:
         r = audit_ref.audit(s['repo'], s['head'], from_=s['from'], since=s['since'])
         norm = lambda q: {k: v for k, v in q.items()}
-        res[s['id']] = {'judged': r['judged'], 'violations': [norm(q) for q in r['violations']], 'excused': [norm(q) for q in r['excused']], 'acts': r['acts'], 'cases': r['cases']}
+        res[s['id']] = {'judged': r['judged'], 'violations': [norm(q) for q in r['violations']], 'excused': [norm(q) for q in r['excused']], 'undone': [norm(q) for q in r['undone']], 'acts': r['acts'], 'cases': r['cases']}
     except Exception as e:
         res[s['id']] = {'error': repr(e)}
 json.dump(res, open(out, 'w'))

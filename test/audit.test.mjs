@@ -77,15 +77,16 @@ before(() => {
 
 describe('the histories of the page', () => {
   for (const history of histories) {
-    test(`${history.id}: ${history.expect.violations.map((v) => v.rule).join(' ') || 'nothing'}`, () => {
+    test(`${history.id}: ${history.expect.violations.map((v) => v.rule).join(' ') || 'nothing'}${history.expect.undone.length > 0 ? `; undone: ${history.expect.undone.map((v) => v.rule).join(' ')}` : ''}`, () => {
       const { repo, ids } = built.get(history.id);
       const head = ids[history.head ?? history.commits.at(-1).id];
       const got = audit(repo, head, { from: resolve(history.from, ids), since: resolve(history.since, ids) });
       const swap = (text) => text.replace(/\b[0-9a-f]{40}\b/g, (id) => (labelOf(ids, id) ? `@${labelOf(ids, id)}@` : id));
-      const at = (violation) => ({ commit: labelOf(ids, violation.commit), kind: violation.kind, file: violation.file, rule: violation.rule, detail: /^V-/.test(violation.rule) ? '' : swap(violation.detail), ...(violation.line ? { line: violation.line } : {}) });
+      const at = (violation) => ({ commit: labelOf(ids, violation.commit), kind: violation.kind, file: violation.file, rule: violation.rule, detail: /^V-/.test(violation.rule) ? '' : swap(violation.detail), ...(violation.line ? { line: violation.line } : {}), paths: violation.paths });
       assert.equal(got.judged, history.expect.judged, history.note);
       assert.deepEqual(got.violations.map(at), history.expect.violations, history.note);
       assert.deepEqual(got.excused.map((violation) => ({ ...at(violation), note: { ...violation.note, case: swap(violation.note.case) } })), history.expect.excused, history.note);
+      assert.deepEqual(got.undone.map(at), history.expect.undone, history.note);
       assert.deepEqual(got.acts.map((act) => ({ commit: labelOf(ids, act.commit), kind: act.kind, path: act.path, pull: act.pull, ...(act.sameChange === undefined ? {} : { sameChange: act.sameChange.map((id) => labelOf(ids, id)).sort() }) })), history.expect.acts, history.note);
       assert.deepEqual(got.cases.map((cited) => ({ commit: labelOf(ids, cited.commit), kind: cited.kind, number: cited.number })), history.expect.cases, history.note);
       assert.equal(got.head, head);
@@ -147,6 +148,26 @@ describe('the command audit', () => {
   test('an excused violation is counted apart and not printed', () => {
     const got = run(history('h13-excused-by-the-commit').args);
     assert.deepEqual(got, { code: 0, stdout: 'audit: 0 violations, 1 excused, 2 commits judged\n', stderr: '' });
+  });
+
+  test('an undone violation is counted apart, after the excused, and not printed; only what stands makes the exit status 1', () => {
+    assert.deepEqual(run(history('h68-a-stray-file-added-and-removed').args), { code: 0, stdout: 'audit: 0 violations, 0 excused, 1 undone, 2 commits judged\n', stderr: '' });
+    assert.deepEqual(run(history('h04-the-edit-is-reverted').args), { code: 0, stdout: 'audit: 0 violations, 0 excused, 2 undone, 2 commits judged\n', stderr: '' });
+    assert.deepEqual(run(history('h77-an-excused-violation-is-not-also-undone').args), { code: 0, stdout: 'audit: 0 violations, 1 excused, 2 undone, 3 commits judged\n', stderr: '' });
+    const mixed = run(history('h64-the-revert-of-a-record-undoes-the-violation-and-adds-p-01').args);
+    assert.equal(mixed.code, 1);
+    assert.equal(mixed.stdout, '');
+    const lines = mixed.stderr.split('\n');
+    assert.equal(lines.length, 3, 'the line of the violation that stands and the count: the one that is undone has no line');
+    assert.match(lines[0], /^[0-9a-f]{12}: docs\/decisions\/0007-seventh\.md: \[P-01\] /);
+    assert.equal(lines[1], 'audit: 1 violation, 0 excused, 1 undone, 2 commits judged');
+  });
+
+  test('the count line is the one that it was when nothing is undone, whatever stands or is excused', () => {
+    for (const [id, line] of [['h03-direct-edit-of-a-sealed-record', 'audit: 2 violations, 0 excused, 1 commit judged'], ['h13-excused-by-the-commit', 'audit: 0 violations, 1 excused, 2 commits judged'], ['h26-since-is-the-head', 'audit: 1 violation, 0 excused, 0 commits judged']]) {
+      const got = run(history(id).args);
+      assert.equal(got.code === 0 ? got.stdout : got.stderr.split('\n').at(-2) + '\n', `${line}\n`, id);
+    }
   });
 
   test('wrong usage and unreadable input exit 2', () => {
@@ -216,6 +237,118 @@ describe('the command audit', () => {
   });
 });
 
+describe('the violations that are undone (docs/revert.md)', () => {
+  const undone = histories.flatMap((h) => h.expect.undone.map((v) => ({ ...v, history: h.id })));
+
+  test('the histories show an undone violation of a commit and one of the register, every one with paths; the kinds that have no path are never undone', () => {
+    assert.ok(undone.length >= 20);
+    assert.deepEqual([...new Set(undone.map((v) => v.kind))].sort(), ['commit', 'register']);
+    for (const v of undone) assert.ok(v.paths.length > 0, `${v.history} ${v.rule}`);
+    for (const h of histories) {
+      for (const v of [...h.expect.violations, ...h.expect.excused, ...h.expect.undone]) {
+        assert.deepEqual(v.paths, [...v.paths].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))), `${h.id}: paths are sorted by bytes`);
+        if (v.kind === 'state' || v.kind === 'history') assert.deepEqual(v.paths, [], `${h.id}: ${v.kind} has no path`);
+      }
+    }
+  });
+
+  test('the rules that a history shows undone are rules of a record, of the register, of the settings, of a workflow and of another folder', () => {
+    const rules = new Set(undone.map((v) => v.rule));
+    for (const rule of ['P-02', 'P-06', 'P-01', 'V-08', 'V-05', 'V-32', 'T-01', 'T-03', 'A-02', 'S-05']) assert.ok(rules.has(rule), rule);
+  });
+
+  test('a violation has its paths after its detail, and after its line when it has one; a note comes after the paths', () => {
+    const keys = (id, list) => {
+      const { repo, ids } = built.get(id);
+      const meta = histories.find((h) => h.id === id);
+      return audit(repo, ids[meta.head ?? meta.commits.at(-1).id], { from: resolve(meta.from, ids) })[list].map((v) => Object.keys(v));
+    };
+    assert.deepEqual(keys('h03-direct-edit-of-a-sealed-record', 'violations')[0], ['commit', 'kind', 'file', 'rule', 'detail', 'paths']);
+    assert.deepEqual(keys('h29-a-problem-of-the-settings', 'violations')[0], ['commit', 'kind', 'file', 'rule', 'detail', 'line', 'paths']);
+    assert.deepEqual(keys('h13-excused-by-the-commit', 'excused')[0], ['commit', 'kind', 'file', 'rule', 'detail', 'paths', 'note']);
+    assert.deepEqual(keys('h04-the-edit-is-reverted', 'undone')[0], ['commit', 'kind', 'file', 'rule', 'detail', 'paths']);
+    assert.deepEqual(keys('h10-the-start-is-unknown', 'violations')[0], ['commit', 'kind', 'file', 'rule', 'detail', 'paths']);
+  });
+
+  test('the state of a path is its mode and its object: the content that comes back with another mode is not back, a folder is not an absent path, a path absent twice is the same', () => {
+    const shape = (id) => histories.find((h) => h.id === id).expect;
+    assert.deepEqual(shape('h72-the-content-comes-back-and-the-mode-does-not').undone, []);
+    assert.deepEqual(shape('h72-the-content-comes-back-and-the-mode-does-not').violations.map((v) => [v.commit, v.rule]), [['c1', 'T-01'], ['c2', 'T-01']], 'the violation of the first commit stands, and the second commit has the same violation of its own');
+    assert.equal(shape('h73-the-content-and-the-mode-come-back').undone.length, 1);
+    assert.equal(shape('h80-a-folder-is-not-absent').undone.length, 0);
+    assert.equal(shape('h68-a-stray-file-added-and-removed').undone.length, 1);
+  });
+
+  test('a violation of a commit before the tip is judged by the tip: the later commits on its paths take part, the ones on other paths do not', () => {
+    const shape = (id) => histories.find((h) => h.id === id).expect;
+    assert.deepEqual(shape('h70-the-newest-of-two-edits-is-reverted').undone.map((v) => v.commit), ['c2']);
+    assert.deepEqual(shape('h69-a-stray-file-added-edited-and-removed').undone.map((v) => v.commit), ['c1']);
+    assert.deepEqual(shape('h69-a-stray-file-added-edited-and-removed').violations.map((v) => v.commit), ['c2']);
+  });
+});
+
+describe('the paths of a violation that has more than one, and the rules that name paths of other files (docs/revert.md)', () => {
+  const shape = (id) => histories.find((h) => h.id === id).expect;
+  const rulesOf = (list) => list.map((v) => v.rule).sort();
+
+  test('a violation with two paths is undone only when both are back: one restored record leaves the gap and the two rows standing, two restored undo all of them', () => {
+    const one = shape('h83-two-records-are-deleted-and-one-is-restored');
+    assert.deepEqual(one.undone.map((v) => [v.rule, v.paths.length]), [['P-01', 1]]);
+    assert.deepEqual(rulesOf(one.violations), ['P-01', 'V-08', 'V-32', 'V-32']);
+    for (const v of one.violations.filter((q) => q.rule === 'V-08' || q.rule === 'V-32')) assert.equal(v.paths.length, 2, `${v.rule} concerns both records`);
+    const both = shape('h84-two-records-are-deleted-and-both-are-restored');
+    assert.deepEqual(both.violations, []);
+    assert.deepEqual(rulesOf(both.undone), ['P-01', 'P-01', 'V-08', 'V-32', 'V-32']);
+  });
+
+  test('the paths of T-03 are the ones under the other folder: a file next to it and a file in a folder that begins with its name are not among them', () => {
+    const history = histories.find((h) => h.id === 'h85-the-paths-of-a-second-folder-end-at-its-name');
+    const added = history.commits.find((c) => c.id === 'c1').changes.map((change) => change.write).sort();
+    assert.deepEqual(added, ['docs/adr-x/notes.txt', 'docs/adr.md', 'docs/adr/README.md']);
+    assert.deepEqual(history.expect.undone.map((v) => [v.rule, v.detail, v.paths]), [['T-03', 'docs/adr', ['docs/adr/README.md']]]);
+    const { repo, ids } = built.get(history.id);
+    const got = audit(repo, ids.c2, { from: ids.c0 });
+    assert.deepEqual(got.undone.map((v) => v.paths), [['docs/adr/README.md']]);
+    assert.deepEqual(got.violations, []);
+  });
+
+  test('the path of T-02 is the attribute file that the commit changed, at any depth, when the commit did not change the record; the record itself when it did', () => {
+    const paths = (id, list) => shape(id)[list].map((v) => [v.rule, v.paths]);
+    assert.deepEqual(paths('h86-an-attribute-file-at-the-root-is-added-and-removed', 'undone'), [['T-02', ['.gitattributes']]]);
+    assert.deepEqual(paths('h87-an-attribute-file-above-the-folder-is-added-and-removed', 'undone'), [['T-02', ['docs/.gitattributes']]]);
+    assert.deepEqual(paths('h88-an-attribute-file-that-stays-keeps-the-violation', 'violations'), [['T-02', ['.gitattributes']]]);
+    assert.deepEqual(paths('h89-the-attribute-file-of-the-records-folder-and-a-stray-file', 'undone'), [['T-02', ['docs/decisions/.gitattributes']]]);
+    assert.deepEqual(paths('h89-the-attribute-file-of-the-records-folder-and-a-stray-file', 'violations'), [['V-05', ['docs/decisions/notes.txt']]]);
+    assert.deepEqual(paths('h90-a-record-that-the-commit-changed-keeps-its-file', 'undone'), [['T-02', ['docs/decisions/0003-third.md']]]);
+    assert.deepEqual(paths('h90-a-record-that-the-commit-changed-keeps-its-file', 'violations'), [['T-02', ['docs/decisions/0003-third.md']]]);
+  });
+
+  test('a commit that changes two attribute files has both as the paths of T-02: not undone while one is left, undone when both are gone; the commit that removes the first has a violation of its own', () => {
+    const one = histories.find((h) => h.id === 'h91-two-attribute-files-and-one-is-removed');
+    assert.deepEqual(one.expect.undone, []);
+    assert.deepEqual(one.expect.violations.map((v) => [v.commit, v.rule, v.paths]), [['c1', 'T-02', ['.gitattributes', 'docs/.gitattributes']], ['c2', 'T-02', ['.gitattributes']]]);
+    const all = histories.find((h) => h.id === 'h92-two-attribute-files-and-both-are-removed');
+    assert.deepEqual(all.expect.undone.map((v) => [v.commit, v.rule, v.paths]), [['c1', 'T-02', ['.gitattributes', 'docs/.gitattributes']]]);
+    assert.deepEqual(all.expect.violations.map((v) => [v.commit, v.rule, v.paths]), [['c2', 'T-02', ['.gitattributes']]]);
+    for (const [history, tip] of [[one, 'c2'], [all, 'c3']]) {
+      const { repo, ids } = built.get(history.id);
+      const got = audit(repo, ids[tip], { from: ids.c0 });
+      assert.deepEqual(got.violations.concat(got.undone).find((v) => v.commit === ids.c1).paths, ['.gitattributes', 'docs/.gitattributes'], history.id);
+    }
+  });
+
+  test('an attribute file that a commit adds is not a path of a violation that is not about an attribute: removing it does not undo the deletion of a record', () => {
+    const history = histories.find((h) => h.id === 'h93-an-attribute-file-is-not-the-path-of-a-deleted-record');
+    assert.deepEqual(history.commits.find((c) => c.id === 'c1').changes.filter((change) => change.write).map((change) => [change.write, change.content]), [['.gitattributes', '* text=auto\n']]);
+    assert.deepEqual(history.expect.undone, []);
+    assert.deepEqual(history.expect.violations.map((v) => [v.rule, v.paths]).sort(), [['P-01', ['docs/decisions/0003-third.md']], ['V-08', ['docs/decisions/0003-third.md']], ['V-32', ['docs/decisions/0003-third.md']]]);
+    const { repo, ids } = built.get(history.id);
+    const got = audit(repo, ids.c2, { from: ids.c0 });
+    assert.deepEqual(got.undone, []);
+    assert.deepEqual(got.violations.map((v) => v.paths), [['docs/decisions/0003-third.md'], ['docs/decisions/0003-third.md'], ['docs/decisions/0003-third.md']]);
+  });
+});
+
 describe('the setting shared-changes', () => {
   const judged = (id) => {
     const { repo, ids } = built.get(id);
@@ -266,27 +399,31 @@ describe('the setting shared-changes', () => {
   });
 });
 
-// What the audit does today with a commit that comes after a violation (v1.4.0). It judges every commit against its first parent, again on every run, and it has no idea that one commit undoes
-// another: a revert is a commit like any other. These tests state that, so that a change of it is made on purpose: the audit of milestone M5 may judge an undone change differently
-// (docs/audit.md, "What this does not do"; docs/audit-effects.md, "What resolves a violation"). The histories are h64 to h67 of the fixtures.
-describe('what a later commit does to a violation: the audit of v1.4.0, which the audit of M5 may change', () => {
+// What a later commit does to a violation (docs/revert.md): the audit judges every commit against its first parent, again on every run, and a violation of a commit or of the register
+// whose paths are, at the tip, as they were at the first parent of the commit is undone. The revert is a commit like any other, and it is judged as one. The histories are h64 to h67 of the fixtures.
+describe('what a later commit does to a violation', () => {
   const judged = (id, head, { from = 'c0' } = {}) => {
     const { repo, ids } = built.get(id);
     const got = audit(repo, ids[head], { from: ids[from] });
-    return { got, ids, shape: got.violations.map((violation) => [labelOf(ids, violation.commit), violation.kind, violation.file, violation.rule, violation.detail]) };
+    const shape = (list) => list.map((violation) => [labelOf(ids, violation.commit), violation.kind, violation.file, violation.rule, violation.detail]);
+    return { got, ids, shape: shape(got.violations), undone: shape(got.undone) };
   };
 
-  test('the revert of a commit that added a record with no seal keeps the violation of that commit and adds P-01 at the revert (a record is never removed)', () => {
-    const before = judged('h64-the-revert-of-a-record-keeps-the-violation-and-adds-p-01', 'c1');
+  test('the revert of a commit that added a record with no seal undoes the violation of that commit, and has its own: P-01, a record is never removed', () => {
+    const before = judged('h64-the-revert-of-a-record-undoes-the-violation-and-adds-p-01', 'c1');
     assert.deepEqual(before.shape, [['c1', 'commit', '0007-seventh.md', 'P-06', 'no seal']]);
-    const after = judged('h64-the-revert-of-a-record-keeps-the-violation-and-adds-p-01', 'c2');
-    assert.deepEqual(after.shape, [['c1', 'commit', '0007-seventh.md', 'P-06', 'no seal'], ['c2', 'commit', '0007-seventh.md', 'P-01', '']], 'the violation of the first commit stays, and the revert has one of its own');
+    assert.deepEqual(before.undone, []);
+    const after = judged('h64-the-revert-of-a-record-undoes-the-violation-and-adds-p-01', 'c2');
+    assert.deepEqual(after.shape, [['c2', 'commit', '0007-seventh.md', 'P-01', '']], 'undoing is not hiding: the revert is judged, and it has a violation of its own');
+    assert.deepEqual(after.undone, [['c1', 'commit', '0007-seventh.md', 'P-06', 'no seal']]);
     assert.equal(after.got.excused.length, 0);
   });
 
-  test('the revert of a change of the settings keeps the violation of the settings', () => {
-    assert.deepEqual(judged('h65-the-revert-of-a-change-of-the-settings-keeps-the-violation', 'c1').shape, [['c1', 'commit', null, 'S-05', 'branches']]);
-    assert.deepEqual(judged('h65-the-revert-of-a-change-of-the-settings-keeps-the-violation', 'c2').shape, [['c1', 'commit', null, 'S-05', 'branches']]);
+  test('the revert of a change of the settings undoes the violation of the settings', () => {
+    assert.deepEqual(judged('h65-the-revert-of-a-change-of-the-settings-undoes-the-violation', 'c1').shape, [['c1', 'commit', null, 'S-05', 'branches']]);
+    const after = judged('h65-the-revert-of-a-change-of-the-settings-undoes-the-violation', 'c2');
+    assert.deepEqual(after.shape, []);
+    assert.deepEqual(after.undone, [['c1', 'commit', null, 'S-05', 'branches']]);
   });
 
   test('a seal that comes later does not take away the violation at the commit that accepted the record with no seal', () => {
@@ -294,13 +431,16 @@ describe('what a later commit does to a violation: the audit of v1.4.0, which th
     const sealed = judged('h66-sealing-a-record-later-keeps-the-violation-at-its-commit', 'c2');
     assert.deepEqual(accepted.shape, [['c1', 'commit', '0003-third.md', 'P-06', 'no seal']]);
     assert.deepEqual(sealed.shape, accepted.shape, 'the tip has the seal, and the violation of the commit is the same');
+    assert.deepEqual(sealed.undone, [], 'the record is not as it was before the commit: the violation is not undone');
   });
 
   test('a violation of the tip, which no commit reported, closes when the tip is fixed', () => {
     const open = judged('h67-a-violation-of-the-tip-closes-when-the-tip-is-fixed', 'c0');
     assert.deepEqual(open.shape, [['c0', 'state', '0003-third.md', 'P-06', 'no seal']]);
+    assert.deepEqual(open.undone, [], 'a violation of the tip is never undone: it has no commit');
     const fixed = judged('h67-a-violation-of-the-tip-closes-when-the-tip-is-fixed', 'c1');
     assert.deepEqual(fixed.shape, []);
+    assert.deepEqual(fixed.undone, [], 'it closes because the tip does not have it, not because it was undone');
     assert.equal(fixed.got.excused.length, 0);
   });
 
@@ -309,6 +449,7 @@ describe('what a later commit does to a violation: the audit of v1.4.0, which th
     const got = audit(repo, ids.c2, { from: ids.c0 });
     assert.deepEqual(got.violations, []);
     assert.deepEqual(got.excused.map((violation) => [labelOf(ids, violation.commit), violation.rule, violation.detail]), [['c1', 'P-06', 'no seal']]);
+    assert.deepEqual(got.undone, []);
   });
 
   test('a note does not excuse a violation of the tip', () => {

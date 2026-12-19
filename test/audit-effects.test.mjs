@@ -95,10 +95,10 @@ function planArguments(c) {
 /** The sentences of the line that follows the marker (docs/audit-effects.md, "What resolves a violation"), written out. */
 const SENTENCES = {
   intro: 'The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.',
-  atCommit: 'A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, and a revert that removes a record adds the violation P-01 (a record is never removed). A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.',
+  atCommit: 'A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert. A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip. A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own (P-01: a record is never removed).',
   atTip: 'A violation found at the tip is not at a commit, so no note excuses it: it closes when the tip no longer has it.',
   tipFirstSeal: 'A violation found at the tip is not at a commit, so no note excuses it. A record that has never been sealed gets its first seal from `seal --adopt` in a pull request ([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); the audit closes this issue when the seals are merged.',
-  noExit: 'A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.',
+  noExit: 'A violation that is not of a record cannot be excused by a note, and the kit has no other waiver for it: it is undone when the paths it concerns are, at the tip, as they were before that commit, so the only way out is to put the change back. An approved pull request that makes the same change again brings the violation back, and a violation that has no path cannot be undone.',
   lateApproval: 'An approval that comes after the merge does not count.',
 };
 
@@ -152,6 +152,11 @@ describe('the plans of the page', () => {
     assert.ok(plans.some((p) => p.log.some((l) => l.duplicate !== undefined)));
     assert.ok(plans.some((p) => p.run.from === null));
     assert.ok(plans.some((p) => p.run.excused > 0));
+    assert.ok(plans.some((p) => p.run.undone > 0));
+    assert.ok(plans.every((p) => p.run.undone === undefined || p.run.undone > 0), 'the key of the run record is there only when something is undone');
+    assert.ok(plans.some((p) => p.log.some((l) => l.undone !== undefined)));
+    assert.ok(plans.every((p) => p.log.every((l) => l.undone === undefined || l.undone.length > 0)), 'the key of an entry of the log is there only when the key has an undone violation');
+    for (const event of ['opened', 'changed', 'reopened', 'closed']) assert.ok(plans.some((p) => p.log.some((l) => l.event === event && l.undone !== undefined)), event);
     assert.ok(AUDIT_RULES['A-03']);
     assert.ok(plans.some((p) => p.log.some((l) => l.violations.some((v) => v.rule === 'A-03'))));
   });
@@ -168,6 +173,16 @@ describe('the plans of the page', () => {
     const close = JSON.parse(run(planArguments(cases.find((c) => c.id === 'e09-duplicates')).args).stdout);
     assert.deepEqual(Object.keys(close.issues[0]), ['action', 'key', 'number', 'body']);
     assert.deepEqual(Object.keys(close.log[0]), ['at', 'event', 'key', 'duplicate', 'violations']);
+    const undone = JSON.parse(run(planArguments(cases.find((c) => c.id === 'u04-one-key-with-standing-and-undone-violations-opens-with-both')).args).stdout);
+    assert.deepEqual(Object.keys(undone.run), ['at', 'head', 'from', 'judged', 'violations', 'excused', 'undone'], 'the key is after excused');
+    assert.deepEqual(Object.keys(undone.log[0]), ['at', 'event', 'key', 'violations'], 'a key with nothing undone has no key for it');
+    assert.deepEqual(Object.keys(undone.log[1]), ['at', 'event', 'key', 'violations', 'undone'], 'after the violations that stand');
+    assert.deepEqual(Object.keys(undone.log[1].undone[0]), ['commit', 'kind', 'file', 'rule', 'detail'], 'the shape of a violation of the log, without its paths');
+    const closed = JSON.parse(run(planArguments(cases.find((c) => c.id === 'u01-an-edit-that-is-put-back-closes-its-issues')).args).stdout);
+    assert.deepEqual(Object.keys(closed.log[0]), ['at', 'event', 'key', 'violations', 'undone']);
+    assert.deepEqual(closed.log[0].violations, []);
+    const duplicate = JSON.parse(run(planArguments(cases.find((c) => c.id === 'u07-a-duplicate-of-a-key-with-undone-violations')).args).stdout);
+    assert.deepEqual(Object.keys(duplicate.log[0]), ['at', 'event', 'key', 'duplicate', 'violations', 'undone']);
   });
 });
 
@@ -189,7 +204,7 @@ describe('the page and the code agree', () => {
     assert.match(fs.readFileSync(path.join(root, 'docs/install.md'), 'utf8'), /^## Adopting with records that already exist$/m, 'the section that the first seal links to is there');
   });
 
-  test('no text of the audit says that a revert, an erratum or a note resolves what it does not, or offers the three ways', () => {
+  test('no text of the audit says what is false now that a violation can be undone, or offers the three ways', () => {
     const texts = [...Object.values(SENTENCES), ...cases.filter((c) => c.expect.code === 0).flatMap((c) => c.expect.plan.issues.filter((a) => a.action !== 'close').map((a) => a.body.split('\n')[1]))];
     for (const text of texts) {
       assert.doesNotMatch(text, /To resolve it/);
@@ -197,8 +212,20 @@ describe('the page and the code agree', () => {
       assert.doesNotMatch(text, /add an erratum/);
       assert.doesNotMatch(text, /add a note to its/);
       assert.doesNotMatch(text, /three ways/);
+      assert.doesNotMatch(text, /a revert does not resolve it|a later commit does not take it away|stays while that commit is in the history|no way to close it/, 'a later commit can undo a violation');
     }
-    assert.doesNotMatch(page.split('### What resolves a violation')[1].split('### The log and the run record')[0], /To resolve it|revert the commit/);
+    assert.doesNotMatch(page.split('### What resolves a violation')[1].split('### The log and the run record')[0], /To resolve it|revert the commit|a revert does not resolve it|a later commit does not take it away|no way to close it/);
+  });
+
+  test('the words say what is true of each place: a record is undone or excused by a note, what is not of a record only by the undoing, and a seal or an erratum resolves nothing', () => {
+    const { atCommit, noExit, atTip } = SENTENCES;
+    assert.match(atCommit, /^A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert\. /);
+    assert.match(atCommit, /A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip\. /);
+    assert.match(atCommit, /A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own \(P-01: a record is never removed\)\.$/);
+    assert.match(noExit, /cannot be excused by a note, and the kit has no other waiver for it/);
+    assert.match(noExit, /so the only way out is to put the change back\. An approved pull request that makes the same change again brings the violation back, and a violation that has no path cannot be undone\.$/);
+    assert.doesNotMatch(noExit, /note that names|Known deviations/, 'no note is offered for a violation that is not of a record');
+    assert.doesNotMatch(atTip, /undone|revert/, 'a violation of the tip is not at a commit: nothing is undone');
   });
 
   test('the line that follows the marker has the sentence of every place where a violation of the key was found, and no other (the plans of every case)', () => {
@@ -322,7 +349,8 @@ describe('the commands', () => {
     assert.equal(got.code, 0);
     assert.equal(got.stderr, '');
     const result = JSON.parse(got.stdout);
-    assert.deepEqual(Object.keys(result), ['head', 'from', 'folder', 'judged', 'violations', 'excused', 'acts', 'cases']);
+    assert.deepEqual(Object.keys(result), ['head', 'from', 'folder', 'judged', 'violations', 'excused', 'undone', 'acts', 'cases']);
+    assert.deepEqual(result.undone, [], 'the list is there when nothing is undone');
     assert.equal(result.violations.length, 2);
     assert.equal(got.stdout, `${JSON.stringify(result)}\n`);
   });

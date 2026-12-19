@@ -81,6 +81,7 @@
     "judged": 3,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c0",
@@ -191,6 +192,7 @@
     "judged": 2,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -263,24 +265,31 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-02",
-      "detail": "line 17"
+      "detail": "line 17",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-06",
-      "detail": "seal does not match"
+      "detail": "seal does not match",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
   },
   {
    "id": "h04-the-edit-is-reverted",
-   "note": "The edit is reverted: the record is sealed again, which counts as an acceptance (an act for M2.9), and the violation of the first commit stays.",
+   "note": "The edit is reverted: the record has the bytes it had at the first parent of the edit, so the two violations of the first commit are undone and not counted; the commit that reverts seals the record again, which counts as an acceptance (an act for M2.9), and has no violation.",
    "head": null,
    "from": "c0",
    "since": null,
@@ -353,23 +362,30 @@
    ],
    "expect": {
     "judged": 2,
-    "violations": [
+    "violations": [],
+    "excused": [],
+    "undone": [
      {
       "commit": "c1",
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-02",
-      "detail": "line 17"
+      "detail": "line 17",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-06",
-      "detail": "seal does not match"
+      "detail": "seal does not match",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      }
     ],
-    "excused": [],
     "acts": [
      {
       "commit": "c2",
@@ -452,17 +468,25 @@
       "kind": "commit",
       "file": null,
       "rule": "V-08",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0002-second.md",
+       "docs/decisions/README.md"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-01",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -555,31 +579,42 @@
       "kind": "commit",
       "file": null,
       "rule": "V-08",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md",
+       "docs/decisions/README.md"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": "0003-third.md",
       "rule": "P-01",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
      },
      {
       "commit": "c2",
       "kind": "register",
       "file": "0003-other.md",
       "rule": "A-02",
-      "detail": "0003: 0003-third.md -> 0003-other.md"
+      "detail": "0003: 0003-third.md -> 0003-other.md",
+      "paths": [
+       "docs/decisions/0003-other.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
   },
   {
    "id": "h07-the-same-file-comes-back",
-   "note": "Record 3 is deleted and the very same file is restored: the number has its name again.",
+   "note": "Record 3 is deleted and the very same file is restored, with its row of the index: the number has its name again, and both violations of the deleting commit are undone. The paths of the gap in the numbers (V-08, a rule of the folder) are the paths that the commit changed in the folder: the record and the index.",
    "head": null,
    "from": "c0",
    "since": null,
@@ -659,23 +694,31 @@
    ],
    "expect": {
     "judged": 2,
-    "violations": [
+    "violations": [],
+    "excused": [],
+    "undone": [
      {
       "commit": "c1",
       "kind": "commit",
       "file": null,
       "rule": "V-08",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md",
+       "docs/decisions/README.md"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": "0003-third.md",
       "rule": "P-01",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
      }
     ],
-    "excused": [],
     "acts": [],
     "cases": []
    }
@@ -755,17 +798,24 @@
       "kind": "register",
       "file": "0003-other.md",
       "rule": "A-02",
-      "detail": "0003: 0003-third.md -> 0003-other.md"
+      "detail": "0003: 0003-third.md -> 0003-other.md",
+      "paths": [
+       "docs/decisions/0003-other.md"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": "0003-third.md",
       "rule": "P-01",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -868,10 +918,12 @@
       "kind": "history",
       "file": null,
       "rule": "A-01",
-      "detail": "since @x1@"
+      "detail": "since @x1@",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -944,10 +996,12 @@
       "kind": "history",
       "file": null,
       "rule": "A-01",
-      "detail": "from 1111111111111111111111111111111111111111"
+      "detail": "from 1111111111111111111111111111111111111111",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c0",
@@ -1062,10 +1116,12 @@
       "kind": "history",
       "file": null,
       "rule": "A-01",
-      "detail": "from @x1@"
+      "detail": "from @x1@",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c0",
@@ -1178,10 +1234,12 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-18",
-      "detail": "README.md"
+      "detail": "README.md",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -1284,6 +1342,7 @@
       "file": "0002-second.md",
       "rule": "P-18",
       "detail": "README.md",
+      "paths": [],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -1291,6 +1350,7 @@
       }
      }
     ],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -1400,6 +1460,7 @@
       "file": "0002-second.md",
       "rule": "P-18",
       "detail": "README.md",
+      "paths": [],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -1407,6 +1468,7 @@
       }
      }
     ],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -1522,6 +1584,7 @@
       "file": "0002-second.md",
       "rule": "P-18",
       "detail": "README.md",
+      "paths": [],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -1529,6 +1592,7 @@
       }
      }
     ],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -1644,6 +1708,7 @@
       "file": "0002-second.md",
       "rule": "P-18",
       "detail": "README.md",
+      "paths": [],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -1651,6 +1716,7 @@
       }
      }
     ],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -1764,10 +1830,12 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-18",
-      "detail": "README.md"
+      "detail": "README.md",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -1881,10 +1949,12 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-18",
-      "detail": "README.md"
+      "detail": "README.md",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -1998,10 +2068,12 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-18",
-      "detail": "README.md"
+      "detail": "README.md",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -2118,10 +2190,12 @@
       "kind": "commit",
       "file": "0001-first.md",
       "rule": "P-18",
-      "detail": "src/**"
+      "detail": "src/**",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -2229,10 +2303,12 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-18",
-      "detail": "README.md"
+      "detail": "README.md",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -2345,6 +2421,7 @@
       "file": "0002-second.md",
       "rule": "P-18",
       "detail": "README.md",
+      "paths": [],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -2357,6 +2434,7 @@
       "file": "0002-second.md",
       "rule": "P-18",
       "detail": "lib/*.js",
+      "paths": [],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -2364,6 +2442,7 @@
       }
      }
     ],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -2483,7 +2562,8 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-18",
-      "detail": "lib/*.js"
+      "detail": "lib/*.js",
+      "paths": []
      }
     ],
     "excused": [
@@ -2493,6 +2573,7 @@
       "file": "0002-second.md",
       "rule": "P-18",
       "detail": "README.md",
+      "paths": [],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -2500,6 +2581,7 @@
       }
      }
     ],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -2605,6 +2687,7 @@
     "judged": 3,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c1",
@@ -2724,10 +2807,12 @@
       "kind": "state",
       "file": "0002-second.md",
       "rule": "P-19",
-      "detail": "README.md"
+      "detail": "README.md",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -2815,10 +2900,12 @@
       "kind": "state",
       "file": "0002-second.md",
       "rule": "P-19",
-      "detail": "README.md"
+      "detail": "README.md",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -2895,10 +2982,12 @@
       "kind": "state",
       "file": "0003-third.md",
       "rule": "P-06",
-      "detail": "no seal"
+      "detail": "no seal",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -2971,10 +3060,12 @@
       "kind": "state",
       "file": "0005-fifth.md",
       "rule": "P-04",
-      "detail": "0006: does not list this record"
+      "detail": "0006: does not list this record",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -3048,10 +3139,14 @@
       "file": null,
       "rule": "S-05",
       "detail": "branches",
-      "line": 1
+      "line": 1,
+      "paths": [
+       ".github/record-keeper/settings.yml"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c1",
@@ -3131,10 +3226,14 @@
       "kind": "commit",
       "file": null,
       "rule": "P-15",
-      "detail": ".github/workflows/fake.yml"
+      "detail": ".github/workflows/fake.yml",
+      "paths": [
+       ".github/workflows/fake.yml"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -3236,10 +3335,14 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-14",
-      "detail": "entry 1: case does not resolve"
+      "detail": "entry 1: case does not resolve",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c1",
@@ -3355,6 +3458,7 @@
     "judged": 2,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -3454,17 +3558,24 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-02",
-      "detail": "line 17"
+      "detail": "line 17",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      },
      {
       "commit": "m",
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-06",
-      "detail": "seal does not match"
+      "detail": "seal does not match",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -3505,6 +3616,7 @@
     "judged": 2,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -3573,6 +3685,7 @@
     "judged": 1,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c1",
@@ -3639,10 +3752,14 @@
       "kind": "commit",
       "file": "0003-third.md",
       "rule": "V-14",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c0",
@@ -3769,10 +3886,14 @@
       "kind": "commit",
       "file": null,
       "rule": "P-15",
-      "detail": ".github/workflows/fake.yml"
+      "detail": ".github/workflows/fake.yml",
+      "paths": [
+       ".github/workflows/fake.yml"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -3885,14 +4006,21 @@
       "kind": "commit",
       "file": null,
       "rule": "V-08",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md",
+       "docs/decisions/README.md"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": "0003-third.md",
       "rule": "P-01",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
      }
     ],
     "excused": [
@@ -3902,6 +4030,9 @@
       "file": "0003-other.md",
       "rule": "A-02",
       "detail": "0003: 0003-third.md -> 0003-other.md",
+      "paths": [
+       "docs/decisions/0003-other.md"
+      ],
       "note": {
        "file": "0003-other.md",
        "number": 1,
@@ -3909,6 +4040,7 @@
       }
      }
     ],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -3994,10 +4126,14 @@
       "kind": "commit",
       "file": "0003-link.md",
       "rule": "V-04",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-link.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -4087,31 +4223,44 @@
       "kind": "commit",
       "file": "0003-link.md",
       "rule": "V-04",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-link.md"
+      ]
      },
      {
       "commit": "c2",
       "kind": "register",
       "file": "0003-link.md",
       "rule": "A-02",
-      "detail": "0003: 0003-third.md -> 0003-link.md"
+      "detail": "0003: 0003-third.md -> 0003-link.md",
+      "paths": [
+       "docs/decisions/0003-link.md"
+      ]
      },
      {
       "commit": "c2",
       "kind": "commit",
       "file": "0003-link.md",
       "rule": "V-30",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-link.md"
+      ]
      },
      {
       "commit": "c2",
       "kind": "commit",
       "file": "0003-third.md",
       "rule": "V-07",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-link.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -4199,6 +4348,9 @@
       "file": "0002-second.md",
       "rule": "P-02",
       "detail": "line 17",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -4211,6 +4363,9 @@
       "file": "0002-second.md",
       "rule": "P-06",
       "detail": "seal does not match",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -4218,6 +4373,7 @@
       }
      }
     ],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -4316,6 +4472,9 @@
       "file": "0003-third.md",
       "rule": "P-06",
       "detail": "no seal",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ],
       "note": {
        "file": "0003-third.md",
        "number": 1,
@@ -4323,6 +4482,7 @@
       }
      }
     ],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -4415,7 +4575,10 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-06",
-      "detail": "unknown generation g2"
+      "detail": "unknown generation g2",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      }
     ],
     "excused": [
@@ -4425,6 +4588,9 @@
       "file": "0002-second.md",
       "rule": "P-02",
       "detail": "line 6",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -4437,6 +4603,9 @@
       "file": "0002-second.md",
       "rule": "P-06",
       "detail": "unknown generation g2",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -4444,6 +4613,7 @@
       }
      }
     ],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -4531,6 +4701,9 @@
       "file": "0002-second.md",
       "rule": "P-02",
       "detail": "line 17",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -4543,6 +4716,9 @@
       "file": "0002-second.md",
       "rule": "P-06",
       "detail": "seal does not match",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ],
       "note": {
        "file": "0002-second.md",
        "number": 1,
@@ -4550,6 +4726,7 @@
       }
      }
     ],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -4672,66 +4849,99 @@
       "kind": "commit",
       "file": null,
       "rule": "P-15",
-      "detail": ".github/workflows/aaa.yml"
+      "detail": ".github/workflows/aaa.yml",
+      "paths": [
+       ".github/workflows/aaa.yml"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": null,
       "rule": "P-15",
-      "detail": ".github/workflows/zzz.yml"
+      "detail": ".github/workflows/zzz.yml",
+      "paths": [
+       ".github/workflows/zzz.yml"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": null,
       "rule": "V-08",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0002-second.md",
+       "docs/decisions/0004-fourth.md",
+       "docs/decisions/README.md"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-01",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": "0004-fourth.md",
       "rule": "P-01",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0004-fourth.md"
+      ]
      },
      {
       "commit": "c2",
       "kind": "register",
       "file": "0003-other.md",
       "rule": "A-02",
-      "detail": "0003: 0003-third.md -> 0003-other.md"
+      "detail": "0003: 0003-third.md -> 0003-other.md",
+      "paths": [
+       "docs/decisions/0003-other.md"
+      ]
      },
      {
       "commit": "c2",
       "kind": "commit",
       "file": "0003-third.md",
       "rule": "P-01",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
      },
      {
       "commit": "c2",
       "kind": "commit",
       "file": "0005-fifth.md",
       "rule": "V-20",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-other.md",
+       "docs/decisions/0003-third.md",
+       "docs/decisions/0006-sixth.md",
+       "docs/decisions/README.md"
+      ]
      },
      {
       "commit": "c2",
       "kind": "commit",
       "file": "0006-sixth.md",
       "rule": "P-01",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0006-sixth.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -4895,6 +5105,7 @@
     "judged": 8,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c1",
@@ -5044,10 +5255,12 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-18",
-      "detail": "README.md"
+      "detail": "README.md",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -5149,10 +5362,12 @@
       "kind": "state",
       "file": "0003-third.md",
       "rule": "P-06",
-      "detail": "no seal"
+      "detail": "no seal",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -5253,10 +5468,12 @@
       "kind": "state",
       "file": "0002-second.md",
       "rule": "P-19",
-      "detail": "README.md"
+      "detail": "README.md",
+      "paths": []
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -5375,6 +5592,7 @@
     "judged": 3,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -5459,10 +5677,14 @@
       "kind": "commit",
       "file": "shared/0001-shared.md",
       "rule": "P-08",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/shared/0001-shared.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -5547,10 +5769,14 @@
       "kind": "commit",
       "file": "shared/0001-shared.md",
       "rule": "P-08",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/shared/0001-shared.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -5631,10 +5857,14 @@
       "kind": "commit",
       "file": "shared/0001-shared.md",
       "rule": "P-08",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/shared/0001-shared.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -5732,10 +5962,14 @@
       "kind": "commit",
       "file": "shared/0001-shared.md",
       "rule": "P-08",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/shared/0001-shared.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c1",
@@ -5844,10 +6078,14 @@
       "kind": "commit",
       "file": "shared/0002-new.md",
       "rule": "P-08",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/shared/0002-new.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c1",
@@ -5943,17 +6181,24 @@
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-02",
-      "detail": "line 17"
+      "detail": "line 17",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      },
      {
       "commit": "c1",
       "kind": "commit",
       "file": "0002-second.md",
       "rule": "P-06",
-      "detail": "seal does not match"
+      "detail": "seal does not match",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [],
     "cases": []
    }
@@ -6061,6 +6306,7 @@
     "judged": 2,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c3",
@@ -6181,6 +6427,7 @@
     "judged": 2,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "m2",
@@ -6305,6 +6552,7 @@
     "judged": 2,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "m2",
@@ -6421,6 +6669,7 @@
     "judged": 2,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "m2",
@@ -6527,6 +6776,7 @@
     "judged": 1,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "m2",
@@ -6542,8 +6792,8 @@
    }
   },
   {
-   "id": "h64-the-revert-of-a-record-keeps-the-violation-and-adds-p-01",
-   "note": "A push adds a record that says accepted and has no seal (P-06 at that commit), and a revert takes the file and its row away: the violation of the first commit stays, and the revert is P-01, because a record is never removed.",
+   "id": "h64-the-revert-of-a-record-undoes-the-violation-and-adds-p-01",
+   "note": "A push adds a record that says accepted and has no seal (P-06 at that commit), and a revert takes the file and its row away: the file is as it was at the first parent of the first commit (absent), so its violation is undone, and the revert is P-01, because a record is never removed: undoing is not hiding.",
    "head": null,
    "from": "c0",
    "since": null,
@@ -6625,28 +6875,36 @@
     "judged": 2,
     "violations": [
      {
-      "commit": "c1",
-      "kind": "commit",
-      "file": "0007-seventh.md",
-      "rule": "P-06",
-      "detail": "no seal"
-     },
-     {
       "commit": "c2",
       "kind": "commit",
       "file": "0007-seventh.md",
       "rule": "P-01",
-      "detail": ""
+      "detail": "",
+      "paths": [
+       "docs/decisions/0007-seventh.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0007-seventh.md",
+      "rule": "P-06",
+      "detail": "no seal",
+      "paths": [
+       "docs/decisions/0007-seventh.md"
+      ]
+     }
+    ],
     "acts": [],
     "cases": []
    }
   },
   {
-   "id": "h65-the-revert-of-a-change-of-the-settings-keeps-the-violation",
-   "note": "A settings file with an unknown setting is committed (S-05) and a revert takes the file away: the violation of the first commit stays.",
+   "id": "h65-the-revert-of-a-change-of-the-settings-undoes-the-violation",
+   "note": "A settings file with an unknown setting is committed (S-05) and a revert takes the file away: the settings file is as it was at the first parent of the first commit (absent), so the violation is undone. Its path is the settings file.",
    "head": null,
    "from": "c0",
    "since": null,
@@ -6718,17 +6976,21 @@
    ],
    "expect": {
     "judged": 2,
-    "violations": [
+    "violations": [],
+    "excused": [],
+    "undone": [
      {
       "commit": "c1",
       "kind": "commit",
       "file": null,
       "rule": "S-05",
       "detail": "branches",
-      "line": 1
+      "line": 1,
+      "paths": [
+       ".github/record-keeper/settings.yml"
+      ]
      }
     ],
-    "excused": [],
     "acts": [
      {
       "commit": "c1",
@@ -6831,10 +7093,14 @@
       "kind": "commit",
       "file": "0003-third.md",
       "rule": "P-06",
-      "detail": "no seal"
+      "detail": "no seal",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
      }
     ],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c2",
@@ -6914,6 +7180,7 @@
     "judged": 1,
     "violations": [],
     "excused": [],
+    "undone": [],
     "acts": [
      {
       "commit": "c1",
@@ -6922,6 +7189,2912 @@
       "pull": null
      }
     ],
+    "cases": []
+   }
+  },
+  {
+   "id": "h68-a-stray-file-added-and-removed",
+   "note": "A file that is no record is added to the records folder (V-05) and removed again: it is absent at the first parent and absent at the tip, so the violation is undone.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/notes.txt",
+       "content": "a\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "remove": "docs/decisions/notes.txt"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "notes.txt",
+      "rule": "V-05",
+      "detail": "",
+      "paths": [
+       "docs/decisions/notes.txt"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h69-a-stray-file-added-edited-and-removed",
+   "note": "The file is added (V-05), edited (V-05) and removed: the first violation is undone, and the second never is, because the state that the edit left is not at the tip.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/notes.txt",
+       "content": "a\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/notes.txt",
+       "content": "b\n"
+      }
+     ]
+    },
+    {
+     "id": "c3",
+     "parents": [
+      "c2"
+     ],
+     "message": "commit c3",
+     "changes": [
+      {
+       "remove": "docs/decisions/notes.txt"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 3,
+    "violations": [
+     {
+      "commit": "c2",
+      "kind": "commit",
+      "file": "notes.txt",
+      "rule": "V-05",
+      "detail": "",
+      "paths": [
+       "docs/decisions/notes.txt"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "notes.txt",
+      "rule": "V-05",
+      "detail": "",
+      "paths": [
+       "docs/decisions/notes.txt"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h70-the-newest-of-two-edits-is-reverted",
+   "note": "A sealed record is edited twice and the second edit is put back: the violation of the second edit is undone, the violations of the first stand, and the commit that puts back has its own (the record does not verify).",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2, changed.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2, changed twice.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      }
+     ]
+    },
+    {
+     "id": "c3",
+     "parents": [
+      "c2"
+     ],
+     "message": "commit c3",
+     "changes": [
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2, changed.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 3,
+    "violations": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0002-second.md",
+      "rule": "P-02",
+      "detail": "line 17",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0002-second.md",
+      "rule": "P-06",
+      "detail": "seal does not match",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
+     },
+     {
+      "commit": "c3",
+      "kind": "commit",
+      "file": "0002-second.md",
+      "rule": "P-06",
+      "detail": "seal does not match",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c2",
+      "kind": "commit",
+      "file": "0002-second.md",
+      "rule": "P-06",
+      "detail": "seal does not match",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h71-a-merge-commit-with-a-good-file",
+   "note": "A merge commit whose pull request added a good file and edited a sealed record is judged by its net change against its first parent; the record is put back by the next commit and the good file is not touched: the violations are undone, and they concern the record only.",
+   "head": "c3",
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "x1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit x1",
+     "changes": [
+      {
+       "write": "good.txt",
+       "content": "good\n"
+      }
+     ]
+    },
+    {
+     "id": "m",
+     "parents": [
+      "c0",
+      "x1"
+     ],
+     "message": "Merge pull request #4 from a/b",
+     "changes": [
+      {
+       "write": "good.txt",
+       "content": "good\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2, changed.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      }
+     ]
+    },
+    {
+     "id": "c3",
+     "parents": [
+      "m"
+     ],
+     "message": "commit c3",
+     "changes": [
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "m",
+      "kind": "commit",
+      "file": "0002-second.md",
+      "rule": "P-02",
+      "detail": "line 17",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
+     },
+     {
+      "commit": "m",
+      "kind": "commit",
+      "file": "0002-second.md",
+      "rule": "P-06",
+      "detail": "seal does not match",
+      "paths": [
+       "docs/decisions/0002-second.md"
+      ]
+     }
+    ],
+    "acts": [
+     {
+      "commit": "c3",
+      "kind": "accept",
+      "path": "docs/decisions/0002-second.md",
+      "pull": null
+     }
+    ],
+    "cases": []
+   }
+  },
+  {
+   "id": "h72-the-content-comes-back-and-the-mode-does-not",
+   "note": "A proposed record is edited and made executable (T-01), and the next commit puts the content back and leaves the mode: the state is the mode and the object, so the violation is not undone, and the commit has the same violation.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Edited.\n\n## Alternatives considered\n\n- Not 3.\n",
+       "mode": "100755"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n",
+       "mode": "100755"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     },
+     {
+      "commit": "c2",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h73-the-content-and-the-mode-come-back",
+   "note": "The same, and the next commit puts back the mode too: the record is as it was, and the violation is undone.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Edited.\n\n## Alternatives considered\n\n- Not 3.\n",
+       "mode": "100755"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h74-a-record-is-renamed-and-renamed-back",
+   "note": "Record 3 is renamed (the old name is gone, P-01, and the new name is a violation of the register, A-02) and a direct push renames it back: both violations of the rename are undone, and the push that renames back has a violation of its own, because the record with the new name is removed.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "remove": "docs/decisions/0003-third.md"
+      },
+      {
+       "write": "docs/decisions/0003-other.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-other.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "remove": "docs/decisions/0003-other.md"
+      },
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [
+     {
+      "commit": "c2",
+      "kind": "commit",
+      "file": "0003-other.md",
+      "rule": "P-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-other.md"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "register",
+      "file": "0003-other.md",
+      "rule": "A-02",
+      "detail": "0003: 0003-third.md -> 0003-other.md",
+      "paths": [
+       "docs/decisions/0003-other.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "P-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h75-a-deleted-record-is-restored-byte-for-byte",
+   "note": "A record is deleted and its row of the index stays: P-01, the gap in the numbers (V-08) and the row that points at nothing (V-32). The paths of the last two are the record that was deleted. The record is restored byte for byte: all three are undone.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "remove": "docs/decisions/0003-third.md"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": null,
+      "rule": "V-08",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "P-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "README.md",
+      "rule": "V-32",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h76-a-deleted-record-is-restored-with-other-bytes-and-a-note",
+   "note": "The record is restored with other bytes, and carries a note that names the deleting commit: the note excuses P-01, and the gap and the row stand, because the record is not as it was and no note excuses a violation of the folder or of the index.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "remove": "docs/decisions/0003-third.md"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Back, differently.\n\n## Known deviations\n\n### Deviation 1\n\n- date: 2026-11-08\n- case: commit d4997780e924b46ddc1cced25565e10c87e89017\n- reason: A one-off.\n\n## Alternatives considered\n\n- Not 3.\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": null,
+      "rule": "V-08",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "README.md",
+      "rule": "V-32",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "excused": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "P-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ],
+      "note": {
+       "file": "0003-third.md",
+       "number": 1,
+       "case": "commit @c1@"
+      }
+     }
+    ],
+    "undone": [],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h77-an-excused-violation-is-not-also-undone",
+   "note": "The record that supersedes record 5 is edited so that it no longer lists it: record 6 breaks P-02 and P-06, and record 5 breaks P-04 (a violation of a record whose file the commit did not change, so its path is the record that the commit changed). A note in record 5 names the commit, and a later commit puts record 6 back: the violations of record 6 are undone, and the P-04 is excused, and not also undone, although its path is as it was.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Known deviations\n\n### Deviation 1\n\n- date: 2026-11-08\n- case: commit a0857dae2f7e773e71f5106b398b76397d90f8ec\n- reason: A one-off.\n\n## Alternatives considered\n\n- Not 5.\n"
+      }
+     ]
+    },
+    {
+     "id": "c3",
+     "parents": [
+      "c2"
+     ],
+     "message": "commit c3",
+     "changes": [
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 3,
+    "violations": [],
+    "excused": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0005-fifth.md",
+      "rule": "P-04",
+      "detail": "0006: not sealed",
+      "paths": [
+       "docs/decisions/0006-sixth.md"
+      ],
+      "note": {
+       "file": "0005-fifth.md",
+       "number": 1,
+       "case": "commit @c1@"
+      }
+     }
+    ],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0006-sixth.md",
+      "rule": "P-02",
+      "detail": "line 6",
+      "paths": [
+       "docs/decisions/0006-sixth.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0006-sixth.md",
+      "rule": "P-06",
+      "detail": "seal does not match",
+      "paths": [
+       "docs/decisions/0006-sixth.md"
+      ]
+     }
+    ],
+    "acts": [
+     {
+      "commit": "c2",
+      "kind": "deviation",
+      "path": "docs/decisions/0005-fifth.md",
+      "pull": null
+     },
+     {
+      "commit": "c3",
+      "kind": "accept",
+      "path": "docs/decisions/0006-sixth.md",
+      "pull": null
+     }
+    ],
+    "cases": []
+   }
+  },
+  {
+   "id": "h78-undoing-is-not-hiding",
+   "note": "A record that says accepted and has no seal is in the tree when the audit starts. An edit of it breaks P-06 at that commit, and the next commit puts it back: the violation of the edit is undone, and the commit that puts it back has the same violation of its own, which stands, because the record still has no seal. Undoing one commit does not make the next one clean.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | accepted |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Edited.\n\n## Alternatives considered\n\n- Not 3.\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [
+     {
+      "commit": "c2",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "P-06",
+      "detail": "no seal",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "P-06",
+      "detail": "no seal",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h79-a-violation-of-the-first-commit-is-undone",
+   "note": "The first commit of the history holds a record that breaks the format (V-14). It is judged against an empty tree, so its record was absent at the first parent; a later commit removes the record, and the violation is undone (the commit that removes it has violations of its own).",
+   "head": null,
+   "from": null,
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers: maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "remove": "docs/decisions/0003-third.md"
+      },
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": null,
+      "rule": "V-08",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md",
+       "docs/decisions/README.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "P-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c0",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "V-14",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "acts": [
+     {
+      "commit": "c0",
+      "kind": "accept",
+      "path": "docs/decisions/0001-first.md",
+      "pull": null
+     },
+     {
+      "commit": "c0",
+      "kind": "accept",
+      "path": "docs/decisions/0002-second.md",
+      "pull": null
+     },
+     {
+      "commit": "c0",
+      "kind": "accept",
+      "path": "docs/decisions/0005-fifth.md",
+      "pull": null
+     },
+     {
+      "commit": "c0",
+      "kind": "accept",
+      "path": "docs/decisions/0006-sixth.md",
+      "pull": null
+     }
+    ],
+    "cases": []
+   }
+  },
+  {
+   "id": "h80-a-folder-is-not-absent",
+   "note": "A file is added to the records folder under a name (V-05), and later the name is a folder with a file in it (V-06): a path that is a folder at the tip is not absent, so the violation of the first commit is not undone, and the folder is not the file that the second commit found (it stands too).",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/sub",
+       "content": "a\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/sub/y.txt",
+       "content": "b\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "sub",
+      "rule": "V-05",
+      "detail": "",
+      "paths": [
+       "docs/decisions/sub"
+      ]
+     },
+     {
+      "commit": "c2",
+      "kind": "commit",
+      "file": "sub",
+      "rule": "V-06",
+      "detail": "",
+      "paths": [
+       "docs/decisions/sub"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h81-a-second-folder-of-records-is-removed",
+   "note": "A README is added to another folder where tools look for records (T-03, a violation of no record whose paths are the files that the commit put under that folder), and removed: undone.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/adr/README.md",
+       "content": "# adr\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "remove": "docs/adr/README.md"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": null,
+      "rule": "T-03",
+      "detail": "docs/adr",
+      "paths": [
+       "docs/adr/README.md"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h82-the-paths-of-a-second-folder-are-the-ones-under-it",
+   "note": "The commit that adds the README of another folder where tools look for records adds a good file elsewhere too, and the next commit removes the README only. The paths of T-03 are the ones of the commit under that folder, so the violation is undone and the good file stays; a rule that took every path of the commit would not undo it.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/adr/README.md",
+       "content": "# adr\n"
+      },
+      {
+       "write": "good.txt",
+       "content": "good\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "remove": "docs/adr/README.md"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": null,
+      "rule": "T-03",
+      "detail": "docs/adr",
+      "paths": [
+       "docs/adr/README.md"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h83-two-records-are-deleted-and-one-is-restored",
+   "note": "Two records are deleted and their rows of the index stay: each has its P-01, and the gap in the numbers (V-08) and the two rows that point at nothing (V-32) concern both records. One record is restored byte for byte: the P-01 of that record is undone, and the rest stands, because a violation with two paths is undone only when every one of them is back (the record that is still absent is not as it was).",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "remove": "docs/decisions/0003-third.md"
+      },
+      {
+       "remove": "docs/decisions/0004-fourth.md"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": null,
+      "rule": "V-08",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md",
+       "docs/decisions/0004-fourth.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0004-fourth.md",
+      "rule": "P-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0004-fourth.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "README.md",
+      "rule": "V-32",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md",
+       "docs/decisions/0004-fourth.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "README.md",
+      "rule": "V-32",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md",
+       "docs/decisions/0004-fourth.md"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "P-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h84-two-records-are-deleted-and-both-are-restored",
+   "note": "The same, and the next commit restores both records: every path of every violation is back, so all of them are undone.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "remove": "docs/decisions/0003-third.md"
+      },
+      {
+       "remove": "docs/decisions/0004-fourth.md"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": null,
+      "rule": "V-08",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md",
+       "docs/decisions/0004-fourth.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "P-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0004-fourth.md",
+      "rule": "P-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0004-fourth.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "README.md",
+      "rule": "V-32",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md",
+       "docs/decisions/0004-fourth.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "README.md",
+      "rule": "V-32",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md",
+       "docs/decisions/0004-fourth.md"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h85-the-paths-of-a-second-folder-end-at-its-name",
+   "note": "The commit that adds the README of another folder where tools look for records (docs/adr) also adds a file next to that folder that begins with its name (docs/adr.md) and a file in a folder whose name begins with it (docs/adr-x): they are not under docs/adr, so they are not paths of T-03. The next commit removes the README only: the violation is undone, and the two files stay.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/adr/README.md",
+       "content": "# adr\n"
+      },
+      {
+       "write": "docs/adr.md",
+       "content": "a\n"
+      },
+      {
+       "write": "docs/adr-x/notes.txt",
+       "content": "b\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "remove": "docs/adr/README.md"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": null,
+      "rule": "T-03",
+      "detail": "docs/adr",
+      "paths": [
+       "docs/adr/README.md"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h86-an-attribute-file-at-the-root-is-added-and-removed",
+   "note": "A .gitattributes file at the root of the repository gives record 3 a git attribute (T-02). The commit changed no file of that record, so the path of the violation is the attribute file; a file whose name only ends with the name of an attribute file (docs/x.gitattributes) is not one. The next commit removes the attribute file and leaves the other: the violation is undone.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": ".gitattributes",
+       "content": "docs/decisions/0003-* linguist-generated\n"
+      },
+      {
+       "write": "docs/x.gitattributes",
+       "content": "x\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "remove": ".gitattributes"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-02",
+      "detail": "linguist-generated: set",
+      "paths": [
+       ".gitattributes"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h87-an-attribute-file-above-the-folder-is-added-and-removed",
+   "note": "The attribute file is in the folder above the records folder (docs), not at the root and not in the records folder: any attribute file that the commit changed is the path, at any depth. Removing it undoes the violation.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/.gitattributes",
+       "content": "decisions/0003-* linguist-generated\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "remove": "docs/.gitattributes"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-02",
+      "detail": "linguist-generated: set",
+      "paths": [
+       "docs/.gitattributes"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h88-an-attribute-file-that-stays-keeps-the-violation",
+   "note": "The attribute file is added at the root and stays: the violation is not undone.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": ".gitattributes",
+       "content": "docs/decisions/0003-* linguist-generated\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 1,
+    "violations": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-02",
+      "detail": "linguist-generated: set",
+      "paths": [
+       ".gitattributes"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h89-the-attribute-file-of-the-records-folder-and-a-stray-file",
+   "note": "A commit adds an attribute file to the records folder and a stray file to it (V-05). The path of T-02 is the attribute file, and that of V-05 the stray file (it is no record the rule names, and the attribute file is not in the paths of a rule that is not about an attribute). The next commit removes the attribute file only: T-02 is undone, and V-05 stands.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/.gitattributes",
+       "content": "0003-* linguist-generated\n"
+      },
+      {
+       "write": "docs/decisions/notes.txt",
+       "content": "a\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "remove": "docs/decisions/.gitattributes"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "notes.txt",
+      "rule": "V-05",
+      "detail": "",
+      "paths": [
+       "docs/decisions/notes.txt"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-02",
+      "detail": "linguist-generated: set",
+      "paths": [
+       "docs/decisions/.gitattributes"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h90-a-record-that-the-commit-changed-keeps-its-file",
+   "note": "A commit adds an attribute file at the root and edits record 3, which the attribute is set on: the commit changed the record, so the path of T-02 is the record and not the attribute file (the row \"a file that the commit changed\" comes first). The next commit puts the record back and leaves the attribute: the violation of the first commit is undone, and the second commit has the same violation of its own, which stands.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": ".gitattributes",
+       "content": "docs/decisions/0003-* linguist-generated\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Edited.\n\n## Alternatives considered\n\n- Not 3.\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [
+     {
+      "commit": "c2",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-02",
+      "detail": "linguist-generated: set",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-02",
+      "detail": "linguist-generated: set",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h91-two-attribute-files-and-one-is-removed",
+   "note": "One commit adds two attribute files that give record 3 an attribute each: a .gitattributes at the root (linguist-generated) and one in docs (linguist-vendored), T-02. Both files are paths of the violation. The next commit removes the root one only: the one in docs is not as it was, so the violation of the first commit is not undone. The commit that removes the root file has a violation of its own on purpose: the record still has an attribute, and it is another one than before (the detail of T-02 is part of the answer, so it is a new violation); its path is the root file, which is not as it was before that commit, so it stands.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": ".gitattributes",
+       "content": "docs/decisions/0003-* linguist-generated\n"
+      },
+      {
+       "write": "docs/.gitattributes",
+       "content": "decisions/0003-* linguist-vendored\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "remove": ".gitattributes"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-02",
+      "detail": "linguist-generated: set, linguist-vendored: set",
+      "paths": [
+       ".gitattributes",
+       "docs/.gitattributes"
+      ]
+     },
+     {
+      "commit": "c2",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-02",
+      "detail": "linguist-vendored: set",
+      "paths": [
+       ".gitattributes"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h92-two-attribute-files-and-both-are-removed",
+   "note": "The same, and a third commit removes the one in docs too: both paths of the violation of the first commit are as they were, so it is undone. The violation of the commit that removed the root file still stands (that file is not as it was before that commit), and the third commit, which leaves the record with no attribute, has none.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": ".gitattributes",
+       "content": "docs/decisions/0003-* linguist-generated\n"
+      },
+      {
+       "write": "docs/.gitattributes",
+       "content": "decisions/0003-* linguist-vendored\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "remove": ".gitattributes"
+      }
+     ]
+    },
+    {
+     "id": "c3",
+     "parents": [
+      "c2"
+     ],
+     "message": "commit c3",
+     "changes": [
+      {
+       "remove": "docs/.gitattributes"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 3,
+    "violations": [
+     {
+      "commit": "c2",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-02",
+      "detail": "linguist-vendored: set",
+      "paths": [
+       ".gitattributes"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "T-02",
+      "detail": "linguist-generated: set, linguist-vendored: set",
+      "paths": [
+       ".gitattributes",
+       "docs/.gitattributes"
+      ]
+     }
+    ],
+    "acts": [],
+    "cases": []
+   }
+  },
+  {
+   "id": "h93-an-attribute-file-is-not-the-path-of-a-deleted-record",
+   "note": "A commit deletes record 3 (P-01, and V-08 and V-32 whose paths are the record) and adds a .gitattributes at the root that has only the attribute text, which no rule refuses (so no T-02). The next commit removes the attribute file only. The record is still deleted: nothing is undone, and the paths of the three violations are the record and not the attribute file.",
+   "head": null,
+   "from": "c0",
+   "since": null,
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "remove": "docs/decisions/0003-third.md"
+      },
+      {
+       "write": ".gitattributes",
+       "content": "* text=auto\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "remove": ".gitattributes"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "judged": 2,
+    "violations": [
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": null,
+      "rule": "V-08",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "0003-third.md",
+      "rule": "P-01",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     },
+     {
+      "commit": "c1",
+      "kind": "commit",
+      "file": "README.md",
+      "rule": "V-32",
+      "detail": "",
+      "paths": [
+       "docs/decisions/0003-third.md"
+      ]
+     }
+    ],
+    "excused": [],
+    "undone": [],
+    "acts": [],
     "cases": []
    }
   }

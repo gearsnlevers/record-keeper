@@ -18,15 +18,16 @@ BOT_LOGIN, BOT_TYPE = 'github-actions[bot]', 'Bot'
 MARKER_KEY = re.compile(r'(?:[0-9]{4}|other|-):[A-Z]-[0-9]{2}')
 INTRO = 'The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands.'
 # The sentences that docs/audit-effects.md ("What resolves a violation") gives for where the audit found a violation.
-AT_COMMIT = ('A violation found at a commit stays while that commit is in the history: a revert does not resolve it, an erratum does not either, '
-             'and a revert that removes a record adds the violation P-01 (a record is never removed). '
-             'A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip.')
+AT_COMMIT = ('A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert. '
+             'A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip. '
+             'A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own (P-01: a record is never removed).')
 AT_TIP = 'A violation found at the tip is not at a commit, so no note excuses it: it closes when the tip no longer has it.'
 AT_TIP_FIRST_SEAL = ('A violation found at the tip is not at a commit, so no note excuses it. '
                      'A record that has never been sealed gets its first seal from `seal --adopt` in a pull request '
                      '([adopting with records that already exist](https://github.com/gearsnlevers/record-keeper/blob/main/docs/install.md#adopting-with-records-that-already-exist)); '
                      'the audit closes this issue when the seals are merged.')
-NO_EXIT = 'A violation that is not of a record cannot be excused by a note, and a later commit does not take it away, so the audit has no way to close it.'
+NO_EXIT = ('A violation that is not of a record cannot be excused by a note, and the kit has no other waiver for it: it is undone when the paths it concerns are, at the tip, as they were before that commit, so the only way out is to put the change back. '
+           'An approved pull request that makes the same change again brings the violation back, and a violation that has no path cannot be undone.')
 LATE_APPROVAL = 'An approval that comes after the merge does not count.'
 RESOLVED = 'No violation of this kind stands. Closed by the audit.'
 ORDER = {'open': 0, 'reopen': 1, 'update': 2, 'close': 3}
@@ -219,11 +220,15 @@ def plan(repo, head_rev, adopted, from_, since, evidence, issues, now, texts):
     actions.sort(key=lambda a: (a['key'].encode(), ORDER[a['action']], a.get('number', 0)))
 
     def shown(v): return {'commit': v['commit'], 'kind': v['kind'], 'file': v['file'], 'rule': v['rule'], 'detail': v['detail']}
+    # the violations of a key that are undone (docs/revert.md, "What the audit does with an undone violation"): the entry has them, after `violations`, when there are any
+    undone_by_key = {}
+    for v in result['undone']: undone_by_key.setdefault(key_of(v), []).append(v)
     log = []
     for a in actions:
         entry = {'at': now, 'event': EVENT[a['action']], 'key': a['key']}
         if 'duplicate' in a: entry['duplicate'] = a['duplicate']
         entry['violations'] = [] if a['action'] == 'close' else [shown(v) for v in by_key[a['key']]]
+        if a['key'] in undone_by_key: entry['undone'] = [shown(v) for v in undone_by_key[a['key']]]
         log.append(entry)
     issues_out = []
     for a in actions:
@@ -232,5 +237,6 @@ def plan(repo, head_rev, adopted, from_, since, evidence, issues, now, texts):
         if 'title' in a: o['title'] = a['title']
         o['body'] = a['body']
         issues_out.append(o)
-    return ('ok', {'run': {'at': now, 'head': result['head'], 'from': from_, 'judged': result['judged'], 'violations': len(result['violations']), 'excused': len(result['excused'])},
-                   'failed': len(result['violations']) != 0, 'issues': issues_out, 'log': log})
+    run = {'at': now, 'head': result['head'], 'from': from_, 'judged': result['judged'], 'violations': len(result['violations']), 'excused': len(result['excused'])}
+    if result['undone']: run['undone'] = len(result['undone'])
+    return ('ok', {'run': run, 'failed': len(result['violations']) != 0, 'issues': issues_out, 'log': log})
