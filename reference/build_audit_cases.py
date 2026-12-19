@@ -433,6 +433,18 @@ history('h90-a-record-that-the-commit-changed-keeps-its-file', 'A commit adds an
         [ROOT(), commit('c1', [put('.gitattributes', f'{D}/0003-* linguist-generated\n'), EDITED3]), commit('c2', [rput(3, rec(3))])], frm='c0', judged=2,
         violations=[v('c2', 'T-02', name(3), ATTR, paths=[P3])], undone=[v('c1', 'T-02', name(3), ATTR, paths=[P3])])
 
+TWO_ATTRIBUTES = [put('.gitattributes', f'{D}/0003-* linguist-generated\n'), put('docs/.gitattributes', 'decisions/0003-* linguist-vendored\n')]
+BOTH_ATTRIBUTES, VENDORED_ONLY = 'linguist-generated: set, linguist-vendored: set', 'linguist-vendored: set'
+history('h91-two-attribute-files-and-one-is-removed', 'One commit adds two attribute files that give record 3 an attribute each: a .gitattributes at the root (linguist-generated) and one in docs (linguist-vendored), T-02. Both files are paths of the violation. The next commit removes the root one only: the one in docs is not as it was, so the violation of the first commit is not undone. The commit that removes the root file has a violation of its own on purpose: the record still has an attribute, and it is another one than before (the detail of T-02 is part of the answer, so it is a new violation); its path is the root file, which is not as it was before that commit, so it stands.',
+        [ROOT(), commit('c1', TWO_ATTRIBUTES), commit('c2', [drop('.gitattributes')])], frm='c0', judged=2,
+        violations=[v('c1', 'T-02', name(3), BOTH_ATTRIBUTES, paths=['.gitattributes', 'docs/.gitattributes']), v('c2', 'T-02', name(3), VENDORED_ONLY, paths=['.gitattributes'])])
+history('h92-two-attribute-files-and-both-are-removed', 'The same, and a third commit removes the one in docs too: both paths of the violation of the first commit are as they were, so it is undone. The violation of the commit that removed the root file still stands (that file is not as it was before that commit), and the third commit, which leaves the record with no attribute, has none.',
+        [ROOT(), commit('c1', TWO_ATTRIBUTES), commit('c2', [drop('.gitattributes')]), commit('c3', [drop('docs/.gitattributes')])], frm='c0', judged=3,
+        violations=[v('c2', 'T-02', name(3), VENDORED_ONLY, paths=['.gitattributes'])], undone=[v('c1', 'T-02', name(3), BOTH_ATTRIBUTES, paths=['.gitattributes', 'docs/.gitattributes'])])
+history('h93-an-attribute-file-is-not-the-path-of-a-deleted-record', 'A commit deletes record 3 (P-01, and V-08 and V-32 whose paths are the record) and adds a .gitattributes at the root that has only the attribute text, which no rule refuses (so no T-02). The next commit removes the attribute file only. The record is still deleted: nothing is undone, and the paths of the three violations are the record and not the attribute file.',
+        [ROOT(), commit('c1', [DROP3_ONLY, put('.gitattributes', '* text=auto\n')]), commit('c2', [drop('.gitattributes')])], frm='c0', judged=2,
+        violations=[v('c1', 'P-01', name(3), paths=[P3]), v('c1', 'V-08', paths=[P3]), v('c1', 'V-32', 'README.md', paths=[P3])])
+
 
 def same(want, got, base):
     """The answer of the reference is what the history was written to show: the tuples without their paths, and the paths of every tuple that states them."""

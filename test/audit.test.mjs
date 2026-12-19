@@ -322,6 +322,31 @@ describe('the paths of a violation that has more than one, and the rules that na
     assert.deepEqual(paths('h90-a-record-that-the-commit-changed-keeps-its-file', 'undone'), [['T-02', ['docs/decisions/0003-third.md']]]);
     assert.deepEqual(paths('h90-a-record-that-the-commit-changed-keeps-its-file', 'violations'), [['T-02', ['docs/decisions/0003-third.md']]]);
   });
+
+  test('a commit that changes two attribute files has both as the paths of T-02: not undone while one is left, undone when both are gone; the commit that removes the first has a violation of its own', () => {
+    const one = histories.find((h) => h.id === 'h91-two-attribute-files-and-one-is-removed');
+    assert.deepEqual(one.expect.undone, []);
+    assert.deepEqual(one.expect.violations.map((v) => [v.commit, v.rule, v.paths]), [['c1', 'T-02', ['.gitattributes', 'docs/.gitattributes']], ['c2', 'T-02', ['.gitattributes']]]);
+    const all = histories.find((h) => h.id === 'h92-two-attribute-files-and-both-are-removed');
+    assert.deepEqual(all.expect.undone.map((v) => [v.commit, v.rule, v.paths]), [['c1', 'T-02', ['.gitattributes', 'docs/.gitattributes']]]);
+    assert.deepEqual(all.expect.violations.map((v) => [v.commit, v.rule, v.paths]), [['c2', 'T-02', ['.gitattributes']]]);
+    for (const [history, tip] of [[one, 'c2'], [all, 'c3']]) {
+      const { repo, ids } = built.get(history.id);
+      const got = audit(repo, ids[tip], { from: ids.c0 });
+      assert.deepEqual(got.violations.concat(got.undone).find((v) => v.commit === ids.c1).paths, ['.gitattributes', 'docs/.gitattributes'], history.id);
+    }
+  });
+
+  test('an attribute file that a commit adds is not a path of a violation that is not about an attribute: removing it does not undo the deletion of a record', () => {
+    const history = histories.find((h) => h.id === 'h93-an-attribute-file-is-not-the-path-of-a-deleted-record');
+    assert.deepEqual(history.commits.find((c) => c.id === 'c1').changes.filter((change) => change.write).map((change) => [change.write, change.content]), [['.gitattributes', '* text=auto\n']]);
+    assert.deepEqual(history.expect.undone, []);
+    assert.deepEqual(history.expect.violations.map((v) => [v.rule, v.paths]).sort(), [['P-01', ['docs/decisions/0003-third.md']], ['V-08', ['docs/decisions/0003-third.md']], ['V-32', ['docs/decisions/0003-third.md']]]);
+    const { repo, ids } = built.get(history.id);
+    const got = audit(repo, ids.c2, { from: ids.c0 });
+    assert.deepEqual(got.undone, []);
+    assert.deepEqual(got.violations.map((v) => v.paths), [['docs/decisions/0003-third.md'], ['docs/decisions/0003-third.md'], ['docs/decisions/0003-third.md']]);
+  });
 });
 
 describe('the setting shared-changes', () => {
