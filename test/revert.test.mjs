@@ -931,6 +931,36 @@ describe('a revert that git cannot build in this repository', () => {
     }
   });
 
+  test('a failure of the reads of the commit that was built (the judging of it) is the same entry', () => {
+    const id = 'a01-edit-of-sealed-text-seal-not-changed';
+    const { c, work } = workTree(id);
+    const gitDir = path.join(work, '.git');
+    const before = objectsOf(gitDir);
+    const first = run(argumentsFor('revert-plan', c, work));
+    assert.equal(first.code, 0, first.stderr);
+    const [made] = newCommits(before, gitDir);
+    // the same input gives the same commit: a git that fails for every command that names it fails in the judging and not in the build
+    const shim = path.join(fs.mkdtempSync(path.join(scratch, 'shim-')), 'bin');
+    fs.mkdirSync(shim);
+    const realGit = spawnSync('sh', ['-c', 'command -v git'], { env: CLEAN }).stdout.toString().trim();
+    fs.writeFileSync(path.join(shim, 'git'), `#!/bin/sh\nfor a in "$@"; do case "$a" in ${made}*) echo "boom ${made}" >&2; exit 1;; esac; done\nexec '${realGit}' "$@"\n`, { mode: 0o755 });
+    const saved = process.env.PATH;
+    process.env.PATH = `${shim}:${saved}`;
+    let got;
+    try {
+      got = run(argumentsFor('revert-plan', c, work));
+    } finally {
+      process.env.PATH = saved;
+    }
+    assert.equal(got.code, 0, got.stderr);
+    assert.ok(!got.stdout.includes('boom'));
+    const [entry] = JSON.parse(got.stdout).reverts;
+    assert.equal(entry.status, 'not-possible');
+    assert.deepEqual(entry.reason, { code: 'cannot-be-built', text: NOT_BUILT });
+    assert.equal(entry.built, undefined);
+    assert.deepEqual(tempFolders(gitDir), []);
+  });
+
   test('an error in the reads that the audit made too is still an error of the whole command (exit 2), not an entry', () => {
     const { clone, tip } = withBadTip('a14-file-that-is-no-record');
     for (const head of ['0'.repeat(40), 'no-such-branch']) {
