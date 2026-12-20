@@ -1,9 +1,10 @@
 // The revert plan (docs/revert.md): the cases of test/fixtures/revert, rebuilt with git fast-import, and the command `revert-plan`, the lines that `audit-plan`
 // adds to an incident issue, and what the plan does to the repository it reads (nothing but new loose objects).
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import childProcess, { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test, { after, before, describe } from 'node:test';
@@ -959,6 +960,80 @@ describe('a revert that git cannot build in this repository', () => {
     assert.deepEqual(entry.reason, { code: 'cannot-be-built', text: NOT_BUILT });
     assert.equal(entry.built, undefined);
     assert.deepEqual(tempFolders(gitDir), []);
+  });
+
+  test('an error of the program itself in the build (one that is not Unreadable) is not an entry: it stops the command, and the temporary folder is still removed', () => {
+    const { c, work } = workTree('a01-edit-of-sealed-text-seal-not-changed');
+    const gitDir = path.join(work, '.git');
+    const real = childProcess.spawnSync;
+    childProcess.spawnSync = (command, args, ...rest) => {
+      if (Array.isArray(args) && args.includes('commit-tree')) throw new TypeError('a defect of the program');
+      return real(command, args, ...rest);
+    };
+    syncBuiltinESMExports();
+    try {
+      assert.throws(() => run(argumentsFor('revert-plan', c, work)), { name: 'TypeError', message: 'a defect of the program' });
+    } finally {
+      childProcess.spawnSync = real;
+      syncBuiltinESMExports();
+    }
+    assert.deepEqual(tempFolders(gitDir), []);
+    assert.equal(run(argumentsFor('revert-plan', c, work)).code, 0, 'the patch is gone');
+  });
+
+  test('a git that fails from the n-th call on: a read of the plan that is not the build (the history, the tip, the commit, its first parent) is an error of the whole command (exit 2), a read of the build is an entry', () => {
+    const { c, work } = workTree('a01-edit-of-sealed-text-seal-not-changed');
+    const shimFolder = fs.mkdtempSync(path.join(scratch, 'shim-'));
+    const shim = path.join(shimFolder, 'bin');
+    fs.mkdirSync(shim);
+    const counter = path.join(shimFolder, 'count');
+    const limit = path.join(shimFolder, 'limit');
+    const realGit = spawnSync('sh', ['-c', 'command -v git'], { env: CLEAN }).stdout.toString().trim();
+    // a git that counts its calls and fails every call after the number in the file `limit` (no file, no failure)
+    fs.writeFileSync(path.join(shim, 'git'), `#!/bin/sh\nn=$(cat '${counter}' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '${counter}'\nif [ -f '${limit}' ] && [ $n -gt $(cat '${limit}') ]; then echo "boom $n" >&2; exit 1; fi\nexec '${realGit}' "$@"\n`, { mode: 0o755 });
+    const saved = process.env.PATH;
+    const withShim = (failAfter, args) => {
+      fs.writeFileSync(counter, '0');
+      if (failAfter === null) fs.rmSync(limit, { force: true });
+      else fs.writeFileSync(limit, String(failAfter));
+      process.env.PATH = `${shim}:${saved}`;
+      try { return run(args); } finally { process.env.PATH = saved; }
+    };
+    // the calls of the audit alone: the plan begins with the next call
+    const audited = withShim(null, argumentsFor('audit', c, work));
+    assert.ok(audited.code === 0 || audited.code === 1, audited.stderr);
+    const auditCalls = Number(fs.readFileSync(counter, 'utf8'));
+    assert.ok(auditCalls > 3);
+    // revert-plan with the failure moved one call at a time through the plan: the reads first (exit 2), then the build and the judging (the entry), then nothing fails (offered)
+    const seen = [];
+    for (let extra = 0; extra < 100; extra++) {
+      const got = withShim(auditCalls + extra, argumentsFor('revert-plan', c, work));
+      if (got.code === 2) {
+        assert.equal(got.stdout, '', `call ${extra}`);
+        assert.match(got.stderr, /^record-keeper: git .* failed: boom \d+\n$/, `call ${extra}`);
+        seen.push('exit 2');
+      } else {
+        assert.equal(got.code, 0, got.stderr);
+        const [entry] = JSON.parse(got.stdout).reverts;
+        // the test of the ancestry in the check reads any failure of git as `no` (P-09, as it does for check-pr): the one call that is read so is the refusal of the check, whatever it says
+        const ancestry = entry.reason?.code === 'refused' && entry.reason.problems.every(({ rule }) => rule === 'P-09');
+        seen.push(entry.status === 'offered' ? 'offered' : ancestry ? 'refused by P-09' : entry.reason.code);
+      }
+      assert.deepEqual(tempFolders(path.join(work, '.git')), [], `call ${extra}`);
+      if (seen.at(-1) === 'offered') break;
+    }
+    const firstEntry = seen.findIndex((what) => what !== 'exit 2');
+    assert.ok(firstEntry >= 3, `the reads of the plan: ${seen.join(', ')}`);
+    assert.ok(seen.slice(0, firstEntry).every((what) => what === 'exit 2'));
+    assert.equal(seen.at(-1), 'offered', seen.join(', '));
+    assert.ok(seen.length - firstEntry >= 4, `the build and its judging: ${seen.join(', ')}`);
+    assert.ok(seen.slice(firstEntry, -1).every((what) => what === 'cannot-be-built' || what === 'refused by P-09'), seen.join(', '));
+    assert.ok(seen.filter((what) => what === 'refused by P-09').length <= 1, seen.join(', '));
+    // audit-plan, with the first call of the plan failing: exit 2 and no issue
+    const planned = withShim(auditCalls, argumentsFor('audit-plan', c, work));
+    assert.equal(planned.code, 2, planned.stdout);
+    assert.equal(planned.stdout, '');
+    assert.match(planned.stderr, /^record-keeper: git .* failed: boom \d+\n$/);
   });
 
   test('an error in the reads that the audit made too is still an error of the whole command (exit 2), not an entry', () => {
