@@ -652,7 +652,11 @@ export function runGit(args, { cwd, env = {}, input } = {}) {
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
   const result = spawnSync('git', args, { cwd, input, env: { ...inherited, GIT_TERMINAL_PROMPT: '0', ...env }, maxBuffer: 1 << 30 });
   if (result.error) throw new Unreadable(`cannot run git: ${result.error.message}`);
-  if (result.status !== 0) throw new Unreadable(`git ${args[args[0] === '-C' ? 2 : 0]} failed: ${result.stderr.toString('utf8').trim()}`);
+  if (result.status !== 0) {
+    let command = 0;
+    while (args[command] === '-C' || args[command] === '-c') command += 2;
+    throw new Unreadable(`git ${args[command]} failed: ${result.stderr.toString('utf8').trim()}`);
+  }
   return result.stdout;
 }
 
@@ -2142,9 +2146,10 @@ function incidentLine(rule, violations) {
  * What to do with the incident issues, the log and the record of the run, from the result of `audit`, the issues of the repository
  * (readIssues) and the time of the run as text (docs/audit-effects.md). Only the violations that stand keep an incident open and make the
  * run fail; the ones that are undone are written to the log, with their key, and counted in the record of the run
- * (docs/revert.md, "What the audit does with an undone violation"). Returns { run, failed, issues, log }.
+ * (docs/revert.md, "What the audit does with an undone violation"). `lines` (incidentLines of the revert plan) is the text that follows the violation lines of
+ * an issue, by key: with none, the body is the violation lines and nothing more. Returns { run, failed, issues, log }.
  */
-export function planAudit(result, issues, now) {
+export function planAudit(result, issues, now, lines = new Map()) {
   const incidents = new Map();
   for (const violation of result.violations) {
     const key = incidentKey(violation);
@@ -2185,7 +2190,7 @@ export function planAudit(result, issues, now) {
     }
     const [subject, rule] = key.split(':');
     const title = `Records: ${subject === '-' ? 'the repository' : subject === 'other' ? 'other files' : subject}: [${rule}] ${ruleText(rule)}`;
-    const text = `${marker(key)}\n${incidentLine(rule, violations)}\n\n${violations.map(line).join('')}`;
+    const text = `${marker(key)}\n${incidentLine(rule, violations)}\n\n${violations.map(line).join('')}${lines.get(key) ?? ''}`;
     if (found.length === 0) act('open', key, undefined, title, text, {}, violations);
     else if (open.length === 0) act('reopen', key, found[0].number, title, text, {}, violations);
     else {
@@ -2199,6 +2204,234 @@ export function planAudit(result, issues, now) {
     issues: issuesOut,
     log,
   };
+}
+
+// ---- the revert plan: docs/revert.md --------------------------------------------------------------------------------------------
+
+const REVERT_LINK = 'https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand';
+const REVERT_NO_PATH = 'the violation names no path of the commit';
+const REVERT_CANNOT_BUILD = 'git cannot build it in this repository';
+/** How many commits of a key have a line in the body of an incident issue: the newest ones (docs/revert.md, "The lines in the incident issue"). The body of an issue is at most 65,536 characters. */
+export const REVERT_LINES_MAX = 25;
+const REVERT_BAR = 'it would change the owners or the protocol, which needs every owner and seven days (the amendment bar)';
+const REVERT_MADE_BY = { name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com' };
+/** The most paths (and acts) that a text names before it says `and N more`. */
+const REVERT_NAMED = 10;
+/** What git reads from the repository and the machine, and a revert must not: signing, hooks, a changed index format, a case-folding index, a file system monitor. */
+const REVERT_GIT_CONFIG = ['-c', 'commit.gpgsign=false', '-c', 'i18n.commitEncoding=utf-8', '-c', 'core.ignorecase=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false',
+  '-c', 'core.splitIndex=false', '-c', 'core.untrackedCache=false', '-c', 'core.protectNTFS=true', '-c', 'core.protectHFS=true', '-c', 'gc.auto=0'];
+
+/** A text of the repository as the plan writes it: as `printable` writes it, a backtick as \u{60} and an @ as \u{40} (docs/revert.md, "The revert plan"). */
+const revertSafe = (text) => printable(text).replaceAll('`', '\\u{60}').replaceAll('@', '\\u{40}');
+/** A path in a text of the plan: in a code span. */
+const revertSpan = (text) => `\`${revertSafe(text)}\``;
+/** The words with which GitHub closes an issue (a pull request that holds them closes the issue that follows): a detail that has one is written in a code span, where it does nothing. */
+const CLOSING_KEYWORD = /(?<![A-Za-z0-9_])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?![A-Za-z0-9_])/i;
+const revertDetail = (detail) => (CLOSING_KEYWORD.test(detail) ? revertSpan(detail) : revertSafe(detail));
+/** The first ten items joined with ", ", and ` and N more` for the rest. */
+const revertNamed = (items) => `${items.slice(0, REVERT_NAMED).join(', ')}${items.length > REVERT_NAMED ? ` and ${items.length - REVERT_NAMED} more` : ''}`;
+const revertPaths = (paths) => revertNamed(paths.map(revertSpan));
+const revertActs = (acts) => revertNamed(acts.map(({ kind, path: actPath }) => `${kind} ${revertSpan(actPath)}`));
+/** A problem as the check words it, without the place: [rule] what is wrong (detail). The detail of a rule of the format is left out, as the log of the audit leaves it out. */
+const revertProblem = ({ rule, detail }) => `[${rule}] ${ruleText(rule)}${detailOf({ rule, detail }) ? ` (${revertDetail(detailOf({ rule, detail }))})` : ''}`;
+
+/** The time at which the committer of a commit made it, as git writes it (seconds and the time zone), read from the object itself (`git log` would read the configuration of the user too: a signature to show, a date format). */
+function committerTime(repo, commit) {
+  const header = runGit(['-C', repo, 'cat-file', 'commit', commit]).toString('utf8').split('\n\n')[0];
+  const found = /^committer .*> ([0-9]+ [+-][0-9]{4})$/m.exec(header);
+  if (found === null) throw new Unreadable(`the commit ${commit} has no committer time`);
+  return found[1];
+}
+
+/**
+ * Builds the commit that sets each of `settings` ([path, state] where the state is the mode and the object that the first parent has, or undefined for a path that it has
+ * not, which is taken out) and returns its tree and id. Nothing of the repository
+ * changes but new loose objects: a temporary index file in a private folder of the git directory (removed whatever happens), `read-tree` of the tip, `update-index`, `write-tree` and
+ * `commit-tree` with the date of the tip, the identity of the bot and the subject `revert: <12 hex digits>`. No work tree, no checkout, no hook, no filter; a configuration of the
+ * repository or of the user that would sign the commit, run a hook or fold the case of a name is set aside.
+ */
+function buildRevert(repo, tip, settings, commit) {
+  const gitDir = path.resolve(repo, runGit(['-C', repo, 'rev-parse', '--absolute-git-dir']).toString('utf8').trim());
+  let scratch;
+  try {
+    scratch = fs.mkdtempSync(path.join(gitDir, 'record-keeper-revert-'));
+  } catch (error) {
+    throw new Unreadable(`cannot make a temporary folder in the git directory: ${error.code ?? 'error'}`);
+  }
+  try {
+    // The configuration of the user and of the machine is not set aside as a whole (a repository that a global `safe.directory` allows would be refused): the settings that
+    // could change what is written are pinned on the command line, which beats every file.
+    const neutral = { GIT_INDEX_FILE: path.join(scratch, 'index'), GIT_ATTR_NOSYSTEM: '1', GIT_OPTIONAL_LOCKS: '0' };
+    const git = (args, extra = {}) => runGit(['-C', repo, ...REVERT_GIT_CONFIG, ...args], { env: { ...neutral, ...extra.env }, input: extra.input });
+    git(['read-tree', tip.commit]);
+    const absent = `0 ${'0'.repeat(tip.commit.length)}`;
+    const removed = [];
+    const added = [];
+    for (const [leaf, state] of settings) {
+      // The state of a leaf is its mode and its object (`100644 <id>`); a path that the first parent does not have is taken out. The removals come first only so that the stream is the same for the same input: `--index-info` replaces a file that is in the way of a folder (or a folder in the way of a file) by itself, in either order.
+      if (state === undefined) removed.push(`${absent}\t${leaf}\0`);
+      else added.push(`${state}\t${leaf}\0`);
+    }
+    git(['update-index', '-z', '--index-info'], { input: [...removed, ...added].join('') });
+    const tree = git(['write-tree']).toString('utf8').trim();
+    const date = `@${committerTime(repo, tip.commit)}`;
+    const identity = { GIT_AUTHOR_NAME: REVERT_MADE_BY.name, GIT_AUTHOR_EMAIL: REVERT_MADE_BY.email, GIT_AUTHOR_DATE: date, GIT_COMMITTER_NAME: REVERT_MADE_BY.name, GIT_COMMITTER_EMAIL: REVERT_MADE_BY.email, GIT_COMMITTER_DATE: date };
+    const id = git(['commit-tree', tree, '-p', tip.commit, '-m', `revert: ${commit.slice(0, 12)}`], { env: identity }).toString('utf8').trim();
+    return { tree, id };
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The entries of the revert plan, newest commit first, for the result of `audit` (docs/revert.md, "When a revert is offered" and "The revert plan"): one for each commit that has a
+ * violation of the kind `commit` or `register`, standing, undone or excused. Reads the repository and writes loose objects only; makes no audit of its own. Throws Unreadable.
+ * With `onlyNewest` (a number), a commit that has a violation that stands is built and judged only when it is one of the `onlyNewest` newest commits of one of its keys: the
+ * others are entries with the status `not-built`, which the lines of an incident issue count and give no line, so that the time of `audit-plan` has a bound. `revert-plan` asks for all.
+ */
+export function planReverts(repo, result, { onlyNewest = Infinity } = {}) {
+  const grouped = new Map();
+  for (const [state, list] of [['standing', result.violations], ['excused', result.excused], ['undone', result.undone ?? []]]) {
+    for (const violation of list) if (violation.kind === 'commit' || violation.kind === 'register') grouped.set(violation.commit, [...(grouped.get(violation.commit) ?? []), { state, violation }]);
+  }
+  if (grouped.size === 0) return [];
+  const history = gitLines(repo, ['rev-list', '--first-parent', '--parents', result.head]).map((line) => line.split(' '));
+  const parentOf = new Map(history.map(([id, parent]) => [id, parent ?? null]));
+  const tip = openCommit(repo, result.head);
+  const tipLeaves = [...tip.leaves().keys()];
+  const entries = [];
+  // the commits that a line is written for: for each key, the `onlyNewest` newest commits of it that have a violation that stands
+  const needed = new Set();
+  if (onlyNewest !== Infinity) {
+    const seen = new Map();
+    for (const [id] of history) {
+      for (const key of new Set((grouped.get(id) ?? []).filter(({ state }) => state === 'standing').map(({ violation }) => incidentKey(violation)))) {
+        seen.set(key, (seen.get(key) ?? 0) + 1);
+        if (seen.get(key) <= onlyNewest) needed.add(id);
+      }
+    }
+  }
+  for (const [id] of history) {
+    if (!grouped.has(id)) continue;
+    const parentId = parentOf.get(id);
+    const listed = grouped.get(id).sort((a, b) => byBytes(a.violation.file, b.violation.file) || byBytes(a.violation.rule, b.violation.rule) || byBytes(a.violation.detail, b.violation.detail) || (a.violation.line ?? 0) - (b.violation.line ?? 0));
+    const violations = listed.map(({ state, violation }) => ({
+      rule: violation.rule, kind: violation.kind, file: violation.file, detail: detailOf(violation), paths: violation.paths, state, ...(state === 'excused' ? { note: violation.note } : {}),
+    }));
+    const entry = { commit: id, parent: parentId };
+    const standing = listed.filter(({ state }) => state === 'standing').map(({ violation }) => violation);
+    if (standing.length === 0) {
+      entries.push({ ...entry, status: listed.some(({ state }) => state === 'undone') ? 'undone' : 'excused', violations });
+      continue;
+    }
+    if (onlyNewest !== Infinity && !needed.has(id)) {
+      entries.push({ commit: id, parent: parentId, status: 'not-built', violations });
+      continue;
+    }
+    // 1. There is something to restore: the union of the paths of the violations that stand.
+    const restore = [...new Set(standing.flatMap(({ paths }) => paths))].sort(byBytes);
+    const commit = openCommit(repo, id);
+    const parent = parentId === null ? emptyCommit() : openCommit(repo, parentId);
+    const parentLeaves = new Set(parent.leaves().keys());
+    // What the revert sets: each path, what is under it at the tip or at the first parent, and, when the first parent has the path, the files at the tip that stand in the way of it.
+    const closure = new Set(restore);
+    for (const target of restore) {
+      const under = (leaf) => leaf === target || leaf.startsWith(`${target}/`);
+      for (const leaf of [...tipLeaves, ...parentLeaves]) if (under(leaf)) closure.add(leaf);
+      if ([...parentLeaves].some(under)) for (const leaf of tipLeaves) if (target.startsWith(`${leaf}/`)) closure.add(leaf);
+    }
+    const leftAlone = changedPaths(parent, commit).filter((leaf) => !closure.has(leaf));
+    const shown = { ...entry, status: 'offered', violations, restore, leftAlone };
+    const refuse = (reason, built) => entries.push({ commit: id, parent: parentId, status: 'not-possible', violations, restore, leftAlone, ...(built === undefined ? {} : { built }), reason });
+    if (restore.length === 0) {
+      refuse({ code: 'no-path', text: REVERT_NO_PATH });
+      continue;
+    }
+    // 2. Nothing changed it since: the state of each path at the tip is the state at the commit.
+    const later = restore.filter((target) => tip.state(target) !== commit.state(target));
+    if (later.length > 0) {
+      refuse({ code: 'later-change', text: `later commits changed ${revertPaths(later)}`, paths: later });
+      continue;
+    }
+    // 3. The check accepts it: the built commit, judged against the tip, with no reviews. When git cannot build it here (a name that the index refuses, a disk that is full), the
+    // plan says so and goes on: the text is a fixed one, never the message of git, which can hold a name of the tree. Only what the build and the judging of the built commit read
+    // is meant: the reads that the audit made too (the history, the commit and its first parent) have been made above, and an error there stays an error.
+    let made;
+    let judged;
+    try {
+      made = buildRevert(repo, tip, [...closure].sort(byBytes).map((leaf) => [leaf, parentLeaves.has(leaf) ? parent.state(leaf) : undefined]), id);
+      judged = judgeChange(repo, tip, openCommit(repo, made.id), { now: 0 });
+    } catch (error) {
+      if (!(error instanceof Unreadable)) throw error;
+      refuse({ code: 'cannot-be-built', text: REVERT_CANNOT_BUILD });
+      continue;
+    }
+    const problems = [
+      ...judged.settings.map(({ rule, detail }) => ({ file: null, rule, detail: detailOf({ rule, detail: detail ?? '' }) })),
+      ...judged.problems.map(({ file, rule, detail }) => ({ file, rule, detail: detailOf({ rule, detail: detail ?? '' }) })),
+    ];
+    const acts = judged.acts.map(({ kind, path: actPath }) => ({ kind, path: actPath }));
+    const built = { tree: made.tree, problems: problems.length, acts };
+    if (problems.length > 0) {
+      refuse({ code: 'refused', text: `the check refuses it: ${revertProblem(problems[0])}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`, problems }, built);
+      continue;
+    }
+    // 4. No act of the bar.
+    const bar = acts.filter(({ kind }) => BAR_KINDS.has(kind));
+    if (bar.length > 0) {
+      refuse({ code: 'needs-the-bar', text: REVERT_BAR, acts: bar }, built);
+      continue;
+    }
+    // 5. Only then.
+    entries.push({ ...shown, built });
+  }
+  return entries;
+}
+
+/** The words that follow `- <id>: ` in an incident issue, for an entry that is offered or not possible (docs/revert.md, "The lines in the incident issue"). */
+function revertWords(entry) {
+  if (entry.status === 'not-possible') return `No revert pull request can be made: ${entry.reason.text}`;
+  const { restore, leftAlone, built } = entry;
+  const where = entry.parent === null ? 'in the empty tree, which a commit with no first parent is judged against' : `at ${entry.parent.slice(0, 12)}, the first parent of the commit`;
+  let words = `A revert pull request can be made: it puts ${revertPaths(restore)} back as ${restore.length === 1 ? 'it was' : 'they were'} ${where}.`;
+  if (leftAlone.length > 0) words += ` It leaves ${revertPaths(leftAlone)} alone.`;
+  words += ` The check accepts it, and ${built.acts.length === 0 ? 'it carries no act' : `it carries the act${built.acts.length === 1 ? '' : 's'} ${revertActs(built.acts)}, which the owners must approve`}.`;
+  if (entry.violations.filter(({ state }) => state === 'standing').every(({ file }) => file !== null && RECORD_FILE.test(file))) {
+    words += ' If the change was meant, do not make the revert: add a note that names the commit to the Known deviations of the record.';
+  }
+  return `${words} By hand: ${REVERT_LINK}`;
+}
+
+/**
+ * The lines that follow the violation lines of an incident issue, by the key of the issue: an empty line, and one line for each commit of the key that has an entry offered or
+ * not possible, the oldest commit first (docs/revert.md, "The lines in the incident issue"). A key with no such commit is not in the map, and its issue is as it was.
+ */
+export function incidentLines(entries, violations) {
+  const byCommit = new Map(entries.map((entry) => [entry.commit, entry]));
+  const position = new Map(entries.map((entry, index) => [entry.commit, index]));
+  const commitsOf = new Map();
+  for (const violation of violations) {
+    if (violation.kind !== 'commit' && violation.kind !== 'register') continue;
+    const key = incidentKey(violation);
+    commitsOf.set(key, new Set([...(commitsOf.get(key) ?? []), violation.commit]));
+  }
+  const lines = new Map();
+  for (const [key, commits] of commitsOf) {
+    // a commit that the plan did not build (`not-built`) is a commit of the key that has a violation that stands: it counts, and it has no line, being older than all that have
+    const asked = [...commits].filter((id) => ['offered', 'not-possible', 'not-built'].includes(byCommit.get(id)?.status)).sort((a, b) => position.get(b) - position.get(a));
+    if (asked.length === 0) continue;
+    // The newest REVERT_LINES_MAX commits have a line, the oldest of them first; for the others one line says how many there are.
+    const shown = asked.slice(-REVERT_LINES_MAX);
+    const older = asked.length - shown.length;
+    const count = older === 0 ? '' : `- ${older} older commit${older === 1 ? '' : 's'} of this key ${older === 1 ? 'has' : 'have'} no line here. The command \`revert-plan\` lists every commit.\n`;
+    lines.set(key, `\n${shown.map((id) => `- ${id}: ${revertWords(byCommit.get(id))}\n`).join('')}${count}`);
+  }
+  return lines;
+}
+
+/** The result of `audit` and the revert plan of it: the lines of the incident issues, by key. */
+function revertLines(repo, result) {
+  return incidentLines(planReverts(repo, result, { onlyNewest: REVERT_LINES_MAX }), result.violations);
 }
 
 // ---- announcements: docs/announcements.md -----------------------------------------------------------------------------------------------
@@ -2380,6 +2613,10 @@ const USAGE = `Usage:
   record-keeper.mjs audit-plan --head <revision> [--from <commit> | --adopted] [--since <commit>] [--repo <path>]
                                [--evidence <file>] --issues <file> --now <time>
                                             print as JSON what to do with the incident issues, the log and the record of the run
+  record-keeper.mjs revert-plan --head <revision> [--from <commit> | --adopted] [--since <commit>] [--repo <path>] [--evidence <file>]
+                                            print as JSON, for each commit that has a violation, whether a revert pull request
+                                            can be made and what it would be (the commit is built in the repository, which only
+                                            gets new loose objects), or why not
   record-keeper.mjs announce-plan --head <revision> --adopted [--repo <path>] --evidence <file> --issues <file> --logins <file> --now <time>
                                             print as JSON the issues to open for the acts that the owners approved, the lines for
                                             the log, and the ids of the accounts whose login has still to be looked up
@@ -2733,7 +2970,35 @@ function runAuditPlan(args, readFile) {
     if (!(error instanceof Unreadable)) throw error;
     return { code: 2, stdout: '', stderr: `record-keeper: ${error.message}\n` };
   }
-  return { code: 0, stdout: `${JSON.stringify(planAudit(result, issues.value, only('--now')))}\n`, stderr: '' };
+  let lines;
+  try {
+    lines = revertLines(only('--repo') ?? '.', result);
+  } catch (error) {
+    if (!(error instanceof Unreadable)) throw error;
+    return { code: 2, stdout: '', stderr: `record-keeper: ${error.message}\n` };
+  }
+  return { code: 0, stdout: `${JSON.stringify(planAudit(result, issues.value, only('--now'), lines))}\n`, stderr: '' };
+}
+
+function runRevertPlan(args, readFile) {
+  const options = readOptions(args, ['--head', '--from', '--since', '--repo', '--evidence'], ['--adopted']);
+  if (!options || options.rest.length > 0 || !options.values.has('--head')) return usageError;
+  const only = (name) => options.values.get(name)?.at(-1);
+  for (const name of ['--from', '--since']) if (only(name) !== undefined && !FULL_COMMIT_ID.test(only(name))) return usageError;
+  if (options.flags.has('--adopted') && only('--from') !== undefined) return usageError;
+  const input = auditInput(options, readFile);
+  if (input.error) return input.error;
+  const repo = only('--repo') ?? '.';
+  let result;
+  let reverts;
+  try {
+    result = audit(repo, only('--head'), { from: startOf(options), since: only('--since'), evidence: input.evidence });
+    reverts = planReverts(repo, result);
+  } catch (error) {
+    if (!(error instanceof Unreadable)) throw error;
+    return { code: 2, stdout: '', stderr: `record-keeper: ${error.message}\n` };
+  }
+  return { code: 0, stdout: `${JSON.stringify({ head: result.head, from: result.from, reverts })}\n`, stderr: '' };
 }
 
 function runAnnouncePlan(args, readFile) {
@@ -2770,6 +3035,7 @@ export function run(argv, { readFile = fs.readFileSync, now = Date.now, writeFil
   if (command === 'needs') return runNeeds(args);
   if (command === 'audit') return runAudit(args, readFile);
   if (command === 'audit-plan') return runAuditPlan(args, readFile);
+  if (command === 'revert-plan') return runRevertPlan(args, readFile);
   if (command === 'announce-plan') return runAnnouncePlan(args, readFile);
   return usageError;
 }

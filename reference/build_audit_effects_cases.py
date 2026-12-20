@@ -76,7 +76,9 @@ def apply_tree(before, changes):
     return t
 
 
-def fill(text, ids): return re.sub(r'@([a-z0-9]+)@', lambda m: ids[m.group(1)], text)
+def fill(text, ids):
+    text = re.sub(r'@([a-z0-9]+):12@', lambda m: ids[m.group(1)][:12], text)
+    return re.sub(r'@([a-z0-9]+)@', lambda m: ids[m.group(1)], text)
 
 
 def stream(label, tree, message, parents):
@@ -106,9 +108,11 @@ def build(c, work):
 
 
 def labels(value, ids):
-    """The value with every commit id of the history written @label@."""
+    """The value with every commit id of the history written @label@, and the first twelve digits of one @label:12@ (the lines of the revert plan name the first parent so)."""
     back = {v: k for k, v in ids.items()}
+    short = {v[:12]: k for k, v in ids.items()}
     text = re.sub(r'\b[0-9a-f]{40}\b', lambda m: '@%s@' % back[m.group(0)] if m.group(0) in back else m.group(0), json.dumps(value))
+    text = re.sub(r'(?<![0-9a-f@])[0-9a-f]{12}(?![0-9a-f])', lambda m: '@%s:12@' % short[m.group(0)] if m.group(0) in short else m.group(0), text)
     return json.loads(text)
 
 
@@ -170,9 +174,10 @@ def PLAN(head, frm, judged, violations, acts=(), excused=0, undone=0):
 
 def issue(number, key, state='open', text=None, ttl=None, login='github-actions[bot]', kind='Bot', violations=None, head=None):
     """An issue of the repository as GitHub returns it; by default the very issue the audit would write for the violations."""
+    auto = text is None and violations is not None   # the very body of the plan: the lines of the revert plan are added to it when the case is built
     if text is None:
         text = body(key, violations, *[line_of(v, head=head) for v in violations]) if violations is not None else mark(key) + '\n' + 'old text\n'
-    return {'number': number, 'state': state, 'title': title(key) if ttl is None else ttl, 'body': text, 'user': None if login is None else {'login': login, 'type': kind}}
+    return {'number': number, 'state': state, 'title': title(key) if ttl is None else ttl, 'body': text, 'user': None if login is None else {'login': login, 'type': kind}, **({'_auto': True} if auto else {})}
 
 
 # ---- evidence ---------------------------------------------------------------------------------------------------------------------
@@ -622,15 +627,28 @@ def main():
             elif c['evidence_raw'] is not None: ev_bytes = fl(c['evidence_raw']).encode()
             elif c['evidence_hex'] is not None: ev_bytes = bytes.fromhex(c['evidence_hex'])
             else: ev_bytes = None
-            if c['issues'] is not None: is_bytes = fl(json.dumps(c['issues'])).encode()
-            elif c['issues_raw'] is not None: is_bytes = fl(c['issues_raw']).encode()
-            else: is_bytes = json.dumps([]).encode()
             texts = ref.rule_texts(os.path.join(ROOT_DIR, 'record-keeper.mjs'))
             got = None
             if ev_bytes is not None:
                 kind, evidence = ref.read_evidence(ev_bytes)
                 if kind == 'error': got = ('error', ('evidence', evidence))
             else: evidence = None
+            # The lines of the revert plan (docs/revert.md) follow the violation lines of an issue. They are the words of the other family (test/fixtures/revert), made by the reference
+            # here: this family says what the plan does with the issues, so the lines are added to the body that it expects, to the bodies of the issues that are the very body of the
+            # plan (`issue` without a text) and nowhere else.
+            blocks = {}
+            if got is None and c['error'] is None:
+                try: ref.plan(repo, head, c['adopted'], frm, since, evidence, [], c['now'], texts, blocks_out=blocks)
+                except Exception as e: blocks = {}
+            lab = labels(blocks, ids)
+            if c['issues'] is not None:
+                for i in (c['issues'] if isinstance(c['issues'], list) else []):
+                    if isinstance(i, dict) and i.pop('_auto', None):
+                        found = re.match(r'<!-- record-keeper:incident (\S+) -->', i['body'])
+                        i['body'] += lab.get(found.group(1), '')
+                is_bytes = fl(json.dumps(c['issues'])).encode()
+            elif c['issues_raw'] is not None: is_bytes = fl(c['issues_raw']).encode()
+            else: is_bytes = json.dumps([]).encode()
             if got is None:
                 kind, issues = ref.read_issues(is_bytes)
                 if kind == 'error': got = ('error', ('issues', issues))
@@ -640,7 +658,11 @@ def main():
             if got[0] == 'ok': shown = ('ok', labels(got[1], ids))
             else: shown = ('error', (got[1][0], labels(got[1][1], ids)))
             if c['error'] is not None: want = ('error', tuple(c['error']))
-            else: want = ('ok', c['plan'])
+            else:
+                plan = copy.deepcopy(c['plan'])
+                for a in plan['issues']:
+                    if a['action'] in ('open', 'reopen', 'update'): a['body'] += lab.get(a['key'], '')
+                want = ('ok', plan)
             if shown[0] == 'error': shown = ('error', tuple(shown[1]))
             if json.dumps(shown, sort_keys=True, default=list) != json.dumps(want, sort_keys=True, default=list):
                 bad_cases += 1
@@ -653,7 +675,7 @@ def main():
             for key in ('evidence', 'evidence_raw', 'evidence_hex', 'issues', 'issues_raw'):
                 if c[key] is not None: record[key.replace('_raw', 'Raw').replace('_hex', 'Hex')] = c[key]
             record['now'] = c['now']
-            record['expect'] = ({'code': 2, **({'file': c['error'][0], 'reason': c['error'][1]} if c['error'][0] != 'message' else {'message': c['error'][1]})} if c['error'] is not None else {'code': 0, 'plan': c['plan']})
+            record['expect'] = ({'code': 2, **({'file': c['error'][0], 'reason': c['error'][1]} if c['error'][0] != 'message' else {'message': c['error'][1]})} if c['error'] is not None else {'code': 0, 'plan': want[1]})
             out.append(record)
     finally:
         shutil.rmtree(work, ignore_errors=True)

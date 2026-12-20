@@ -135,6 +135,8 @@ A violation line is `- <place>: <where>: [<rule>] <what>`, and ` (<detail>)` whe
 
 The line that says what the issue is says what resolves the violations of the key, and what does not, and that depends on where the audit found each of them ([what resolves a violation](#what-resolves-a-violation)).
 
+**The lines of a revert.** After the violation lines the body has an empty line and, for each commit of the key that [the revert plan](revert.md#the-revert-plan) has an entry for with the status `offered` or `not-possible`, one line `- <the whole id of the commit>: <the words>`, oldest commit first and each ending in a line feed, **for the 25 newest of them at most**, and when there are more, one more line ``- <N> older commits of this key have no line here. The command `revert-plan` lists every commit.`` (``- 1 older commit of this key has no line here. ...`` for one), so that the body stays under the 65,536 characters that GitHub allows; the words are those of [the lines in the incident issue](revert.md#the-lines-in-the-incident-issue). The status `undone` and the status `excused` have no line: such a violation is not one of the body. A key with no such commit has no empty line and no line, and its body is what this page says above, byte for byte (the incident of the tip, of the history, or of a commit that is not in the plan). A line holds no time and no number, so a run that finds nothing new changes no issue, and the same line stands in every issue that lists the commit. The line writes no `@` that could mention a person and no word that closes an issue, whatever the names of the files and the text of the problem are. `audit-plan` asks the plan of the same audit that it reports, with the same evidence, and the plan does not run the audit again. The plan builds the commits of the reverts as loose objects in the repository it reads and removes its temporary index file: it writes no reference, no work tree and no index, and nothing of it is kept in the log or in the record of the run. The first run after an update of the kit therefore changes the body of each open incident issue that has such a line, once.
+
 A **resolved** issue has the marker, a line feed, and `No violation of this kind stands. Closed by the audit.` and a line feed. A **duplicate** has the marker, a line feed, and `Duplicate of #<number>.` and a line feed.
 
 An issue whose first line is the marker, read up to the first line feed with one carriage return before it taken off, belongs to the key; GitHub keeps the line endings that were written.
@@ -191,12 +193,12 @@ For each action in the plan the `log` has one entry, in the same order: `{"at": 
 ## What this does not do
 
 - **It does not read GitHub.** Which pull request contains a commit, its reviews and the start of the check are the program's to ask; this page says what it must hand over.
-- **It does not write an issue, a branch or a status.** The plan is data.
+- **It does not write an issue, a branch or a status.** The plan is data. The one thing it writes is the loose git objects of the reverts that the plan of reverts builds, in the repository it reads ([the revert](revert.md#the-revert-plan)).
 - **It does not announce.** An act that was approved is not mentioned by `audit-plan`; [the announcements](announcements.md) have their own plan, `announce-plan`.
 - **It does not read a pull request that is not merged.** Evidence is only for what reached the branch.
 - **It does not know whether the bot is the author of an issue.** It believes the fields of the issues file. That the file is GitHub's answer is the program's to see to.
 - **It does not remember anything.** Every run plans from the whole history and the issues as they are; the log and the last-run record are written, never read.
-- **It does not look for a revert.** It is told by the audit which violations are undone, from the state of the paths and nothing else, and it treats them as it treats the ones that are gone ([what resolves a violation](#what-resolves-a-violation)).
+- **It does not look for a revert that was made.** It is told by the audit which violations are undone, from the state of the paths and nothing else, and it treats them as it treats the ones that are gone ([what resolves a violation](#what-resolves-a-violation)). It says, for a commit that has a violation that stands, whether a revert could be made ([the lines of a revert](#what-the-plan-says-about-each-key)), and makes none.
 
 ## Choices in this draft for you to decide
 
@@ -213,4 +215,4 @@ For each action in the plan the `log` has one entry, in the same order: `{"at": 
 
 ## The fixtures
 
-[test/fixtures/audit-effects](../test/fixtures/audit-effects/README.md) holds histories, evidence files, issues files and the plans that the audit must print for them.
+[test/fixtures/audit-effects](../test/fixtures/audit-effects/README.md) holds histories, evidence files, issues files and the plans that the audit must print for them, with the lines of a revert that the bodies of the issues have. The plan of reverts has fixtures of its own ([test/fixtures/revert](../test/fixtures/revert/README.md)).
