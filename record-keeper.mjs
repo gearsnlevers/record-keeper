@@ -2286,8 +2286,10 @@ function buildRevert(repo, tip, settings, commit) {
 /**
  * The entries of the revert plan, newest commit first, for the result of `audit` (docs/revert.md, "When a revert is offered" and "The revert plan"): one for each commit that has a
  * violation of the kind `commit` or `register`, standing, undone or excused. Reads the repository and writes loose objects only; makes no audit of its own. Throws Unreadable.
+ * With `onlyNewest` (a number), a commit that has a violation that stands is built and judged only when it is one of the `onlyNewest` newest commits of one of its keys: the
+ * others are entries with the status `not-built`, which the lines of an incident issue count and give no line, so that the time of `audit-plan` has a bound. `revert-plan` asks for all.
  */
-export function planReverts(repo, result) {
+export function planReverts(repo, result, { onlyNewest = Infinity } = {}) {
   const grouped = new Map();
   for (const [state, list] of [['standing', result.violations], ['excused', result.excused], ['undone', result.undone ?? []]]) {
     for (const violation of list) if (violation.kind === 'commit' || violation.kind === 'register') grouped.set(violation.commit, [...(grouped.get(violation.commit) ?? []), { state, violation }]);
@@ -2298,6 +2300,17 @@ export function planReverts(repo, result) {
   const tip = openCommit(repo, result.head);
   const tipLeaves = [...tip.leaves().keys()];
   const entries = [];
+  // the commits that a line is written for: for each key, the `onlyNewest` newest commits of it that have a violation that stands
+  const needed = new Set();
+  if (onlyNewest !== Infinity) {
+    const seen = new Map();
+    for (const [id] of history) {
+      for (const key of new Set((grouped.get(id) ?? []).filter(({ state }) => state === 'standing').map(({ violation }) => incidentKey(violation)))) {
+        seen.set(key, (seen.get(key) ?? 0) + 1);
+        if (seen.get(key) <= onlyNewest) needed.add(id);
+      }
+    }
+  }
   for (const [id] of history) {
     if (!grouped.has(id)) continue;
     const parentId = parentOf.get(id);
@@ -2309,6 +2322,10 @@ export function planReverts(repo, result) {
     const standing = listed.filter(({ state }) => state === 'standing').map(({ violation }) => violation);
     if (standing.length === 0) {
       entries.push({ ...entry, status: listed.some(({ state }) => state === 'undone') ? 'undone' : 'excused', violations });
+      continue;
+    }
+    if (onlyNewest !== Infinity && !needed.has(id)) {
+      entries.push({ commit: id, parent: parentId, status: 'not-built', violations });
       continue;
     }
     // 1. There is something to restore: the union of the paths of the violations that stand.
@@ -2400,7 +2417,8 @@ export function incidentLines(entries, violations) {
   }
   const lines = new Map();
   for (const [key, commits] of commitsOf) {
-    const asked = [...commits].filter((id) => ['offered', 'not-possible'].includes(byCommit.get(id)?.status)).sort((a, b) => position.get(b) - position.get(a));
+    // a commit that the plan did not build (`not-built`) is a commit of the key that has a violation that stands: it counts, and it has no line, being older than all that have
+    const asked = [...commits].filter((id) => ['offered', 'not-possible', 'not-built'].includes(byCommit.get(id)?.status)).sort((a, b) => position.get(b) - position.get(a));
     if (asked.length === 0) continue;
     // The newest REVERT_LINES_MAX commits have a line, the oldest of them first; for the others one line says how many there are.
     const shown = asked.slice(-REVERT_LINES_MAX);
@@ -2413,7 +2431,7 @@ export function incidentLines(entries, violations) {
 
 /** The result of `audit` and the revert plan of it: the lines of the incident issues, by key. */
 function revertLines(repo, result) {
-  return incidentLines(planReverts(repo, result), result.violations);
+  return incidentLines(planReverts(repo, result, { onlyNewest: REVERT_LINES_MAX }), result.violations);
 }
 
 // ---- announcements: docs/announcements.md -----------------------------------------------------------------------------------------------

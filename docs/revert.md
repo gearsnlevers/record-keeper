@@ -320,7 +320,7 @@ The words of a commit that cannot be built are `No revert pull request can be ma
 - 1 older commit of this key has no line here. The command `revert-plan` lists every commit.
 ```
 
-With 25 commits or fewer there is no such line and the body is what is described above, byte for byte (25 commits: no line; 26: `1 older commit`; 27: `2 older commits`). The commits that have no line are the oldest, which are the ones that a person is least likely to revert one by one; the command lists them all.
+With 25 commits or fewer there is no such line and the body is what is described above, byte for byte (25 commits: no line; 26: `1 older commit`; 27: `2 older commits`). The commits that have no line are the oldest, which are the ones that a person is least likely to revert one by one; the command lists them all. `audit-plan` builds only the commits that get a line (the others are counted: every commit that has a violation that stands is `offered` or `not-possible`, so the number needs no build), which bounds its time; `revert-plan` builds them all.
 
 **Untrusted text.** A path and the detail of a problem can be anything a person committed. They are written as above, so that an `@` in a file name mentions nobody (tried: the existing violation line of an issue for a file named `@someone-please-look.txt` shows the name as it is; the lines of the revert plan do not; how GitHub renders either is not tried here). A commit message is not read. A closing keyword is never written: an issue that a merge could close would close an incident that the audit still reports. A detail that has a closing keyword in it (close, fix or resolve, in any form and any case) is written in a code span, as a path is, where it closes nothing.
 

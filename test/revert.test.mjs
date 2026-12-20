@@ -1058,6 +1058,39 @@ describe('the cap on the lines of a key', () => {
     assert.equal(linesOf(lines.get('other:V-07')).length, 5);
   });
 
+  test('audit-plan builds the commits that have a line and no other, revert-plan builds them all, and the body is the same as with all built', () => {
+    const c = caseOf('h03-twenty-seven-commits-of-one-key');
+    const { repo } = built.get(c.id);
+    const made = (command) => {
+      const clone = path.join(fs.mkdtempSync(path.join(scratch, 'clone-')), 'c.git');
+      git(scratch, ['clone', '-q', '--bare', '--no-local', repo, clone]);
+      const before = objectsOf(clone);
+      const got = run(argumentsFor(command, c, clone));
+      assert.equal(got.code === 0 || got.code === 1, true, got.stderr);
+      return { got, commits: newCommits(before, clone) };
+    };
+    const plan = made('revert-plan');
+    const audited = made('audit-plan');
+    assert.equal(plan.commits.length, 27, 'revert-plan builds all 27');
+    assert.equal(audited.commits.length, 25, 'audit-plan builds the 25 that have a line');
+    assert.ok(audited.commits.every((id) => plan.commits.includes(id)), 'the same commits');
+    const body = JSON.parse(audited.got.stdout).issues[0].body;
+    const expected = blocksOf(c)['other:V-05'];
+    assert.ok(body.endsWith(expected) && expected.endsWith('- 2 older commits of this key have no line here. The command `revert-plan` lists every commit.\n'));
+  });
+
+  test('the plan with a bound has the status not-built for the commits that it does not build, and they count', () => {
+    const c = caseOf('h02-twenty-six-commits-of-one-key');
+    const { repo, ids } = built.get(c.id);
+    const res = audit(repo, ids.c26, { from: ids.c0 });
+    const bounded = planReverts(repo, res, { onlyNewest: 25 });
+    assert.deepEqual(bounded.filter(({ status }) => status === 'not-built').map(({ commit }) => commit), [ids.c1]);
+    assert.equal(bounded.filter(({ status }) => status === 'offered').length, 25);
+    const lines = incidentLines(bounded, res.violations).get('other:V-05');
+    assert.deepEqual(lines, incidentLines(planReverts(repo, res), res.violations).get('other:V-05'));
+    assert.ok(lines.endsWith('- 1 older commit of this key has no line here. The command `revert-plan` lists every commit.\n'));
+  });
+
   test('the number is in the program and on the pages', () => {
     assert.equal(kit.REVERT_LINES_MAX, 25);
     assert.ok(page.includes('**At most 25 commits of a key have a line.**'));
