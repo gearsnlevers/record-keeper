@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import * as kit from '../record-keeper.mjs';
 
 // a namespace import: a name that the code does not export (yet) is undefined and fails the tests that use it, not the loading of the file
-const { SETTINGS_PATH, Unreadable, audit, incidentLines, openCommit, planAudit, planReverts, readEvidence, run } = kit;
+const { REVERT_LINES_MAX, SETTINGS_PATH, Unreadable, audit, incidentLines, openCommit, planAudit, planReverts, readEvidence, run } = kit;
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { cases } = JSON.parse(fs.readFileSync(path.join(root, 'test/fixtures/revert/cases.json'), 'utf8'));
@@ -1164,6 +1164,58 @@ describe('the cap on the lines of a key', () => {
     const lines = incidentLines(bounded, res.violations).get('other:V-05');
     assert.deepEqual(lines, incidentLines(planReverts(repo, res), res.violations).get('other:V-05'));
     assert.ok(lines.endsWith('- 1 older commit of this key has no line here. The command `revert-plan` lists every commit.\n'));
+  });
+
+  // A history on the records of the case a01: each step is the changes of one commit (c1, c2, ...) on top of the one before.
+  const historyOf = (id, steps) => {
+    const commits = [caseOf('a01-edit-of-sealed-text-seal-not-changed').commits[0]];
+    steps.forEach((changes, index) => commits.push({ id: `c${index + 1}`, parents: [commits.at(-1).id], message: `commit c${index + 1}`, changes }));
+    const { repo, ids } = build({ id, commits });
+    return { repo, ids, count: steps.length };
+  };
+  const strayFiles = (name, letters = ['a']) => letters.map((letter) => ({ write: `docs/decisions/stray-${name}${letter}.txt`, content: 'x\n' }));
+  const lineIds = (block) => [...block.matchAll(/^- ([0-9a-f]{40}): /gm)].map(([, id]) => id);
+
+  test('a commit is counted once for the bound, however many violations of the key it has: 16 commits of two stray files each have 16 lines and no count line, and a bound of 3 builds the 3 newest', () => {
+    const { repo, ids, count } = historyOf('i01-sixteen-commits-of-two-stray-files', Array.from({ length: 16 }, (_, n) => strayFiles(String(n + 1).padStart(2, '0'), ['a', 'b'])));
+    const res = audit(repo, ids[`c${count}`], { from: ids.c0 });
+    for (let n = 1; n <= count; n++) assert.equal(res.violations.filter(({ commit, rule }) => commit === ids[`c${n}`] && rule === 'V-05').length, 2, `two violations of c${n}`);
+    const newestFirst = Array.from({ length: count }, (_, n) => ids[`c${count - n}`]);
+    const bounded = planReverts(repo, res, { onlyNewest: 3 });
+    assert.deepEqual(bounded.map(({ commit }) => commit), newestFirst);
+    assert.deepEqual(bounded.map(({ status }) => status), ['offered', 'offered', 'offered', ...Array(count - 3).fill('not-built')]);
+    // with the number of the program: every commit has its line, and there is no count line
+    const lines = incidentLines(planReverts(repo, res, { onlyNewest: REVERT_LINES_MAX }), res.violations).get('other:V-05');
+    assert.deepEqual(lineIds(lines), [...newestFirst].reverse());
+    assert.ok(!lines.includes('older commit'));
+    assert.equal(lines, incidentLines(planReverts(repo, res), res.violations).get('other:V-05'));
+  });
+
+  test('a commit of two keys is built when it is among the newest of one of them, and has a line in the issue of that key only', () => {
+    // c2 adds a stray file (key other:V-05) and edits the sealed record 2 (the keys 0002:P-02 and 0002:P-06); 26 commits that each add a stray file follow, so that c2 is the 27th of the
+    // key other:V-05 and the only one of the two keys of the record
+    const edit = caseOf('a01-edit-of-sealed-text-seal-not-changed').commits[1].changes;
+    const steps = [strayFiles('first'), [...strayFiles('mixed'), ...edit], ...Array.from({ length: 26 }, (_, n) => strayFiles(`later-${String(n + 1).padStart(2, '0')}`))];
+    const { repo, ids, count } = historyOf('i02-a-commit-of-two-keys', steps);
+    const res = audit(repo, ids[`c${count}`], { from: ids.c0 });
+    assert.deepEqual([...new Set(res.violations.filter(({ commit }) => commit === ids.c2).map(({ rule }) => rule))].sort(), ['P-02', 'P-06', 'V-05']);
+    const bounded = planReverts(repo, res, { onlyNewest: REVERT_LINES_MAX });
+    const statusOf = (label) => bounded.find(({ commit }) => commit === ids[label]).status;
+    assert.equal(statusOf('c2'), 'offered', 'the only commit of the keys of the record: built');
+    assert.equal(statusOf('c1'), 'not-built');
+    assert.equal(statusOf('c3'), 'not-built');
+    for (let n = 4; n <= count; n++) assert.equal(statusOf(`c${n}`), 'offered', `c${n}`);
+    const lines = incidentLines(bounded, res.violations);
+    assert.deepEqual([...lines.keys()].sort(), ['0002:P-02', '0002:P-06', 'other:V-05']);
+    for (const key of ['0002:P-02', '0002:P-06']) {
+      assert.deepEqual(lineIds(lines.get(key)), [ids.c2], key);
+      assert.ok(lines.get(key).includes('A revert pull request can be made'), key);
+      assert.equal(lines.get(key).includes('older commit'), false, key);
+    }
+    const shown = lineIds(lines.get('other:V-05'));
+    assert.deepEqual(shown, Array.from({ length: 25 }, (_, n) => ids[`c${n + 4}`]));
+    assert.ok(!shown.includes(ids.c2), 'no line for c2 in the issue where it is older than the 25 newest');
+    assert.ok(lines.get('other:V-05').endsWith('- 3 older commits of this key have no line here. The command `revert-plan` lists every commit.\n'));
   });
 
   test('the number is in the program and on the pages', () => {
