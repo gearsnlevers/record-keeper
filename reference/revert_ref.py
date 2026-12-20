@@ -209,6 +209,9 @@ def words(entry):
     return text + ' By hand: ' + LINK
 
 
+LINES_MAX = 25   # the commits of a key that have a line: the newest (docs/revert.md, "The lines in the incident issue")
+
+
 def incident_blocks(entries, violations):
     """{key: the text that follows the violation lines} for each key whose violations are at commits that have an entry offered or not possible. `violations` is
     the list of the violations that stand (audit_ref), whose keys are those of the issues."""
@@ -220,7 +223,11 @@ def incident_blocks(entries, violations):
     blocks = {}
     for key, commits in groups.items():
         asked = [by_commit[c] for c in sorted(commits, key=lambda c: -position[c]) if c in by_commit and by_commit[c]['status'] in ('offered', 'not-possible')]
-        if asked: blocks[key] = '\n' + ''.join('- %s: %s\n' % (e['commit'], words(e)) for e in asked)
+        if not asked: continue
+        shown = asked[-LINES_MAX:]   # the newest ones, the oldest of them first
+        older = len(asked) - len(shown)
+        count = '' if older == 0 else '- %d older commit%s of this key %s no line here. The command `revert-plan` lists every commit.\n' % (older, '' if older == 1 else 's', 'has' if older == 1 else 'have')
+        blocks[key] = '\n' + ''.join('- %s: %s\n' % (e['commit'], words(e)) for e in shown) + count
     return blocks
 
 

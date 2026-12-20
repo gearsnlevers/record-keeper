@@ -2210,6 +2210,9 @@ export function planAudit(result, issues, now, lines = new Map()) {
 
 const REVERT_LINK = 'https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand';
 const REVERT_NO_PATH = 'the violation names no path of the commit';
+const REVERT_CANNOT_BUILD = 'git cannot build it in this repository';
+/** How many commits of a key have a line in the body of an incident issue: the newest ones (docs/revert.md, "The lines in the incident issue"). The body of an issue is at most 65,536 characters. */
+export const REVERT_LINES_MAX = 25;
 const REVERT_BAR = 'it would change the owners or the protocol, which needs every owner and seven days (the amendment bar)';
 const REVERT_MADE_BY = { name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com' };
 /** The most paths (and acts) that a text names before it says `and N more`. */
@@ -2249,7 +2252,12 @@ function committerTime(repo, commit) {
  */
 function buildRevert(repo, tip, settings, commit) {
   const gitDir = path.resolve(repo, runGit(['-C', repo, 'rev-parse', '--absolute-git-dir']).toString('utf8').trim());
-  const scratch = fs.mkdtempSync(path.join(gitDir, 'record-keeper-revert-'));
+  let scratch;
+  try {
+    scratch = fs.mkdtempSync(path.join(gitDir, 'record-keeper-revert-'));
+  } catch (error) {
+    throw new Unreadable(`cannot make a temporary folder in the git directory: ${error.code ?? 'error'}`);
+  }
   try {
     // The configuration of the user and of the machine is not set aside as a whole (a repository that a global `safe.directory` allows would be refused): the settings that
     // could change what is written are pinned on the command line, which beats every file.
@@ -2260,7 +2268,7 @@ function buildRevert(repo, tip, settings, commit) {
     const removed = [];
     const added = [];
     for (const [leaf, state] of settings) {
-      // The state of a leaf is its mode and its object (`100644 <id>`); a path that the first parent does not have is taken out. The removals come first, so that a file that is in the way of a folder is gone before the folder is put back.
+      // The state of a leaf is its mode and its object (`100644 <id>`); a path that the first parent does not have is taken out. The removals come first only so that the stream is the same for the same input: `--index-info` replaces a file that is in the way of a folder (or a folder in the way of a file) by itself, in either order.
       if (state === undefined) removed.push(`${absent}\t${leaf}\0`);
       else added.push(`${state}\t${leaf}\0`);
     }
@@ -2328,9 +2336,19 @@ export function planReverts(repo, result) {
       refuse({ code: 'later-change', text: `later commits changed ${revertPaths(later)}`, paths: later });
       continue;
     }
-    // 3. The check accepts it: the built commit, judged against the tip, with no reviews.
-    const made = buildRevert(repo, tip, [...closure].sort(byBytes).map((leaf) => [leaf, parentLeaves.has(leaf) ? parent.state(leaf) : undefined]), id);
-    const judged = judgeChange(repo, tip, openCommit(repo, made.id), { now: 0 });
+    // 3. The check accepts it: the built commit, judged against the tip, with no reviews. When git cannot build it here (a name that the index refuses, a disk that is full), the
+    // plan says so and goes on: the text is a fixed one, never the message of git, which can hold a name of the tree. Only what the build and the judging of the built commit read
+    // is meant: the reads that the audit made too (the history, the commit and its first parent) have been made above, and an error there stays an error.
+    let made;
+    let judged;
+    try {
+      made = buildRevert(repo, tip, [...closure].sort(byBytes).map((leaf) => [leaf, parentLeaves.has(leaf) ? parent.state(leaf) : undefined]), id);
+      judged = judgeChange(repo, tip, openCommit(repo, made.id), { now: 0 });
+    } catch (error) {
+      if (!(error instanceof Unreadable)) throw error;
+      refuse({ code: 'cannot-be-built', text: REVERT_CANNOT_BUILD });
+      continue;
+    }
     const problems = [
       ...judged.settings.map(({ rule, detail }) => ({ file: null, rule, detail: detailOf({ rule, detail: detail ?? '' }) })),
       ...judged.problems.map(({ file, rule, detail }) => ({ file, rule, detail: detailOf({ rule, detail: detail ?? '' }) })),
@@ -2383,7 +2401,12 @@ export function incidentLines(entries, violations) {
   const lines = new Map();
   for (const [key, commits] of commitsOf) {
     const asked = [...commits].filter((id) => ['offered', 'not-possible'].includes(byCommit.get(id)?.status)).sort((a, b) => position.get(b) - position.get(a));
-    if (asked.length > 0) lines.set(key, `\n${asked.map((id) => `- ${id}: ${revertWords(byCommit.get(id))}\n`).join('')}`);
+    if (asked.length === 0) continue;
+    // The newest REVERT_LINES_MAX commits have a line, the oldest of them first; for the others one line says how many there are.
+    const shown = asked.slice(-REVERT_LINES_MAX);
+    const older = asked.length - shown.length;
+    const count = older === 0 ? '' : `- ${older} older commit${older === 1 ? '' : 's'} of this key ${older === 1 ? 'has' : 'have'} no line here. The command \`revert-plan\` lists every commit.\n`;
+    lines.set(key, `\n${shown.map((id) => `- ${id}: ${revertWords(byCommit.get(id))}\n`).join('')}${count}`);
   }
   return lines;
 }

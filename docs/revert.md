@@ -126,7 +126,7 @@ For each commit that has a violation of the kind `commit` or `register`, newest 
 
 1. **There is something to restore.** The restore set is the union of the paths of the violations of the commit that still stand. When it is empty, there is nothing to put back: `no-path`.
 2. **Nothing changed it since.** For every path of the restore set, the state at the tip is the state at the commit that was judged (the state the commit left). Otherwise a later commit changed it: `later-change`, and the paths are named. This is the rule "no later commit touched the same paths", read as a test on the state and not on the history, and it is the only reading that works for a series: the revert of the newest commit of a path touches the path, and the next older commit could never be offered if touching were enough (tried: the series of two edits of a workflow, where the older violation was offered as soon as the newer was undone).
-3. **The check accepts it.** The built commit is judged against the tip by the code of `check-pr`, with no reviews: the check says which problems it has and which acts it carries. When it has a problem, nothing is offered: `refused`, and the first problem as the check words it. A problem of the settings counts.
+3. **The check accepts it.** The built commit is judged against the tip by the code of `check-pr`, with no reviews: the check says which problems it has and which acts it carries. When it has a problem, nothing is offered: `refused`, and the first problem as the check words it. A problem of the settings counts. When git cannot build the commit in this repository (the tip holds a name that the index of git refuses, such as `git~1` in the records folder, which is an alias of `.git` on Windows, or the disk is full, or the git directory cannot be written), nothing is offered: `cannot-be-built`, with a fixed text and not the message of git, which can hold a name of the tree. Only the build and the judging of the built commit are meant: a history, a commit or a first parent that cannot be read is an error of the whole command, as it is for the audit.
 4. **No act of the bar.** A built commit that carries the act `owners` or `amendment` is not offered: `needs-the-bar`.
 5. **Only then:** `offered`.
 
@@ -170,6 +170,7 @@ An **entry** is made for every commit that has a violation of the kind `commit` 
 | `later-change` | `later commits changed <the paths>` | `paths` |
 | `needs-the-bar` | `it would change the owners or the protocol, which needs every owner and seven days (the amendment bar)` | `acts` |
 | `no-path` | `the violation names no path of the commit` | |
+| `cannot-be-built` | `git cannot build it in this repository` | |
 
 Paths in a `text` are written in code spans, with a backtick written `\u{60}`, an `@` written `\u{40}` and the characters that `printable` writes (the kit's own rule for text that GitHub shows), at most ten and then `and N more`. The paths in the fields are the real ones. Slice 4 adds the code `too-many-open`, which `revert-plan` does not know.
 
@@ -308,7 +309,18 @@ No revert pull request can be made: <reason.text>
 - 64614f143e19ca966f0aae22631943b49b31503c: No revert pull request can be made: it would change the owners or the protocol, which needs every owner and seven days (the amendment bar)
 ```
 
+The words of a commit that cannot be built are `No revert pull request can be made: git cannot build it in this repository`.
+
 **Undone and excused** commits get no line: their violations are not in the body.
+
+**At most 25 commits of a key have a line.** The body of an issue is at most 65,536 characters (GitHub refuses more), and a line is some 300 characters, a few hundred more for a list of paths: a key with 150 stray files would pass the limit. The lines are those of the **25 newest commits** of the key that have an entry `offered` or `not-possible`, written oldest of them first as above; when the key has more commits than that, one more line follows them, with a number and no commit and no time, so that it changes only when a commit comes into the key or leaves it:
+
+```
+- <N> older commits of this key have no line here. The command `revert-plan` lists every commit.
+- 1 older commit of this key has no line here. The command `revert-plan` lists every commit.
+```
+
+With 25 commits or fewer there is no such line and the body is what is described above, byte for byte (25 commits: no line; 26: `1 older commit`; 27: `2 older commits`). The commits that have no line are the oldest, which are the ones that a person is least likely to revert one by one; the command lists them all.
 
 **Untrusted text.** A path and the detail of a problem can be anything a person committed. They are written as above, so that an `@` in a file name mentions nobody (tried: the existing violation line of an issue for a file named `@someone-please-look.txt` shows the name as it is; the lines of the revert plan do not; how GitHub renders either is not tried here). A commit message is not read. A closing keyword is never written: an issue that a merge could close would close an incident that the audit still reports. A detail that has a closing keyword in it (close, fix or resolve, in any form and any case) is written in a code span, as a path is, where it closes nothing.
 
@@ -442,4 +454,4 @@ Made while writing this page. The owner answered 1, 2, 3 and the count line and 
 6. **The line is written for each commit, after the violations, with the whole id,** and the count line and the run record change only when something is undone (decided 2026-12-18: the count line and the run record, as written).
 7. **The narrower reading of `undone`** for a series of commits on one path, in which the middle one of three can stay stuck, against a reading that asks about the oldest commit of the run.
 8. **`applies-to` of record 0003** names this page and the program: both exist, and both are what the record constrains.
-9. **The reasons are a fixed list of four** (`refused`, `later-change`, `needs-the-bar`, `no-path`). The reasons that the study proposed, `not caused by one commit` and `conflicts with later changes`, are `no-path` and `later-change` here; `too many are open` is slice 4's.
+9. **The reasons are a fixed list of five** (`refused`, `later-change`, `needs-the-bar`, `no-path`, `cannot-be-built`). The reasons that the study proposed, `not caused by one commit` and `conflicts with later changes`, are `no-path` and `later-change` here; `too many are open` is slice 4's.

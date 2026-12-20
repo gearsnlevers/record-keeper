@@ -205,7 +205,10 @@ describe('the words', () => {
     assert.ok(page.includes('the violation names no path of the commit'));
     assert.ok(page.includes('later commits changed <the paths>'));
     assert.ok(page.includes('the check refuses it: <the first problem as the check words it>'));
+    assert.ok(page.includes('git cannot build it in this repository'));
+    assert.ok(page.includes('| `cannot-be-built` |'));
     const codes = new Set(reasons.map(({ reason }) => reason.code));
+    // the fifth code is one that git decides on a machine; the fixtures cannot show it (the second implementation does not use the index of git), the tests below do
     assert.deepEqual([...codes].sort(), ['later-change', 'needs-the-bar', 'no-path', 'refused']);
   });
 
@@ -536,7 +539,7 @@ describe('the commit that is built', () => {
     for (const made of cleanCommits) assert.equal(git(path.join(work, '.git'), ['cat-file', '-t', made]), 'commit');
   });
 
-  test('removes its temporary index file when a step fails, and says so as an unreadable repository', () => {
+  test('removes its temporary index file when a step fails, and says so as an entry that cannot be built, with the fixed text and not the message of git', () => {
     const id = 'a01-edit-of-sealed-text-seal-not-changed';
     const { c, work } = workTree(id);
     const shim = path.join(fs.mkdtempSync(path.join(scratch, 'shim-')), 'bin');
@@ -552,9 +555,14 @@ describe('the commit that is built', () => {
       } finally {
         process.env.PATH = saved;
       }
-      assert.equal(got.code, 2, failing);
-      assert.match(got.stderr, new RegExp(`^record-keeper: git ${failing} failed: boom ${failing}\\n$`));
-      assert.equal(got.stdout, '');
+      assert.equal(got.code, 0, `${failing}: ${got.stderr}`);
+      assert.equal(got.stderr, '');
+      assert.ok(!got.stdout.includes('boom'), 'the message of git is not in the plan');
+      const [entry] = JSON.parse(got.stdout).reverts;
+      assert.equal(entry.status, 'not-possible');
+      assert.deepEqual(entry.reason, { code: 'cannot-be-built', text: 'git cannot build it in this repository' }, failing);
+      assert.equal(entry.built, undefined);
+      assert.deepEqual(entry.restore, ['docs/decisions/0002-second.md'].map((name) => name), failing);
       assert.deepEqual(fs.readdirSync(path.join(work, '.git')).filter((name) => name.startsWith('record-keeper-')), [], `${failing}: a temporary file is left`);
     }
   });
@@ -821,7 +829,7 @@ describe('the restore paths', () => {
     assert.ok(!entry.leftAlone.includes('docs/decisions'), 'the file is taken out by the revert, so it is not left alone');
   });
 
-  test('a path that git would not write (a name of the git directory) ends the plan as an unreadable repository, and leaves nothing behind', () => {
+  test('a path that git would not write (a name of the git directory) is an entry that cannot be built, and leaves nothing behind', () => {
     const c = caseOf('a01-edit-of-sealed-text-seal-not-changed');
     const { work } = workTree(c.id);
     const { ids } = built.get(c.id);
@@ -834,8 +842,103 @@ describe('the restore paths', () => {
     const fake = { head: hostile, from: ids.c0, folder: 'docs/decisions', judged: 1, undone: [], excused: [], acts: [], cases: [],
       violations: [{ commit: hostile, kind: 'commit', file: null, rule: 'V-08', detail: '', paths: ['x/.git/config'] }] };
     // the commit has the path and its first parent has not: the plan is asked to take it away, and git refuses a path of that name in an index
-    assert.throws(() => planReverts(work, fake), (error) => error instanceof Unreadable);
+    const [entry] = planReverts(work, fake);
+    assert.equal(entry.status, 'not-possible');
+    assert.deepEqual(entry.reason, { code: 'cannot-be-built', text: 'git cannot build it in this repository' });
     assert.deepEqual(fs.readdirSync(path.join(work, '.git')).filter((name) => name.startsWith('record-keeper-')), []);
+  });
+});
+
+describe('a revert that git cannot build in this repository', () => {
+  const NOT_BUILT = 'git cannot build it in this repository';
+  /** A bare clone of a case, and a tip on top of its first commit whose records folder holds a file named git~1 (an alias of .git on Windows; `git mktree` does not check the name and `git read-tree` of the tree refuses it). */
+  function withBadTip(id, base = 'c0') {
+    const { repo, ids } = built.get(id);
+    const clone = path.join(fs.mkdtempSync(path.join(scratch, 'bad-')), 'c.git');
+    git(scratch, ['clone', '-q', '--bare', '--no-local', repo, clone]);
+    const blob = git(clone, ['hash-object', '-w', '--stdin'], 'x\n');
+    const replace = (listing, name, id) => listing.split('\n').map((line) => (line.endsWith(`\t${name}`) ? line.replace(/ [0-9a-f]{40}\t/, ` ${id}\t`) : line)).join('\n');
+    const folder = git(clone, ['mktree'], `${git(clone, ['ls-tree', `${ids[base]}:docs/decisions`])}\n100644 blob ${blob}\tgit~1\n`);
+    const docs = git(clone, ['mktree'], `${replace(git(clone, ['ls-tree', `${ids[base]}:docs`]), 'decisions', folder)}\n`);
+    const top = git(clone, ['mktree'], `${replace(git(clone, ['ls-tree', ids[base]]), 'docs', docs)}\n`);
+    const tip = git(clone, ['commit-tree', top, '-p', ids[base], '-m', 'a name that the index refuses'], undefined, { GIT_COMMITTER_DATE: '@3 +0000', GIT_AUTHOR_DATE: '@3 +0000' });
+    return { clone, tip, from: ids[base], ids };
+  }
+  const tempFolders = (clone) => fs.readdirSync(clone).filter((name) => name.startsWith('record-keeper-'));
+  const emptyIssues = () => {
+    const file = path.join(fs.mkdtempSync(path.join(scratch, 'issues-')), 'issues.json');
+    fs.writeFileSync(file, '[]');
+    return file;
+  };
+
+  test('revert-plan says not-possible with the fifth code and the fixed text, exits 0, and leaves no folder', () => {
+    const { clone, tip, from } = withBadTip('a14-file-that-is-no-record');
+    const got = run(['revert-plan', '--repo', clone, '--head', tip, '--from', from]);
+    assert.equal(got.code, 0, got.stderr);
+    const plan = JSON.parse(got.stdout);
+    assert.equal(plan.reverts.length, 1);
+    const [entry] = plan.reverts;
+    assert.equal(entry.commit, tip);
+    assert.equal(entry.status, 'not-possible');
+    assert.deepEqual(entry.restore, ['docs/decisions/git~1']);
+    assert.deepEqual(entry.reason, { code: 'cannot-be-built', text: NOT_BUILT });
+    assert.equal(entry.built, undefined, 'nothing was built');
+    assert.ok(!got.stdout.includes('invalid path'), 'the message of git is not in the plan');
+    assert.deepEqual(tempFolders(clone), []);
+  });
+
+  test('audit-plan exits as it does for any violation, opens the issue of the violation with the line, and the other keys have their issues too', () => {
+    const { clone, tip, from } = withBadTip('a01-edit-of-sealed-text-seal-not-changed', 'c1');
+    const args = ['audit-plan', '--repo', clone, '--head', tip, '--from', from, '--issues', emptyIssues(), '--now', NOW];
+    const got = run(args);
+    assert.ok(got.code === 0 || got.code === 1, `${got.code}: ${got.stderr}`);
+    const plan = JSON.parse(got.stdout);
+    const keys = plan.issues.map(({ key }) => key).sort();
+    assert.ok(keys.includes('other:V-05'), keys.join(' '));
+    assert.ok(keys.length > 1, `another key has an issue too: ${keys.join(' ')}`);
+    const bare = planAudit(audit(clone, tip, { from }), [], NOW);
+    assert.deepEqual(plan.issues.map(({ action, key, title }) => [action, key, title]), bare.issues.map(({ action, key, title }) => [action, key, title]), 'the same issues as without the lines');
+    for (const [index, issue] of plan.issues.entries()) {
+      assert.equal(issue.action, 'open');
+      if (issue.key === 'other:V-05') {
+        assert.ok(issue.body.startsWith(bare.issues[index].body) && issue.body.includes(`: No revert pull request can be made: ${NOT_BUILT}\n`), `${issue.key}: ${issue.body}`);
+      } else {
+        assert.equal(issue.body, bare.issues[index].body, `${issue.key}: the issue of a violation of the tip is as it was`);
+      }
+    }
+    assert.deepEqual(tempFolders(clone), []);
+  });
+
+  test('a git directory that cannot be written, and one whose objects cannot be written, give the same entry and leave nothing behind', { skip: typeof process.getuid === 'function' && process.getuid() === 0 }, () => {
+    const c = caseOf('a14-file-that-is-no-record');
+    const { ids } = built.get(c.id);
+    for (const folder of ['', 'objects']) {
+      const clean = path.join(fs.mkdtempSync(path.join(scratch, 'clone-')), 'c.git');
+      git(scratch, ['clone', '-q', '--bare', '--no-local', built.get(c.id).repo, clean]);
+      const target = path.join(clean, folder);
+      fs.chmodSync(target, 0o555);
+      let got;
+      try {
+        got = run(['revert-plan', '--repo', clean, '--head', ids.c1, '--from', ids.c0]);
+      } finally {
+        fs.chmodSync(target, 0o755);
+      }
+      assert.equal(got.code, 0, `${folder}: ${got.stderr}`);
+      const [entry] = JSON.parse(got.stdout).reverts;
+      assert.equal(entry.status, 'not-possible', folder);
+      assert.deepEqual(entry.reason, { code: 'cannot-be-built', text: NOT_BUILT }, folder);
+      assert.deepEqual(tempFolders(clean), [], folder);
+    }
+  });
+
+  test('an error in the reads that the audit made too is still an error of the whole command (exit 2), not an entry', () => {
+    const { clone, tip } = withBadTip('a14-file-that-is-no-record');
+    for (const head of ['0'.repeat(40), 'no-such-branch']) {
+      const got = run(['revert-plan', '--repo', clone, '--head', head, '--adopted']);
+      assert.equal(got.code, 2, head);
+      assert.equal(got.stdout, '');
+    }
+    assert.equal(run(['revert-plan', '--repo', path.join(scratch, 'no-such-repository'), '--head', tip, '--adopted']).code, 2);
   });
 });
 
@@ -846,5 +949,88 @@ describe('what the settings of the repository say about the plan', () => {
     assert.equal(reverts[0].reason.problems[0].file, null);
     assert.ok(reverts[0].reason.text.startsWith('the check refuses it: [S-05] '));
     assert.equal(SETTINGS_PATH, '.github/record-keeper/settings.yml');
+  });
+});
+
+describe('the cap on the lines of a key', () => {
+  const idOf = (n) => n.toString(16).padStart(40, '0');
+  const fileOf = (n) => `v${String(n).padStart(3, '0')}.txt`;
+  /** The entries (newest first) and the violations of `count` commits that each add one stray file: one key, `other:V-05`; the status of the entry of a commit is given by `status`. */
+  function history(count, status = () => 'offered') {
+    const entries = [];
+    const violations = [];
+    for (let n = count; n >= 1; n--) {
+      const violation = { commit: idOf(n), kind: 'commit', file: fileOf(n), rule: 'V-05', detail: '', paths: [`docs/decisions/${fileOf(n)}`] };
+      violations.push(violation);
+      const entry = { commit: idOf(n), parent: idOf(n - 1), status: status(n), violations: [{ ...violation, state: 'standing' }], restore: violation.paths, leftAlone: [] };
+      if (status(n) === 'offered') entry.built = { tree: 't', problems: 0, acts: [] };
+      else entry.reason = { code: 'later-change', text: `later commits changed \`${violation.paths[0]}\``, paths: violation.paths };
+      entries.push(entry);
+    }
+    return { entries, violations };
+  }
+  const linesOf = (text) => text.split('\n').filter((line) => line.startsWith('- '));
+  const COUNT = (n) => `- ${n} older commit${n === 1 ? ' of this key has' : 's of this key have'} no line here. The command \`revert-plan\` lists every commit.`;
+
+  test('25 commits: a line for each, oldest first, and no count line', () => {
+    const { entries, violations } = history(25);
+    const text = incidentLines(entries, violations).get('other:V-05');
+    const lines = linesOf(text);
+    assert.equal(lines.length, 25);
+    assert.deepEqual(lines.map((line) => line.slice(2, 42)), Array.from({ length: 25 }, (_, i) => idOf(i + 1)));
+    assert.ok(text.startsWith('\n- ') && text.endsWith('\n') && !text.includes('older commit'));
+  });
+
+  test('26 commits: the 25 newest have a line, oldest of them first, and one line says that 1 older commit has none', () => {
+    const { entries, violations } = history(26);
+    const text = incidentLines(entries, violations).get('other:V-05');
+    const lines = linesOf(text);
+    assert.equal(lines.length, 26);
+    assert.deepEqual(lines.slice(0, 25).map((line) => line.slice(2, 42)), Array.from({ length: 25 }, (_, i) => idOf(i + 2)));
+    assert.ok(!text.includes(idOf(1)), 'the oldest commit is not named');
+    assert.equal(lines[25], COUNT(1));
+    assert.ok(text.endsWith(`${COUNT(1)}\n`));
+    assert.equal(lines[25], '- 1 older commit of this key has no line here. The command `revert-plan` lists every commit.');
+  });
+
+  test('27 commits: N is 2 and the words are plural; 300 commits: N is 275 and the body is a few lines long', () => {
+    for (const [count, older] of [[27, 2], [28, 3], [300, 275]]) {
+      const { entries, violations } = history(count);
+      const text = incidentLines(entries, violations).get('other:V-05');
+      const lines = linesOf(text);
+      assert.equal(lines.length, 26, String(count));
+      assert.equal(lines[25], COUNT(older), String(count));
+      assert.deepEqual(lines.slice(0, 25).map((line) => line.slice(2, 42)), Array.from({ length: 25 }, (_, i) => idOf(count - 24 + i)), String(count));
+    }
+    assert.equal(COUNT(2), '- 2 older commits of this key have no line here. The command `revert-plan` lists every commit.');
+  });
+
+  test('both statuses count and have a line; a commit with no entry, or whose entry is undone or excused, is not counted', () => {
+    const mixed = history(30, (n) => (n % 2 === 0 ? 'not-possible' : 'offered'));
+    assert.equal(linesOf(incidentLines(mixed.entries, mixed.violations).get('other:V-05')).at(-1), COUNT(5));
+    const without = history(30);
+    const entries = without.entries.filter(({ commit }) => commit !== idOf(30)).map((entry) => (entry.commit === idOf(29) ? { ...entry, status: 'undone' } : entry));
+    assert.equal(linesOf(incidentLines(entries, without.violations).get('other:V-05')).at(-1), COUNT(3), 'thirty commits, two of them not asked about: 28 are, and 3 have no line');
+    const small = history(26, (n) => (n === 26 ? 'undone' : 'offered'));
+    assert.ok(!incidentLines(small.entries, small.violations).get('other:V-05').includes('older commit'), '25 commits are asked about: no count line');
+  });
+
+  test('the cap is a key at a time: two keys of 26 commits each have a count line each, and a key of 5 has none', () => {
+    const one = history(26);
+    const other = history(26);
+    const second = { entries: other.entries.map((entry) => ({ ...entry, commit: entry.commit.replace(/^0/, '1'), violations: entry.violations.map((v) => ({ ...v, commit: v.commit.replace(/^0/, '1'), rule: 'V-06' })) })), violations: other.violations.map((v) => ({ ...v, commit: v.commit.replace(/^0/, '1'), rule: 'V-06' })) };
+    const few = history(5);
+    const few2 = { entries: few.entries.map((entry) => ({ ...entry, commit: entry.commit.replace(/^0/, '2'), violations: entry.violations.map((v) => ({ ...v, commit: v.commit.replace(/^0/, '2'), rule: 'V-07' })) })), violations: few.violations.map((v) => ({ ...v, commit: v.commit.replace(/^0/, '2'), rule: 'V-07' })) };
+    const lines = incidentLines([...one.entries, ...second.entries, ...few2.entries], [...one.violations, ...second.violations, ...few2.violations]);
+    assert.deepEqual([...lines.keys()].sort(), ['other:V-05', 'other:V-06', 'other:V-07']);
+    assert.equal(linesOf(lines.get('other:V-05')).at(-1), COUNT(1));
+    assert.equal(linesOf(lines.get('other:V-06')).at(-1), COUNT(1));
+    assert.equal(linesOf(lines.get('other:V-07')).length, 5);
+  });
+
+  test('the number is in the program and on the pages', () => {
+    assert.equal(kit.REVERT_LINES_MAX, 25);
+    assert.ok(page.includes('**At most 25 commits of a key have a line.**'));
+    assert.ok(fs.readFileSync(path.join(root, 'docs/audit-effects.md'), 'utf8').includes('**for the 25 newest of them at most**'));
   });
 });
