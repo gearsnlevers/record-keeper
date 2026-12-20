@@ -463,6 +463,21 @@ BROKEN_SET_H = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n'
 case('f03-a-problem-detail-with-markdown-and-a-mention', 'The settings of the tip have a line that is no setting (S-03), and the line is text that would mention a person, link, emphasise and close an issue. The detail of the problem is in the reason of the entry: an @ is written \\u{40} and a backtick \\u{60}, and because the detail has a closing keyword the whole detail is written in a code span.',
      [commit('c0', dump(BROKEN_SET_H)), commit('c1', [put(STRAY, 'a\n')])],
      reverts=[REFUSED('c1', 'c0', [V('S-03', None, HOSTILE_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', HOSTILE_LINE)], text_of('S-03', '`Fixes #2 \\u{40}someone \\u{60}x\\u{60} *[y](http://a.b)*`'), tree=None)])
+TAB_LINE = 'not a setting, a tab\there'
+BROKEN_SET_T = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n' + TAB_LINE + '\n'}
+case('f04-a-problem-detail-with-control-characters', 'The settings of the tip have a line that is no setting (S-03), with a tab in it. The reason shows the character as `printable` writes it, and the field `detail` of the violation has the real ones.',
+     [commit('c0', dump(BROKEN_SET_T)), commit('c1', [put(STRAY, 'a\n')])],
+     reverts=[REFUSED('c1', 'c0', [V('S-03', None, TAB_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', TAB_LINE)], text_of('S-03', unsafe_text(TAB_LINE)), tree=None)])
+MID_LINE = 'not a setting; it resolves #3, FIXED #4'
+BROKEN_SET_M = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n' + MID_LINE + '\n'}
+case('f05-a-closing-keyword-in-the-middle-of-a-detail', 'The line that is no setting has closing keywords in the middle of it, one in lower case and one in capitals: the whole detail is written in a code span, as when the keyword is the first word.',
+     [commit('c0', dump(BROKEN_SET_M)), commit('c1', [put(STRAY, 'a\n')])],
+     reverts=[REFUSED('c1', 'c0', [V('S-03', None, MID_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', MID_LINE)], text_of('S-03', '`' + MID_LINE + '`'), tree=None)])
+NEAR_LINE = 'a prefixed, disclosed fixture of #5'
+BROKEN_SET_N = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n' + NEAR_LINE + '\n'}
+case('f06-words-that-only-contain-a-closing-keyword', 'The line that is no setting has words that contain a closing keyword inside a longer word (prefixed, disclosed, fixture): they are no keywords, and the detail is not written in a code span.',
+     [commit('c0', dump(BROKEN_SET_N)), commit('c1', [put(STRAY, 'a\n')])],
+     reverts=[REFUSED('c1', 'c0', [V('S-03', None, NEAR_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', NEAR_LINE)], text_of('S-03', NEAR_LINE), tree=None)])
 
 BROKEN_SET_B = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\nbranches: [b]\n'}
 case('g01-the-settings-are-still-broken', 'The settings of the base have an unknown key, and a push changes the settings file to another unknown key (S-05, A-03 for the settings): the file is not as it was, so the violation stands. The revert puts the first broken file back, and the check names the problem of the settings, which counts: nothing is offered.',
