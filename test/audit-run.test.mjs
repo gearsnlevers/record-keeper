@@ -153,7 +153,8 @@ async function serve(routes) {
 }
 
 const REPO = 'o/r';
-const fillWith = (ids) => (text) => text.replace(/@([a-z0-9]+)@/g, (_, label) => ids[label]);
+// `@c1@` is the id of a commit of the case, `@c1:12@` its first twelve hex digits (the lines of an incident issue name the first parent so).
+const fillWith = (ids) => (text) => text.replace(/@([a-z0-9]+)(?::12)?@/g, (whole, label) => (whole.endsWith(':12@') ? ids[label].slice(0, 12) : ids[label]));
 
 /** The routes of GitHub for a case: the repository, the pull requests of the evidence, their reviews and checks, and the issues. */
 function github(c, ids, { issues = [], created = 1000, over } = {}) {
@@ -937,7 +938,13 @@ describe('when it cannot run', () => {
       assert.equal(got.code, 1, got.stderr);
       assert.equal(server.requests.filter(({ path: route }) => route.endsWith('/pulls')).length, 6);
       const [write] = writesOn(server);
-      assert.equal(write.body.body.split('\n').filter((line) => line.startsWith('- ')).length, 6);
+      const lines = write.body.body.split('\n').filter((line) => line.startsWith('- '));
+      // a line for each commit that has a violation, and after them the line of each commit that says whether a revert pull request can be made
+      assert.equal(lines.filter((line) => /^- [0-9a-f]{40}: .*\[[A-Z]-[0-9]{2}\]/.test(line)).length, 6);
+      // the commits are all about one file: the last can be reverted, and each of the five before it is told that a later commit changed the file
+      assert.equal(lines.filter((line) => /^- [0-9a-f]{40}: (A|No) revert pull request can be made: /.test(line)).length, 6);
+      assert.equal(lines.filter((line) => line.includes(': A revert pull request can be made: ')).length, 1);
+      assert.equal(lines.length, 12);
     });
 
     test('the limit of the program is the 300 of the page', () => {
