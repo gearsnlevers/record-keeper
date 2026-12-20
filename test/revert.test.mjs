@@ -738,6 +738,24 @@ describe('the restore paths', () => {
     assert.equal(entry.built.tree, git(repo, ['rev-parse', `${ids.c1}^{tree}`]));
   });
 
+  test('a file that the commit put where a folder of the restore paths was is taken out of the tree, and is not said to be left alone', () => {
+    // one commit takes everything out of the records folder and puts a file where the folder was: the revert puts the records back below that name, so the file has to go, and the
+    // words must not say that it stays (git's update-index would replace it without being asked, so the plan has to know it itself)
+    const c = caseOf('a03-record-deleted');
+    const root = c.commits[0];
+    const tree = applyChanges(new Map(), root.changes);
+    const removals = [...tree.keys()].filter((entryPath) => entryPath.startsWith('docs/decisions/')).map((entryPath) => ({ remove: entryPath }));
+    const history = { id: 'df-the-folder-becomes-a-file', commits: [root, { id: 'c1', parents: [root.id], message: 'the folder becomes a file', changes: [...removals, { write: 'docs/decisions', content: 'a file\n' }] }] };
+    const { repo, ids } = build(history, fs.mkdtempSync(path.join(scratch, 'df-')));
+    const entry = planReverts(repo, audit(repo, ids.c1, { from: ids.c0 })).find((e) => e.commit === ids.c1);
+    assert.ok(entry.restore.length > 0 && entry.built !== undefined, 'the revert was built');
+    assert.ok(!entry.restore.includes('docs/decisions'), 'no violation has the file itself as its path, so only the in-the-way rule can take it out');
+    const files = git(repo, ['ls-tree', '-r', '--name-only', entry.built.tree]).split('\n');
+    for (const restored of entry.restore) assert.ok(files.includes(restored), `${restored} is put back`);
+    assert.ok(!files.includes('docs/decisions'), 'the file that stood where the folder was is gone');
+    assert.ok(!entry.leftAlone.includes('docs/decisions'), 'the file is taken out by the revert, so it is not left alone');
+  });
+
   test('a path that git would not write (a name of the git directory) ends the plan as an unreadable repository, and leaves nothing behind', () => {
     const c = caseOf('a01-edit-of-sealed-text-seal-not-changed');
     const { work } = workTree(c.id);

@@ -4408,6 +4408,529 @@
    }
   },
   {
+   "id": "b12-a-later-commit-leaves-the-path-as-the-commit-left-it",
+   "note": "Three pushes change the same workflow file: the first edits it, the second edits it again, the third puts it back as the first left it. The state of the file at the tip is what the first commit left, so the first commit is offered although two later commits touched the file (the test is on the state, not on the history); the second is undone (the file is as the first commit left it, which is how it was before the second).",
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      },
+      {
+       "write": ".github/record-keeper/settings.yml",
+       "content": "owners: [alice/1001, bob/1002]\napprovals: 1\n"
+      },
+      {
+       "write": ".github/record-keeper.yml",
+       "content": "version: 1\n"
+      },
+      {
+       "write": ".github/workflows/records-integrity.yml",
+       "content": "name: Records integrity\n"
+      },
+      {
+       "write": ".github/workflows/records-audit.yml",
+       "content": "name: Records audit\n"
+      },
+      {
+       "write": ".github/record-keeper/updater.mjs",
+       "content": "// updater\n"
+      },
+      {
+       "write": ".claude/skills/record-a-decision/SKILL.md",
+       "content": "skill\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": ".github/workflows/records-integrity.yml",
+       "content": "name: Records integrity\n# edited\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": ".github/workflows/records-integrity.yml",
+       "content": "name: Records integrity\n# other\n"
+      }
+     ]
+    },
+    {
+     "id": "c3",
+     "parents": [
+      "c2"
+     ],
+     "message": "commit c3",
+     "changes": [
+      {
+       "write": ".github/workflows/records-integrity.yml",
+       "content": "name: Records integrity\n# edited\n"
+      }
+     ]
+    }
+   ],
+   "from": "c0",
+   "evidence": {
+    "@c1@": {
+     "pull": null,
+     "started": null,
+     "reviews": []
+    },
+    "@c2@": {
+     "pull": null,
+     "started": null,
+     "reviews": []
+    },
+    "@c3@": {
+     "pull": null,
+     "started": null,
+     "reviews": []
+    }
+   },
+   "expect": {
+    "head": "@c3@",
+    "from": "@c0@",
+    "reverts": [
+     {
+      "commit": "@c3@",
+      "parent": "@c2@",
+      "status": "offered",
+      "violations": [
+       {
+        "rule": "A-03",
+        "kind": "commit",
+        "file": null,
+        "detail": "workflow .github/workflows/records-integrity.yml: no pull request",
+        "paths": [
+         ".github/workflows/records-integrity.yml"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       ".github/workflows/records-integrity.yml"
+      ],
+      "leftAlone": [],
+      "built": {
+       "tree": "eb1ed698c54c359153dd4f69be2915ce095cca0d",
+       "problems": 0,
+       "acts": [
+        {
+         "kind": "workflow",
+         "path": ".github/workflows/records-integrity.yml"
+        }
+       ]
+      }
+     },
+     {
+      "commit": "@c2@",
+      "parent": "@c1@",
+      "status": "undone",
+      "violations": [
+       {
+        "rule": "A-03",
+        "kind": "commit",
+        "file": null,
+        "detail": "workflow .github/workflows/records-integrity.yml: no pull request",
+        "paths": [
+         ".github/workflows/records-integrity.yml"
+        ],
+        "state": "undone"
+       }
+      ]
+     },
+     {
+      "commit": "@c1@",
+      "parent": "@c0@",
+      "status": "offered",
+      "violations": [
+       {
+        "rule": "A-03",
+        "kind": "commit",
+        "file": null,
+        "detail": "workflow .github/workflows/records-integrity.yml: no pull request",
+        "paths": [
+         ".github/workflows/records-integrity.yml"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       ".github/workflows/records-integrity.yml"
+      ],
+      "leftAlone": [],
+      "built": {
+       "tree": "ea172c85b8894ffdbbc030e8c71e7d8d4c9912f5",
+       "problems": 0,
+       "acts": [
+        {
+         "kind": "workflow",
+         "path": ".github/workflows/records-integrity.yml"
+        }
+       ]
+      }
+     }
+    ],
+    "blocks": {
+     "-:A-03": "\n- @c1@: A revert pull request can be made: it puts `.github/workflows/records-integrity.yml` back as it was at @c0:12@, the first parent of the commit. The check accepts it, and it carries the act workflow `.github/workflows/records-integrity.yml`, which the owners must approve. By hand: https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand\n- @c3@: A revert pull request can be made: it puts `.github/workflows/records-integrity.yml` back as it was at @c2:12@, the first parent of the commit. The check accepts it, and it carries the act workflow `.github/workflows/records-integrity.yml`, which the owners must approve. By hand: https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand\n"
+    }
+   }
+  },
+  {
+   "id": "b13-only-one-of-two-paths-changed-later",
+   "note": "The pin and a program are changed by one push, and a second push changes the program again. The restore set of the first commit holds both paths, and the plan names only the one that changed later (the pin is as the first commit left it).",
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      },
+      {
+       "write": ".github/record-keeper/settings.yml",
+       "content": "owners: [alice/1001, bob/1002]\napprovals: 1\n"
+      },
+      {
+       "write": ".github/record-keeper.yml",
+       "content": "version: 1\n"
+      },
+      {
+       "write": ".github/workflows/records-integrity.yml",
+       "content": "name: Records integrity\n"
+      },
+      {
+       "write": ".github/workflows/records-audit.yml",
+       "content": "name: Records audit\n"
+      },
+      {
+       "write": ".github/record-keeper/updater.mjs",
+       "content": "// updater\n"
+      },
+      {
+       "write": ".claude/skills/record-a-decision/SKILL.md",
+       "content": "skill\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": ".github/record-keeper.yml",
+       "content": "version: 2\n"
+      },
+      {
+       "write": ".github/record-keeper/updater.mjs",
+       "content": "// edited\n"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": ".github/record-keeper/updater.mjs",
+       "content": "// edited again\n"
+      }
+     ]
+    }
+   ],
+   "from": "c0",
+   "evidence": {
+    "@c1@": {
+     "pull": null,
+     "started": null,
+     "reviews": []
+    },
+    "@c2@": {
+     "pull": null,
+     "started": null,
+     "reviews": []
+    }
+   },
+   "expect": {
+    "head": "@c2@",
+    "from": "@c0@",
+    "reverts": [
+     {
+      "commit": "@c2@",
+      "parent": "@c1@",
+      "status": "offered",
+      "violations": [
+       {
+        "rule": "A-03",
+        "kind": "commit",
+        "file": null,
+        "detail": "code .github/record-keeper/updater.mjs: no pull request",
+        "paths": [
+         ".github/record-keeper/updater.mjs"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       ".github/record-keeper/updater.mjs"
+      ],
+      "leftAlone": [],
+      "built": {
+       "tree": "2f32fb2b696000fa1a51bf274b098ee8020c81b6",
+       "problems": 0,
+       "acts": [
+        {
+         "kind": "code",
+         "path": ".github/record-keeper/updater.mjs"
+        }
+       ]
+      }
+     },
+     {
+      "commit": "@c1@",
+      "parent": "@c0@",
+      "status": "not-possible",
+      "violations": [
+       {
+        "rule": "A-03",
+        "kind": "commit",
+        "file": null,
+        "detail": "code .github/record-keeper/updater.mjs: no pull request",
+        "paths": [
+         ".github/record-keeper/updater.mjs"
+        ],
+        "state": "standing"
+       },
+       {
+        "rule": "A-03",
+        "kind": "commit",
+        "file": null,
+        "detail": "pin .github/record-keeper.yml: no pull request",
+        "paths": [
+         ".github/record-keeper.yml"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       ".github/record-keeper.yml",
+       ".github/record-keeper/updater.mjs"
+      ],
+      "leftAlone": [],
+      "reason": {
+       "code": "later-change",
+       "text": "later commits changed `.github/record-keeper/updater.mjs`",
+       "paths": [
+        ".github/record-keeper/updater.mjs"
+       ]
+      }
+     }
+    ],
+    "blocks": {
+     "-:A-03": "\n- @c1@: No revert pull request can be made: later commits changed `.github/record-keeper/updater.mjs`\n- @c2@: A revert pull request can be made: it puts `.github/record-keeper/updater.mjs` back as it was at @c1:12@, the first parent of the commit. The check accepts it, and it carries the act code `.github/record-keeper/updater.mjs`, which the owners must approve. By hand: https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand\n"
+    }
+   }
+  },
+  {
+   "id": "b14-a-violation-of-the-tip-has-no-line-though-the-tip-has-one",
+   "note": "The tip has a record that says accepted and has no seal (kind state: the issue of 0003:P-06 has no line), and the commit that is the tip is itself a push that edits a sealed record, so that it has an entry. The lines are for the keys that have a violation at that commit (the issues of 0002:P-02 and 0002:P-06), and the key of the tip has none.",
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      },
+      {
+       "write": ".github/record-keeper/settings.yml",
+       "content": "owners: [alice/1001, bob/1002]\napprovals: 1\n"
+      },
+      {
+       "write": ".github/record-keeper.yml",
+       "content": "version: 1\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2, changed.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      }
+     ]
+    }
+   ],
+   "from": "c0",
+   "expect": {
+    "head": "@c1@",
+    "from": "@c0@",
+    "reverts": [
+     {
+      "commit": "@c1@",
+      "parent": "@c0@",
+      "status": "offered",
+      "violations": [
+       {
+        "rule": "P-02",
+        "kind": "commit",
+        "file": "0002-second.md",
+        "detail": "line 17",
+        "paths": [
+         "docs/decisions/0002-second.md"
+        ],
+        "state": "standing"
+       },
+       {
+        "rule": "P-06",
+        "kind": "commit",
+        "file": "0002-second.md",
+        "detail": "seal does not match",
+        "paths": [
+         "docs/decisions/0002-second.md"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       "docs/decisions/0002-second.md"
+      ],
+      "leftAlone": [],
+      "built": {
+       "tree": "92dc2d64cd1c3ee84a4c683836b059b59feb9d9a",
+       "problems": 0,
+       "acts": [
+        {
+         "kind": "accept",
+         "path": "docs/decisions/0002-second.md"
+        }
+       ]
+      }
+     }
+    ],
+    "blocks": {
+     "0002:P-02": "\n- @c1@: A revert pull request can be made: it puts `docs/decisions/0002-second.md` back as it was at @c0:12@, the first parent of the commit. The check accepts it, and it carries the act accept `docs/decisions/0002-second.md`, which the owners must approve. If the change was meant, do not make the revert: add a note that names the commit to the Known deviations of the record. By hand: https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand\n",
+     "0002:P-06": "\n- @c1@: A revert pull request can be made: it puts `docs/decisions/0002-second.md` back as it was at @c0:12@, the first parent of the commit. The check accepts it, and it carries the act accept `docs/decisions/0002-second.md`, which the owners must approve. If the change was meant, do not make the revert: add a note that names the commit to the Known deviations of the record. By hand: https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand\n"
+    }
+   }
+  },
+  {
    "id": "c01-spaces-quotes-backslash",
    "note": "Names with a space, a double quote inside and at the start, and a backslash.",
    "commits": [
@@ -7400,6 +7923,337 @@
     ],
     "blocks": {
      "-:A-03": "\n- @c1@: A revert pull request can be made: it puts `.github/workflows/records-integrity.yml` back as it was at @c0:12@, the first parent of the commit. The check accepts it, and it carries the act workflow `.github/workflows/records-integrity.yml`, which the owners must approve. By hand: https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand\n"
+    }
+   }
+  },
+  {
+   "id": "d10-the-first-parent-has-an-executable-file",
+   "note": "A push makes the workflow file executable, and a second push edits it as a normal file. The revert of the second puts back what the first left: the content and the executable mode. The tree is the tree of the first commit, which says that the mode of a file is put back too.",
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      },
+      {
+       "write": ".github/record-keeper/settings.yml",
+       "content": "owners: [alice/1001, bob/1002]\napprovals: 1\n"
+      },
+      {
+       "write": ".github/record-keeper.yml",
+       "content": "version: 1\n"
+      },
+      {
+       "write": ".github/workflows/records-integrity.yml",
+       "content": "name: Records integrity\n"
+      },
+      {
+       "write": ".github/workflows/records-audit.yml",
+       "content": "name: Records audit\n"
+      },
+      {
+       "write": ".github/record-keeper/updater.mjs",
+       "content": "// updater\n"
+      },
+      {
+       "write": ".claude/skills/record-a-decision/SKILL.md",
+       "content": "skill\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": ".github/workflows/records-integrity.yml",
+       "content": "name: Records integrity\n",
+       "mode": "100755"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "write": ".github/workflows/records-integrity.yml",
+       "content": "name: Records integrity\n# edited\n"
+      }
+     ]
+    }
+   ],
+   "from": "c0",
+   "evidence": {
+    "@c1@": {
+     "pull": null,
+     "started": null,
+     "reviews": []
+    },
+    "@c2@": {
+     "pull": null,
+     "started": null,
+     "reviews": []
+    }
+   },
+   "expect": {
+    "head": "@c2@",
+    "from": "@c0@",
+    "reverts": [
+     {
+      "commit": "@c2@",
+      "parent": "@c1@",
+      "status": "offered",
+      "violations": [
+       {
+        "rule": "A-03",
+        "kind": "commit",
+        "file": null,
+        "detail": "workflow .github/workflows/records-integrity.yml: no pull request",
+        "paths": [
+         ".github/workflows/records-integrity.yml"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       ".github/workflows/records-integrity.yml"
+      ],
+      "leftAlone": [],
+      "built": {
+       "tree": "a30cf4998f9d0db52a619b26cfdef19c8ffa126e",
+       "problems": 0,
+       "acts": [
+        {
+         "kind": "workflow",
+         "path": ".github/workflows/records-integrity.yml"
+        }
+       ]
+      }
+     },
+     {
+      "commit": "@c1@",
+      "parent": "@c0@",
+      "status": "not-possible",
+      "violations": [
+       {
+        "rule": "A-03",
+        "kind": "commit",
+        "file": null,
+        "detail": "workflow .github/workflows/records-integrity.yml: no pull request",
+        "paths": [
+         ".github/workflows/records-integrity.yml"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       ".github/workflows/records-integrity.yml"
+      ],
+      "leftAlone": [],
+      "reason": {
+       "code": "later-change",
+       "text": "later commits changed `.github/workflows/records-integrity.yml`",
+       "paths": [
+        ".github/workflows/records-integrity.yml"
+       ]
+      }
+     }
+    ],
+    "blocks": {
+     "-:A-03": "\n- @c1@: No revert pull request can be made: later commits changed `.github/workflows/records-integrity.yml`\n- @c2@: A revert pull request can be made: it puts `.github/workflows/records-integrity.yml` back as it was at @c1:12@, the first parent of the commit. The check accepts it, and it carries the act workflow `.github/workflows/records-integrity.yml`, which the owners must approve. By hand: https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand\n"
+    }
+   }
+  },
+  {
+   "id": "d11-the-first-parent-has-a-symbolic-link",
+   "note": "A push adds a symbolic link to the records folder and a second push changes where it points (V-04 both times). The revert of the second puts back the link as it was, with its mode (120000), so its tree is the tree of the first commit; the check refuses it, because a link in the records folder is not allowed.",
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      },
+      {
+       "write": ".github/record-keeper/settings.yml",
+       "content": "owners: [alice/1001, bob/1002]\napprovals: 1\n"
+      },
+      {
+       "write": ".github/record-keeper.yml",
+       "content": "version: 1\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "symlink": "docs/decisions/link",
+       "target": "../../README.md"
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "parents": [
+      "c1"
+     ],
+     "message": "commit c2",
+     "changes": [
+      {
+       "symlink": "docs/decisions/link",
+       "target": "../../other.md"
+      }
+     ]
+    }
+   ],
+   "from": "c0",
+   "expect": {
+    "head": "@c2@",
+    "from": "@c0@",
+    "reverts": [
+     {
+      "commit": "@c2@",
+      "parent": "@c1@",
+      "status": "not-possible",
+      "violations": [
+       {
+        "rule": "V-04",
+        "kind": "commit",
+        "file": "link",
+        "detail": "",
+        "paths": [
+         "docs/decisions/link"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       "docs/decisions/link"
+      ],
+      "leftAlone": [],
+      "built": {
+       "tree": "61537a2b301dfddb4574b1d43bf1e5d41365f0b0",
+       "problems": 1,
+       "acts": []
+      },
+      "reason": {
+       "code": "refused",
+       "text": "the check refuses it: [V-04] is a symbolic link, or is neither a regular file nor a directory",
+       "problems": [
+        {
+         "file": "link",
+         "rule": "V-04",
+         "detail": ""
+        }
+       ]
+      }
+     },
+     {
+      "commit": "@c1@",
+      "parent": "@c0@",
+      "status": "not-possible",
+      "violations": [
+       {
+        "rule": "V-04",
+        "kind": "commit",
+        "file": "link",
+        "detail": "",
+        "paths": [
+         "docs/decisions/link"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       "docs/decisions/link"
+      ],
+      "leftAlone": [],
+      "reason": {
+       "code": "later-change",
+       "text": "later commits changed `docs/decisions/link`",
+       "paths": [
+        "docs/decisions/link"
+       ]
+      }
+     }
+    ],
+    "blocks": {
+     "other:V-04": "\n- @c1@: No revert pull request can be made: later commits changed `docs/decisions/link`\n- @c2@: No revert pull request can be made: the check refuses it: [V-04] is a symbolic link, or is neither a regular file nor a directory\n"
     }
    }
   },

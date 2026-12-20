@@ -352,6 +352,19 @@ case('b10-the-tip-is-never-an-entry', 'A record that says accepted and has no se
 case('b11-a-record-with-a-closing-keyword', 'The text of the record that a push edits says "Fixes #1" and "closes #2", and the commit message too: neither is read, so no closing keyword is in the plan or in the lines.',
      [ROOT(), commit('c1', [rput(2, rec(2, 'accepted', True, consequences='- Fixes #1, closes #2, resolves #3.'))], message='Fixes #1\n\nCloses #2, resolves #3. @someone please look.')],
      reverts=[REFUSED('c1', 'c0', [V('P-02', name(2), 'line 6', [P2])], [P2], [(name(2), 'P-02', 'line 6')], text_of('P-02', 'line 6'))])
+AV = lambda c: V('A-03', None, f'workflow {WF}: no pull request', [WF])
+case('b12-a-later-commit-leaves-the-path-as-the-commit-left-it', 'Three pushes change the same workflow file: the first edits it, the second edits it again, the third puts it back as the first left it. The state of the file at the tip is what the first commit left, so the first commit is offered although two later commits touched the file (the test is on the state, not on the history); the second is undone (the file is as the first commit left it, which is how it was before the second).',
+     [ROOT(WFTREE), commit('c1', [WF_EDIT]), commit('c2', [put(WF, 'name: Records integrity\n# other\n')]), commit('c3', [WF_EDIT])], evidence={'@c1@': NOPULL, '@c2@': NOPULL, '@c3@': NOPULL},
+     reverts=[OFFERED('c3', 'c2', [AV('c3')], [WF], acts=[('workflow', WF)], tree='=c2'),
+              UNDONE('c2', 'c1', [V('A-03', None, f'workflow {WF}: no pull request', [WF], 'undone')]),
+              OFFERED('c1', 'c0', [AV('c1')], [WF], acts=[('workflow', WF)], tree='=c0')])
+case('b13-only-one-of-two-paths-changed-later', 'The pin and a program are changed by one push, and a second push changes the program again. The restore set of the first commit holds both paths, and the plan names only the one that changed later (the pin is as the first commit left it).',
+     [ROOT(WFTREE), commit('c1', [put(PIN, 'version: 2\n'), put(PROG, '// edited\n')]), commit('c2', [put(PROG, '// edited again\n')])], evidence={'@c1@': NOPULL, '@c2@': NOPULL},
+     reverts=[OFFERED('c2', 'c1', [V('A-03', None, f'code {PROG}: no pull request', [PROG])], [PROG], acts=[('code', PROG)], tree='=c1'),
+              LATER('c1', 'c0', [V('A-03', None, f'code {PROG}: no pull request', [PROG]), V('A-03', None, f'pin {PIN}: no pull request', [PIN])], [PIN, PROG], [PROG])])
+case('b14-a-violation-of-the-tip-has-no-line-though-the-tip-has-one', 'The tip has a record that says accepted and has no seal (kind state: the issue of 0003:P-06 has no line), and the commit that is the tip is itself a push that edits a sealed record, so that it has an entry. The lines are for the keys that have a violation at that commit (the issues of 0002:P-02 and 0002:P-06), and the key of the tip has none.',
+     [ROOT(owned(extra={P3: rec(3, 'accepted')})), commit('c1', [TAMPER])],
+     reverts=[OFFERED('c1', 'c0', [LINE17(name(2)), SEAL(name(2))], [P2], acts=[('accept', P2)], tree='=c0')])
 
 
 # ---- c: names that people can commit; every file is a V-05 (a file in the records folder that is no record) -------------------------------------------------------------------
@@ -418,6 +431,15 @@ case('d08-a-workflow-file-becomes-a-folder', 'Outside the records folder nothing
 case('d09-a-workflow-folder-becomes-a-file', 'The other way: the first parent has a folder where the workflow file is and the commit replaces it by the file. The revert puts the folder back with its file and takes the file away.',
      [commit('c0', dump({k: v for k, v in WFTREE.items() if k != WF} | {f'{WF}/inner.yml': 'x: 1\n'})), commit('c1', [put(WF, 'name: Records integrity\n')])], evidence={'@c1@': NOPULL},
      reverts=[OFFERED('c1', 'c0', [V('A-03', None, f'workflow {WF}: no pull request', [WF])], [WF], acts=[('workflow', WF)], tree='=c0')])
+case('d10-the-first-parent-has-an-executable-file', 'A push makes the workflow file executable, and a second push edits it as a normal file. The revert of the second puts back what the first left: the content and the executable mode. The tree is the tree of the first commit, which says that the mode of a file is put back too.',
+     [ROOT(WFTREE), commit('c1', [put(WF, 'name: Records integrity\n', mode='100755')]), commit('c2', [put(WF, 'name: Records integrity\n# edited\n')])], evidence={'@c1@': NOPULL, '@c2@': NOPULL},
+     reverts=[OFFERED('c2', 'c1', [V('A-03', None, f'workflow {WF}: no pull request', [WF])], [WF], acts=[('workflow', WF)], tree='=c1'),
+              LATER('c1', 'c0', [V('A-03', None, f'workflow {WF}: no pull request', [WF])], [WF], [WF])])
+SYM = f'{D}/link'
+case('d11-the-first-parent-has-a-symbolic-link', 'A push adds a symbolic link to the records folder and a second push changes where it points (V-04 both times). The revert of the second puts back the link as it was, with its mode (120000), so its tree is the tree of the first commit; the check refuses it, because a link in the records folder is not allowed.',
+     [ROOT(), commit('c1', [{'symlink': SYM, 'target': '../../README.md'}]), commit('c2', [{'symlink': SYM, 'target': '../../other.md'}])],
+     reverts=[REFUSED('c2', 'c1', [V('V-04', 'link', '', [SYM])], [SYM], [('link', 'V-04', '')], text_of('V-04'), tree='=c1'),
+              LATER('c1', 'c0', [V('V-04', 'link', '', [SYM])], [SYM], [SYM])])
 ROOT_FILES = sorted((p for p in owned() if p != STRAY), key=lambda q: q.encode())   # every file of the first commit is a change against the empty tree
 case('e01-first-commit', 'The first commit of the history has a file that is no record in the records folder: it is judged against the empty tree, so it has no first parent. The revert puts the path back as it is in the empty tree (absent); the entry has `parent` null and the line says so.',
      [commit('c0', dump({**owned(), STRAY: 'a\n'}))], frm=None,
