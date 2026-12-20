@@ -353,6 +353,71 @@ describe('the commit that is built', () => {
     assert.equal(entry.built.tree, git(repo, ['rev-parse', `${ids.c0}^{tree}`]));
   });
 
+  test('takes the date of the committer of the tip, not the date of its author', () => {
+    const c = caseOf('a01-edit-of-sealed-text-seal-not-changed');
+    const { repo, ids } = built.get(c.id);
+    const clone = path.join(fs.mkdtempSync(path.join(scratch, 'clone-')), 'c.git');
+    git(scratch, ['clone', '-q', '--bare', '--no-local', repo, clone]);
+    // the same change as c1, with an author date that is not the date of the committer
+    const tip = git(clone, ['commit-tree', `${ids.c1}^{tree}`, '-p', ids.c0, '-m', 'dated'], undefined, { GIT_AUTHOR_DATE: '@100 +0000', GIT_COMMITTER_DATE: '@200 +0000' });
+    assert.equal(git(clone, ['log', '-1', '--format=%ad|%cd', '--date=raw', tip]), '100 +0000|200 +0000');
+    const before = objectsOf(clone);
+    const got = run(['revert-plan', '--repo', clone, '--head', tip, '--from', ids.c0]);
+    assert.equal(got.code, 0, got.stderr);
+    const [made] = newCommits(before, clone);
+    assert.equal(git(clone, ['log', '-1', '--format=%ad|%cd', '--date=raw', made]), '200 +0000|200 +0000');
+  });
+
+  test('is not changed by the global configuration of the user either: signing, a date format, hooks, an encoding, a name', () => {
+    const c = caseOf('a01-edit-of-sealed-text-seal-not-changed');
+    const { repo, ids } = built.get(c.id);
+    const folder = fs.mkdtempSync(path.join(scratch, 'home-'));
+    const marker = path.join(folder, 'marker');
+    const script = (name) => {
+      const file = path.join(folder, name);
+      fs.writeFileSync(file, `#!/bin/sh\necho "${name} $@" >> '${marker}'\necho "gpg: a line that is not a date"\nexit 1\n`, { mode: 0o755 });
+      return file;
+    };
+    // a commit with the change of c1, with an author date that is not the date of the committer
+    const makeTip = (clone) => {
+      const commit = `tree ${git(clone, ['rev-parse', `${ids.c1}^{tree}`])}\nparent ${ids.c0}\nauthor T <t@example.com> 100 +0000\ncommitter T <t@example.com> 200 +0000\n`
+        + '\ndated\n';
+      return git(clone, ['hash-object', '-t', 'commit', '-w', '--stdin'], commit);
+    };
+    const attempt = (environment) => {
+      const clone = path.join(fs.mkdtempSync(path.join(scratch, 'clone-')), 'c.git');
+      git(scratch, ['clone', '-q', '--bare', '--no-local', repo, clone]);
+      const tip = makeTip(clone);
+      const before = objectsOf(clone);
+      const saved = Object.fromEntries(Object.keys(environment).map((key) => [key, process.env[key]]));
+      Object.assign(process.env, environment);
+      let got;
+      try {
+        got = run(['revert-plan', '--repo', clone, '--head', tip, '--from', ids.c0]);
+      } finally {
+        for (const [key, value] of Object.entries(saved)) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+      }
+      return { got, made: newCommits(before, clone), clone };
+    };
+    const clean = attempt({});
+    assert.equal(clean.got.code, 0, clean.got.stderr);
+    assert.equal(clean.made.length, 1);
+    const hooks = path.join(folder, 'hooks');
+    fs.mkdirSync(hooks);
+    for (const name of ['pre-commit', 'commit-msg', 'post-commit', 'reference-transaction', 'post-index-change']) fs.copyFileSync(script(name), path.join(hooks, name));
+    fs.writeFileSync(path.join(folder, '.gitconfig'), `[core]\n\thooksPath = ${hooks}\n\tautocrlf = true\n\tignorecase = true\n[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = ${script('gpg')}\n`
+      + '[log]\n\tdate = iso\n[i18n]\n\tcommitEncoding = latin1\n[user]\n\tname = Somebody Else\n\temail = somebody@example.com\n');
+    const hostile = attempt({ HOME: folder, XDG_CONFIG_HOME: folder });
+    assert.equal(hostile.got.code, 0, hostile.got.stderr);
+    assert.equal(hostile.got.stdout, clean.got.stdout, 'the plan is not the same');
+    assert.deepEqual(hostile.made, clean.made, 'the commit is not the same');
+    assert.equal(fs.existsSync(marker), false, `a program of the configuration was run: ${fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8') : ''}`);
+    assert.equal(git(hostile.clone, ['log', '-1', '--format=%ad|%cd', '--date=raw', hostile.made[0]]), '200 +0000|200 +0000');
+  });
+
   test('the same input gives the same commit, in the same repository twice and in two clones', () => {
     for (const id of ['a01-edit-of-sealed-text-seal-not-changed', 'b02-merge-commit-with-a-good-file', 'a21-owners-changed', 'a04-record-renamed']) {
       const c = caseOf(id);

@@ -2232,18 +2232,28 @@ const revertActs = (acts) => revertNamed(acts.map(({ kind, path: actPath }) => `
 /** A problem as the check words it, without the place: [rule] what is wrong (detail). The detail of a rule of the format is left out, as the log of the audit leaves it out. */
 const revertProblem = ({ rule, detail }) => `[${rule}] ${ruleText(rule)}${detailOf({ rule, detail }) ? ` (${revertDetail(detailOf({ rule, detail }))})` : ''}`;
 
+/** The time at which the committer of a commit made it, as git writes it (seconds and the time zone), read from the object itself (`git log` would read the configuration of the user too: a signature to show, a date format). */
+function committerTime(repo, commit) {
+  const header = runGit(['-C', repo, 'cat-file', 'commit', commit]).toString('utf8').split('\n\n')[0];
+  const found = /^committer .*> ([0-9]+ [+-][0-9]{4})$/m.exec(header);
+  if (found === null) throw new Unreadable(`the commit ${commit} has no committer time`);
+  return found[1];
+}
+
 /**
  * Builds the commit that sets each of `settings` ([path, state] where the state is the mode and the object that the first parent has, or undefined for a path that it has
  * not, which is taken out) and returns its tree and id. Nothing of the repository
  * changes but new loose objects: a temporary index file in a private folder of the git directory (removed whatever happens), `read-tree` of the tip, `update-index`, `write-tree` and
  * `commit-tree` with the date of the tip, the identity of the bot and the subject `revert: <12 hex digits>`. No work tree, no checkout, no hook, no filter; a configuration of the
- * repository that would sign the commit, run a hook or fold the case of a name is set aside.
+ * repository or of the user that would sign the commit, run a hook or fold the case of a name is set aside.
  */
 function buildRevert(repo, tip, settings, commit) {
   const gitDir = path.resolve(repo, runGit(['-C', repo, 'rev-parse', '--absolute-git-dir']).toString('utf8').trim());
   const scratch = fs.mkdtempSync(path.join(gitDir, 'record-keeper-revert-'));
   try {
-    const neutral = { GIT_INDEX_FILE: path.join(scratch, 'index'), GIT_CONFIG_GLOBAL: os.devnull, GIT_CONFIG_NOSYSTEM: '1', GIT_ATTR_NOSYSTEM: '1', GIT_OPTIONAL_LOCKS: '0' };
+    // The configuration of the user and of the machine is not set aside as a whole (a repository that a global `safe.directory` allows would be refused): the settings that
+    // could change what is written are pinned on the command line, which beats every file.
+    const neutral = { GIT_INDEX_FILE: path.join(scratch, 'index'), GIT_ATTR_NOSYSTEM: '1', GIT_OPTIONAL_LOCKS: '0' };
     const git = (args, extra = {}) => runGit(['-C', repo, ...REVERT_GIT_CONFIG, ...args], { env: { ...neutral, ...extra.env }, input: extra.input });
     git(['read-tree', tip.commit]);
     const absent = `0 ${'0'.repeat(tip.commit.length)}`;
@@ -2256,7 +2266,7 @@ function buildRevert(repo, tip, settings, commit) {
     }
     git(['update-index', '-z', '--index-info'], { input: [...removed, ...added].join('') });
     const tree = git(['write-tree']).toString('utf8').trim();
-    const date = `@${runGit(['-C', repo, 'log', '-1', '--format=%cd', '--date=raw', tip.commit]).toString('utf8').trim()}`;
+    const date = `@${committerTime(repo, tip.commit)}`;
     const identity = { GIT_AUTHOR_NAME: REVERT_MADE_BY.name, GIT_AUTHOR_EMAIL: REVERT_MADE_BY.email, GIT_AUTHOR_DATE: date, GIT_COMMITTER_NAME: REVERT_MADE_BY.name, GIT_COMMITTER_EMAIL: REVERT_MADE_BY.email, GIT_COMMITTER_DATE: date };
     const id = git(['commit-tree', tree, '-p', tip.commit, '-m', `revert: ${commit.slice(0, 12)}`], { env: identity }).toString('utf8').trim();
     return { tree, id };
