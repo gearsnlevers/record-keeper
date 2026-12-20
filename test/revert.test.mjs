@@ -175,9 +175,9 @@ describe('the words', () => {
   const allBlocks = cases.flatMap((c) => Object.values(blocksOf(c)).map((block) => ({ id: c.id, block })));
   const reasons = cases.flatMap((c) => filled(c).reverts.filter((entry) => entry.reason !== undefined).map((entry) => ({ id: c.id, reason: entry.reason })));
 
-  test('a line is "- <full id>: <words>" with a line feed at its end, after an empty line, and no more', () => {
+  test('a line is "- <full id>: <words>" with a line feed at its end, after an empty line, and no more; a key with more than 25 commits ends with the line that counts the others', () => {
     for (const { id, block } of allBlocks) {
-      assert.match(block, /^\n(?:- [0-9a-f]{40}: [^\n]+\n)+$/, id);
+      assert.match(block, /^\n(?:- [0-9a-f]{40}: [^\n]+\n)+(?:- [1-9][0-9]* older commits? of this key (?:has|have) no line here\. The command `revert-plan` lists every commit\.\n)?$/, id);
     }
   });
 
@@ -216,7 +216,7 @@ describe('the words', () => {
     const link = 'https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand';
     assert.ok(page.includes('## Making a revert pull request by hand'));
     for (const { id, block } of allBlocks) {
-      for (const line of block.split('\n').filter((l) => l.startsWith('- '))) {
+      for (const line of block.split('\n').filter((l) => l.startsWith('- ') && !/^- [1-9][0-9]* older commits? of this key /.test(l))) {
         if (line.includes('A revert pull request can be made')) assert.ok(line.endsWith(` By hand: ${link}`), id);
         else assert.ok(line.includes(': No revert pull request can be made: '), id);
       }

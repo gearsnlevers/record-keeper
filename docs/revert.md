@@ -307,6 +307,7 @@ No revert pull request can be made: <reason.text>
 - 37cd48a47b49ef05a3d1edc7f1690c00454715d9: No revert pull request can be made: the check refuses it: [P-02] is sealed and its text has changed (line 6)
 - a8c9325286062fe6b6c14c37921bf7b81be154a6: No revert pull request can be made: later commits changed `.github/workflows/records-audit.yml`
 - 64614f143e19ca966f0aae22631943b49b31503c: No revert pull request can be made: it would change the owners or the protocol, which needs every owner and seven days (the amendment bar)
+- 0e092c9be209de34bf74648a27a165cecdae7ac9: No revert pull request can be made: git cannot build it in this repository
 ```
 
 The words of a commit that cannot be built are `No revert pull request can be made: git cannot build it in this repository`.
