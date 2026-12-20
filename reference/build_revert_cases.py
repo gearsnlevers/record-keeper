@@ -175,6 +175,9 @@ def key_of(v):
     return '%s:%s' % ('-' if f is None else f[:4] if re.match(r'^[0-9]{4}-', f) else 'other', v['rule'])
 
 
+LINES_MAX = 25   # the commits of a key that have a line: the newest
+
+
 def blocks_of(entries):
     """{key: the text after the violation lines}: the keys of the violations that stand at a commit with a line, the lines oldest commit first (the entries are newest first)."""
     keys = {}
@@ -182,7 +185,13 @@ def blocks_of(entries):
         if e['status'] not in ('offered', 'not-possible'): continue
         for k in sorted({key_of(v) for v in e['violations'] if v['state'] == 'standing' and v['kind'] in ('commit', 'register')}):
             keys.setdefault(k, []).append(e)
-    return {k: '\n' + ''.join('- %s: %s\n' % (e['commit'], say(e)) for e in reversed(es)) for k, es in keys.items()}
+    out = {}
+    for k, es in keys.items():
+        shown = list(reversed(es))[-LINES_MAX:]   # the newest ones, the oldest of them first
+        older = len(es) - len(shown)
+        count = '' if older == 0 else '- %d older commit%s of this key %s no line here. The command `revert-plan` lists every commit.\n' % (older, '' if older == 1 else 's', 'has' if older == 1 else 'have')
+        out[k] = '\n' + ''.join('- %s: %s\n' % (e['commit'], say(e)) for e in shown) + count
+    return out
 
 
 # ---- evidence (as in build_audit_effects_cases.py) ----------------------------------------------------------------------------------------------------------------
@@ -478,6 +487,24 @@ BROKEN_SET_N = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n'
 case('f06-words-that-only-contain-a-closing-keyword', 'The line that is no setting has words that contain a closing keyword inside a longer word (prefixed, disclosed, fixture): they are no keywords, and the detail is not written in a code span.',
      [commit('c0', dump(BROKEN_SET_N)), commit('c1', [put(STRAY, 'a\n')])],
      reverts=[REFUSED('c1', 'c0', [V('S-03', None, NEAR_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', NEAR_LINE)], text_of('S-03', NEAR_LINE), tree=None)])
+
+def series(cid, note, count):
+    """`count` pushes, each of which adds one file to the records folder: one key, `other:V-05`, `count` commits, each offered. Only the newest 25 have a line."""
+    names = ['v%02d.txt' % k for k in range(1, count + 1)]
+    commits = [ROOT()] + [commit('c%d' % k, [put(f'{D}/{names[k - 1]}', 'x\n')]) for k in range(1, count + 1)]
+    reverts = [OFFERED('c%d' % k, 'c%d' % (k - 1), [V('V-05', names[k - 1], '', [f'{D}/{names[k - 1]}'])], [f'{D}/{names[k - 1]}']) for k in range(count, 0, -1)]
+    case(cid, note, commits, **{'reverts': reverts})
+
+
+series('h01-twenty-five-commits-of-one-key', 'Twenty-five pushes, each adds a stray file: every commit has a line and there is no count line.', 25)
+series('h02-twenty-six-commits-of-one-key', 'Twenty-six pushes: the 25 newest have a line (the oldest of them first), and one line says that 1 older commit has none ("1 older commit ... has no line here").', 26)
+series('h03-twenty-seven-commits-of-one-key', 'Twenty-seven pushes: the 25 newest have a line, and one line says that 2 older commits have none.', 27)
+ACTS11 = ['.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml',
+          '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml'] + [f'.github/record-keeper/{n}' for n in ['record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs']]
+case('h04-eleven-acts-in-one-push', 'A direct push edits six workflow files and five programs: eleven acts. The line names ten and says `and 1 more`; the field `acts` of `built` has all eleven.',
+     [ROOT(owned(extra={f: 'x\n' for f in ACTS11})), commit('c1', [put(f, 'x\n# edited\n') for f in ACTS11])], evidence={'@c1@': NOPULL},
+     reverts=[OFFERED('c1', 'c0', sorted([V('A-03', None, f'{"workflow" if "workflows" in f else "code"} {f}: no pull request', [f]) for f in ACTS11], key=lambda v: v['detail'].encode()),
+                      sorted(ACTS11, key=lambda f: f.encode()), acts=[('workflow', f) for f in sorted(ACTS11[:6], key=lambda f: f.encode())] + [('code', f) for f in sorted(ACTS11[6:], key=lambda f: f.encode())], tree='=c0')])
 
 BROKEN_SET_B = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\nbranches: [b]\n'}
 case('g01-the-settings-are-still-broken', 'The settings of the base have an unknown key, and a push changes the settings file to another unknown key (S-05, A-03 for the settings): the file is not as it was, so the violation stands. The revert puts the first broken file back, and the check names the problem of the settings, which counts: nothing is offered.',
