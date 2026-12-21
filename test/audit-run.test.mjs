@@ -9,8 +9,8 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after, before, describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { CannotRun, runAudit, runCli } from '../run-audit.mjs';
-import { audit, findAdoption, run } from '../record-keeper.mjs';
+import { CannotRun, collectAuditEvidence, runAudit, runCli } from '../run-audit.mjs';
+import { audit, findAdoption, readEvidence, run } from '../record-keeper.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const script = path.join(root, 'run-audit.mjs');
@@ -1789,5 +1789,260 @@ describe('more details', () => {
     assert.equal((await endless('/pulls')('x', 'b02-no-owner-approved')).stderr, 'Records audit could not run: more than 200 pages of pull requests\n');
     assert.equal((await endless('/reviews')('x', 'b03-an-owner-approved-the-head')).stderr, 'Records audit could not run: more than 200 pages of reviews\n');
     assert.equal((await endless('/check-runs')('x', 'b20-erratum-too-soon')).stderr, 'Records audit could not run: more than 200 pages of check runs\n');
+  });
+});
+
+// ---- the reader of the evidence, exported: the part of the run that revert.mjs reads with (docs/audit-run.md, docs/revert.md) ---------------------
+
+describe('the reader of the evidence is exported (docs/audit-run.md, steps 1 to 3)', () => {
+  const source = fs.readFileSync(script, 'utf8');
+  const FIXED = 'the options of the reader of the evidence are not readable';
+  /** A case of the history of the effects whose acts have evidence of more than one kind (a pull request, its reviews and the start of the check). */
+  const withEvidence = () => eligible.find((c) => c.evidence !== undefined && Object.values(c.evidence).some((entry) => entry.pull !== null && entry.reviews.length > 0 && entry.started !== null));
+  /** A world for a case: a history of its own (a run that wrote the log branch into another one is not seen here), a clone to read, and a server that plays GitHub with the evidence of the case. */
+  async function world(c) {
+    const { repo, ids } = build(c, `r${(worlds += 1)}-${c.id}`);
+    const work = workdir(repo);
+    const server = await serve(github(c, ids));
+    return { c, repo, ids, work, server };
+  }
+  const reading = (w, extra = {}) => ({ repo: REPO, token: 'tok', api: w.server.url, cwd: w.work, timeout: 5000, sleep: async () => {}, ...extra });
+  const gets = (server) => server.requests.map(({ method, path: route, query }) => `${method} ${route}?${query}`);
+
+  test('is a function that the file exports, with the other names that it exported before and no other', async () => {
+    const module = await import('../run-audit.mjs');
+    assert.deepEqual(Object.keys(module).sort(), ['CannotRun', 'LOG_BRANCH', 'collectAuditEvidence', 'runAudit', 'runCli']);
+    assert.equal(typeof collectAuditEvidence, 'function');
+  });
+
+  test('reads the evidence of the commits that carry an act: the pull request, its reviews and the start of the check, and nothing is written', async () => {
+    const c = withEvidence();
+    assert.ok(c !== undefined, 'a case with acts and evidence of every kind');
+    const w = await world(c);
+    const got = await collectAuditEvidence(reading(w));
+    const acts = [...new Set(audit(w.work, 'HEAD', { from: findAdoption(w.work, 'HEAD') }).acts.map((act) => act.commit))].sort();
+    assert.deepEqual(Object.keys(got).sort(), acts);
+    const given = JSON.parse(fillWith(w.ids)(JSON.stringify(c.evidence)));
+    for (const id of acts) {
+      const entry = given[id] ?? { pull: null, started: null, reviews: [] };
+      assert.deepEqual(got[id], entry.pull === null ? entry : { pull: { number: entry.pull.number, user: entry.pull.user ?? null, head: { sha: entry.pull.head.sha }, merged_at: entry.pull.merged_at }, started: entry.started, reviews: got[id].reviews }, id);
+    }
+    assert.ok(Object.values(got).some((entry) => entry.reviews.length > 0 && entry.started !== null));
+    // what the audit reads: the file that the audit takes is made of it, and the audit says kind ok
+    assert.equal(readEvidence(Buffer.from(JSON.stringify(got))).size, acts.length);
+    assert.equal(w.server.requests.every(({ method }) => method === 'GET'), true, 'a write was made');
+    assert.equal(logOf(w.repo), null, 'the log branch was written');
+    assert.equal(git(w.work, ['status', '--porcelain']), '');
+  });
+
+  test('is what runAudit reads: the same requests in the same order, then the reads that only the run makes', async () => {
+    const c = withEvidence();
+    const direct = await world(c);
+    const evidence = await collectAuditEvidence(reading(direct));
+    const through = await world(c);
+    const got = await runAudit({ ...reading(through), now: NOW(c), pause: 0, dryRun: true });
+    assert.equal(got.code === 0 || got.code === 1, true, got.stderr);
+    const first = gets(direct.server);
+    assert.deepEqual(gets(through.server).slice(0, first.length), first);
+    assert.ok(first.length > 3);
+    assert.equal(first.filter((line) => /\/commits\/[0-9a-f]+\/pulls\?/.test(line)).length, Object.keys(evidence).length, 'a read of the pull requests for each commit of the evidence');
+  });
+
+  test('runAudit reads the evidence through the export and by no other path: one call, and the reads of one commit are in no other function', () => {
+    const body = source.slice(source.indexOf('export async function runAudit('), source.indexOf('export async function runCli') === -1 ? undefined : source.indexOf('export async function runCli'));
+    assert.equal((body.match(/await collectAuditEvidence\(/g) ?? []).length, 1, 'runAudit calls the reader once');
+    assert.equal((body.match(/collectEvidence\(/g) ?? []).length, 0, 'runAudit does not read the evidence itself');
+    assert.equal((body.match(/readDefaultBranch\(/g) ?? []).length, 0, 'nor the branch for it');
+    assert.equal((source.match(/[^.\w]collectEvidence\(/g) ?? []).length, 2, 'the private reader is defined once and called once, by the export');
+    assert.match(source, /export async function collectAuditEvidence\(/);
+  });
+
+  test('says what runAudit says when it cannot read, as an error of the kind CannotRun with the same words', async () => {
+    const c = withEvidence();
+    const failing = [
+      ['no token', { token: undefined }],
+      ['a token with a space in it', { token: 'to ken' }],
+      ['a repository that is not owner/name', { repo: 'o/r/x' }],
+      ['an address that is not an address', { api: 'not an address' }],
+      ['an address with credentials', { api: 'http://user:pass@127.0.0.1:1' }],
+      ['a limit that the commits with acts pass', { maxCommits: 0 }],
+    ];
+    for (const [name, extra] of failing) {
+      const w = await world(c);
+      const asked = reading(w, extra);
+      const said = await runAudit({ ...asked, now: NOW(c), pause: 0 });
+      assert.equal(said.code, 2, name);
+      await assert.rejects(collectAuditEvidence(asked), (error) => {
+        assert.ok(error instanceof CannotRun, name);
+        assert.equal(`Records audit could not run: ${error.message}\n`, said.stderr, name);
+        return true;
+      });
+    }
+    // a server that answers 404, one that answers an object where a list is read, and a clone that is no repository
+    for (const [name, over, expected] of [
+      ['the repository is not there', () => ({ status: 404, body: { message: 'Not Found' } }), /^GET \/repos\/o\/r answered 404$/],
+      ['the commits are not a list', (method, route) => (/\/pulls$/.test(route) ? { body: { not: 'a list' } } : undefined), /is not what/],
+    ]) {
+      const { repo, ids } = build(c, `r${(worlds += 1)}-${c.id}`);
+      const work = workdir(repo);
+      const server = await serve(github(c, ids, { over }));
+      const asked = reading({ work, server });
+      const said = await runAudit({ ...asked, now: NOW(c), pause: 0 });
+      assert.equal(said.code, 2, name);
+      await assert.rejects(collectAuditEvidence(asked), (error) => {
+        assert.ok(error instanceof CannotRun && expected.test(error.message), `${name}: ${error.message}`);
+        assert.equal(`Records audit could not run: ${error.message}\n`, said.stderr, name);
+        return true;
+      });
+    }
+    const w = await world(c);
+    const nowhere = reading(w, { cwd: path.join(scratch, 'no-such-folder') });
+    const said = await runAudit({ ...nowhere, now: NOW(c), pause: 0 });
+    await assert.rejects(collectAuditEvidence(nowhere), (error) => error instanceof CannotRun && `Records audit could not run: ${error.message}\n` === said.stderr);
+  });
+
+  describe('asks again, as every read of the program does (the hardening of docs/audit-run.md)', () => {
+    const resetOnce = () => {
+      const seen = new Set();
+      const calls = [];
+      return {
+        calls,
+        fetch: (url, init) => {
+          const key = `${init.method} ${url}`;
+          calls.push(key);
+          if (!seen.has(key)) {
+            seen.add(key);
+            throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+          }
+          return globalThis.fetch(url, init);
+        },
+      };
+    };
+
+    test('a connection that was reset on every first try: the evidence is the same, and each read was made twice', async () => {
+      const c = withEvidence();
+      const plain = await collectAuditEvidence(reading(await world(c)));
+      const w = await world(c);
+      const t = resetOnce();
+      const waits = [];
+      const got = await collectAuditEvidence(reading(w, { fetch: t.fetch, sleep: async (ms) => { waits.push(ms); } }));
+      assert.deepEqual(got, plain);
+      assert.equal(new Set(t.calls).size * 2, t.calls.length);
+      assert.equal(waits.length, new Set(t.calls).size);
+      assert.ok(waits.every((ms) => ms === 1000));
+    });
+
+    test('an answer 503, then the answer: the same evidence after one wait of a second; a 503 at every try ends it at the third, with CannotRun', async () => {
+      const c = withEvidence();
+      const plain = await collectAuditEvidence(reading(await world(c)));
+      const w = await world(c);
+      const waits = [];
+      let n = 0;
+      const once = (url, init) => (init.method === 'GET' && new URL(url).pathname.endsWith('/pulls') && (n += 1) === 1 ? new Response('<html>down</html>', { status: 503, headers: { 'content-type': 'text/html' } }) : globalThis.fetch(url, init));
+      assert.deepEqual(await collectAuditEvidence(reading(w, { fetch: once, sleep: async (ms) => { waits.push(ms); } })), plain);
+      assert.deepEqual(waits, [1000]);
+      const x = await world(c);
+      let tries = 0;
+      const always = (url, init) => (new URL(url).pathname === '/repos/o/r' ? globalThis.fetch(url, init) : (tries += 1, new Response('<html>down</html>', { status: 503, headers: { 'content-type': 'text/html' } })));
+      await assert.rejects(collectAuditEvidence(reading(x, { fetch: always })), (error) => error instanceof CannotRun && /answered 503$/.test(error.message));
+      assert.equal(tries, 3);
+    });
+
+    test('a 429 with retry-after: the wait is the one that GitHub asks for', async () => {
+      const c = withEvidence();
+      const w = await world(c);
+      const waits = [];
+      let n = 0;
+      const limited = (url, init) => (init.method === 'GET' && new URL(url).pathname.endsWith('/reviews') && (n += 1) === 1
+        ? new Response('{}', { status: 429, headers: { 'content-type': 'application/json', 'retry-after': '7' } }) : globalThis.fetch(url, init));
+      const got = await collectAuditEvidence(reading(w, { fetch: limited, sleep: async (ms) => { waits.push(ms); } }));
+      assert.ok(Object.keys(got).length > 0);
+      assert.deepEqual(waits, [7000]);
+    });
+  });
+
+  describe('reads its options as own data, and says nothing of what it cannot read', () => {
+    const refuses = async (options_, words = FIXED) => {
+      await assert.rejects(collectAuditEvidence(options_), (error) => {
+        assert.ok(error instanceof CannotRun, `${error?.constructor?.name}: ${error?.message}`);
+        assert.equal(error.message, words);
+        return true;
+      });
+    };
+
+    test('no options, options that are no object, and a revoked proxy: the words of the reader, with no TypeError', async () => {
+      for (const given of [undefined, null, 5, 'repo', true, Symbol('s'), () => ({}), 10n]) await refuses(given);
+      const { proxy, revoke } = Proxy.revocable({}, {});
+      revoke();
+      await refuses(proxy);
+    });
+
+    test('a getter that throws, an accessor, a proxy that throws on every question, and a list: never a TypeError, never the text of the caller', async () => {
+      const secret = 'SECRET-TEXT-OF-THE-CALLER';
+      await refuses({ get token() { throw new Error(secret); } });
+      await refuses({ repo: REPO, get token() { return 'tok'; } });
+      await refuses({ get repo() { return REPO; }, token: 'tok' });
+      const hostile = new Proxy({}, { get() { throw new Error(secret); }, getOwnPropertyDescriptor() { throw new Error(secret); }, has() { throw new Error(secret); }, ownKeys() { throw new Error(secret); } });
+      await refuses(hostile);
+      await refuses([REPO, 'tok']);
+      await refuses({ repo: REPO, token: 'tok', fetch: 'fetch' });
+      await refuses({ repo: REPO, token: 'tok', fetch: async () => {}, sleep: 'later' });
+      await refuses({ repo: REPO, token: 'tok', fetch: async () => {}, cwd: ['.'] });
+      await refuses({ repo: REPO, token: 'tok', fetch: async () => {}, cwd: '' });
+      await refuses({ repo: REPO, token: 'tok', fetch: async () => {}, timeout: 'soon' });
+      await refuses({ repo: REPO, token: 'tok', fetch: async () => {}, timeout: Number.NaN });
+      await refuses({ repo: REPO, token: 'tok', fetch: async () => {}, maxCommits: '5' });
+      await refuses({ repo: REPO, token: 'tok', fetch: async () => {}, api: { toString() { throw new Error(secret); } } });
+      await refuses({ repo: REPO, token: 'tok', fetch: async () => {}, api: new URL('http://127.0.0.1:1') });
+    });
+
+    test('the words of the program for a token and a repository that do not fit, and they are not the text of the caller', async () => {
+      const text = 'SECRET-TEXT-OF-THE-CALLER';
+      await refuses({ repo: REPO, token: 5 }, 'no token');
+      await refuses({ repo: REPO, token: `a ${text}` }, 'no token');
+      await refuses({ repo: text, token: 'tok' }, 'repository: must be owner/name');
+      await refuses({ repo: { toString: () => REPO }, token: 'tok' }, 'repository: must be owner/name');
+      await refuses({ repo: REPO, token: 'tok', api: text }, 'API address: not an address');
+    });
+
+    test('a name that the object inherits is not an option: the prototype and Object.prototype give nothing', async () => {
+      await refuses(Object.create({ repo: REPO, token: 'tok' }), 'no token');
+      const c = withEvidence();
+      const w = await world(c);
+      const saved = Object.getOwnPropertyDescriptor(Object.prototype, 'token');
+      Object.prototype.token = 'inherited';
+      try {
+        await refuses({ repo: REPO, api: w.server.url, cwd: w.work }, 'no token');
+        assert.equal(w.server.requests.length, 0, 'a request was made with an inherited token');
+        Object.prototype.fetch = () => { throw new Error('the fetch of Object.prototype was used'); };
+        Object.prototype.maxCommits = 0;
+        const got = await collectAuditEvidence(reading(w, { fetch: undefined, maxCommits: undefined }));
+        assert.ok(Object.keys(got).length > 0);
+      } finally {
+        delete Object.prototype.fetch;
+        delete Object.prototype.maxCommits;
+        if (saved === undefined) delete Object.prototype.token;
+        else Object.defineProperty(Object.prototype, 'token', saved);
+      }
+    });
+
+    test('options that it does not know are not read: a getter under another name is never called', async () => {
+      const c = withEvidence();
+      const w = await world(c);
+      let called = 0;
+      const given = reading(w);
+      Object.defineProperty(given, 'dryRun', { get() { called += 1; throw new Error('read'); }, enumerable: true });
+      const got = await collectAuditEvidence(given);
+      assert.equal(called, 0);
+      assert.ok(Object.keys(got).length > 0);
+    });
+
+    test('no request is made for options that are refused', async () => {
+      const c = withEvidence();
+      const w = await world(c);
+      await refuses({ ...reading(w), token: 'to ken' }, 'no token');
+      await refuses({ ...reading(w), sleep: 5 });
+      assert.equal(w.server.requests.length, 0);
+    });
   });
 });
