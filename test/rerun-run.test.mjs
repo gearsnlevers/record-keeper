@@ -123,6 +123,35 @@ async function go({ server, cwd = checkout(), repo = 'o/r', headSha = HEAD, toke
   assert.ok(!`${got.stdout}${got.stderr}`.includes(token ?? '\0'), 'the token is never printed');
   return { ...got, sleeps };
 }
+// ---- a fetch that answers as the test says -----------------------------------------------------------------------------------------------
+
+const reset = () => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+/** The answer of GitHub (or of a proxy in front of it) to a request that it cannot serve: a page of HTML, not JSON. */
+const unavailable = (status) => new Response('<html><body><h1>Service Unavailable</h1></body></html>', { status, headers: { 'content-type': 'text/html' } });
+/** An answer that `Response` does not allow (a status outside 200 to 599), and that must not be read. */
+const odd = (status) => ({ status, headers: new Headers(), body: null, json: async () => { throw new Error('this answer must not be read'); } });
+/**
+ * A `fetch` for one call. `script(method, target, nth)` is given the method, the path with its query and the number of times this request was made (this
+ * time included), and answers with a status (a page of HTML with it), a ready answer, `'reset'` (the connection was reset), an error (it is thrown) or
+ * `'ok'`/`undefined` (the request goes on to the server that plays GitHub). `calls` lists every request. The waits are those that `go` writes down.
+ */
+const trying = (script) => {
+  const calls = [];
+  const fetch = async (url, init) => {
+    const target = url.slice(new URL(url).origin.length);
+    const nth = calls.filter((call) => call.method === init.method && call.target === target).length + 1;
+    calls.push({ method: init.method, target, url, init });
+    const said = script(init.method, target, nth);
+    if (said === 'reset') throw reset();
+    if (said instanceof Error) throw said;
+    if (said === undefined || said === 'ok') return globalThis.fetch(url, init);
+    return typeof said === 'number' ? unavailable(said) : said;
+  };
+  return { calls, fetch, times: (method, target) => calls.filter((call) => call.method === method && call.target === target).length };
+};
+/** The script that answers the one request, in the order of its attempts, with `answers`; whatever comes after them goes on to the server. */
+const on = (method, target, ...answers) => (asked, route, nth) => (asked === method && route === target ? answers[nth - 1] : undefined);
+
 const say = (...lines) => lines.map((line) => `${STAMP} ${line}\n`).join('');
 const cannot = (reason) => `Re-run of the check could not be made: ${reason}\n`;
 
@@ -862,6 +891,277 @@ describe('what the program is given', () => {
     const got = await rerun({ repo: 'o/r', headSha: HEAD, token: TOKEN, api: server.url, cwd: checkout(), now: () => NOW, sleep: (ms) => new Promise((resolve) => { setTimeout(resolve, ms / 1000); }) });
     assert.equal(got.code, 0);
     assert.ok(Date.now() - started < 5000);
+  });
+});
+
+// ---- a read that GitHub answers with 5xx, or whose connection is reset, is asked again; a write never is ---------------------------------------
+
+describe('a read that GitHub answers with 5xx, or whose connection is reset, is asked again, and a write never is (docs/rerun.md)', () => {
+  const LISTING_PATH = `/repos/o/r/commits/${HEAD}/pulls?per_page=100`;
+  const PULL_PATH = '/repos/o/r/pulls/1';
+  const REVIEWS_PATH = '/repos/o/r/pulls/1/reviews?per_page=100';
+  const REVIEWS_2 = '/repos/o/r/pulls/1/reviews?per_page=100&page=2';
+  const RUNS_PATH = `/repos/o/r/actions/workflows/records-integrity.yml/runs?event=pull_request_target&head_sha=${HEAD}&per_page=100`;
+  const RUN_PATH = '/repos/o/r/actions/runs/900';
+  const RERUN_PATH = '/repos/o/r/actions/runs/900/rerun';
+  const everything = [LISTING, PULL, REVIEWS, RUNS, RERUN];
+  const done = async () => (await go({ server: await serve(github()) })).stdout;
+
+  test('a 503 and then a 200: the call goes on, after one wait of a second, and the 503 never reached the server', async () => {
+    const server = await serve(github());
+    const t = trying(on('GET', LISTING_PATH, 503, 'ok'));
+    const got = await go({ server, fetch: t.fetch });
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(got.sleeps, [1000]);
+    assert.deepEqual(asked(server), everything);
+    assert.equal(t.times('GET', LISTING_PATH), 2);
+    assert.equal(got.stdout, await done(), 'a wait that was made to ask again is not a line of the output');
+  });
+
+  test('a 502, a 503 and then a 200: two waits, a second and two seconds, and the call goes on', async () => {
+    const server = await serve(github());
+    const t = trying(on('GET', LISTING_PATH, 502, 503, 'ok'));
+    const got = await go({ server, fetch: t.fetch });
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(got.sleeps, [1000, 2000]);
+    assert.equal(t.times('GET', LISTING_PATH), 3);
+  });
+
+  test('a 503 three times: the call ends with the status, after two waits and three requests, and asks for nothing else', async () => {
+    const server = await serve(github());
+    const t = trying(on('GET', LISTING_PATH, 503, 503, 503, 'ok'));
+    const got = await go({ server, fetch: t.fetch });
+    assert.equal(got.code, 2);
+    assert.equal(got.stderr, cannot(`GET ${LISTING_PATH} answered 503`));
+    assert.deepEqual(got.sleeps, [1000, 2000]);
+    assert.equal(t.calls.length, 3, 'three requests in all, and no fourth, and none for anything else');
+    assert.equal(server.requests.length, 0);
+  });
+
+  test('the status that is named is the one of the last answer', async () => {
+    const server = await serve(github());
+    const t = trying(on('GET', LISTING_PATH, 500, 502, 504, 'ok'));
+    const got = await go({ server, fetch: t.fetch });
+    assert.equal(got.stderr, cannot(`GET ${LISTING_PATH} answered 504`));
+    assert.deepEqual(got.sleeps, [1000, 2000]);
+  });
+
+  test('the whole range from 500 to 599 is asked again, one answer of each kind', async () => {
+    for (const status of [500, 501, 502, 503, 504, 507, 511, 599]) {
+      const server = await serve(github());
+      const t = trying(on('GET', LISTING_PATH, status, 'ok'));
+      const got = await go({ server, fetch: t.fetch });
+      assert.equal(got.code, 0, `${status}: ${got.stderr}`);
+      assert.deepEqual(got.sleeps, [1000], String(status));
+      assert.equal(t.times('GET', LISTING_PATH), 2, String(status));
+    }
+  });
+
+  test('a status below 500 or above 599 is asked once, with no wait', async () => {
+    for (const status of [400, 401, 403, 404, 405, 409, 410, 422, 429, 499]) {
+      const server = await serve(github());
+      const t = trying(on('GET', LISTING_PATH, status, 'ok'));
+      const got = await go({ server, fetch: t.fetch });
+      assert.equal(got.stderr, cannot(`GET ${LISTING_PATH} answered ${status}`), String(status));
+      assert.deepEqual(got.sleeps, [], String(status));
+      assert.equal(t.calls.length, 1, String(status));
+    }
+    const server = await serve(github());
+    const beyond = trying(on('GET', LISTING_PATH, odd(600), 'ok'));
+    const got = await go({ server, fetch: beyond.fetch });
+    assert.equal(got.stderr, cannot(`GET ${LISTING_PATH} answered 600`));
+    assert.deepEqual(got.sleeps, []);
+    assert.equal(beyond.calls.length, 1);
+  });
+
+  describe('every read is asked again', () => {
+    const reads = [
+      ['the list of the pull requests of the commit', LISTING_PATH, ''],
+      ['the pull request', PULL_PATH, 'pull request 1: '],
+      ['its reviews', REVIEWS_PATH, 'pull request 1: '],
+      ['the list of the runs', RUNS_PATH, 'pull request 1: '],
+    ];
+    for (const [name, target, scope] of reads) {
+      test(`${name}: a 503 and then a 200 goes on, and a 503 three times ends the call with that status`, async () => {
+        const server = await serve(github());
+        const once = trying(on('GET', target, 503, 'ok'));
+        const got = await go({ server, fetch: once.fetch });
+        assert.equal(got.code, 0, got.stderr);
+        assert.deepEqual(got.sleeps, [1000]);
+        assert.deepEqual(asked(server), everything);
+        const failing = await serve(github());
+        const never = trying(on('GET', target, 503, 503, 503, 'ok'));
+        const ended = await go({ server: failing, fetch: never.fetch });
+        assert.equal(ended.code, 2);
+        assert.equal(ended.stderr, cannot(`${scope}GET ${target} answered 503`));
+        assert.deepEqual(ended.sleeps, [1000, 2000]);
+        assert.equal(never.times('GET', target), 3);
+        assert.ok(!asked(failing).includes(RERUN), 'no re-run is asked for');
+      });
+    }
+
+    test('the run that is waited for: its read is asked again, and the wait for the retry is the same clock as the wait for the run', async () => {
+      const server = await serve(github({ runs: [run(900, { status: 'in_progress', conclusion: null })], states: { 900: ['completed'] } }));
+      const t = trying(on('GET', RUN_PATH, 503, 'ok'));
+      const got = await go({ server, fetch: t.fetch });
+      assert.equal(got.code, 0, got.stderr);
+      assert.deepEqual(got.sleeps, [10000, 1000], 'ten seconds for the run, one second before the read is asked again');
+      assert.equal(t.times('GET', RUN_PATH), 2);
+      assert.deepEqual(asked(server).slice(-2), [`GET ${RUN_PATH}`, RERUN]);
+      const failing = await serve(github({ runs: [run(900, { status: 'in_progress', conclusion: null })], states: { 900: ['completed'] } }));
+      const never = trying(on('GET', RUN_PATH, 503, 503, 503, 'ok'));
+      const ended = await go({ server: failing, fetch: never.fetch });
+      assert.equal(ended.stderr, cannot(`pull request 1: GET ${RUN_PATH} answered 503`));
+      assert.deepEqual(ended.sleeps, [10000, 1000, 2000]);
+    });
+  });
+
+  describe('a reset and an answer 5xx share one limit of three attempts', () => {
+    const reading = [
+      ['a reset and then a 200', ['reset', 'ok'], 2, [1000], null],
+      ['a reset, a 503 and then a 200', ['reset', 503, 'ok'], 3, [1000, 2000], null],
+      ['a 503, a reset and then a 200', [503, 'reset', 'ok'], 3, [1000, 2000], null],
+      ['two resets and then a 200', ['reset', 'reset', 'ok'], 3, [1000, 2000], null],
+      ['three resets', ['reset', 'reset', 'reset', 'ok'], 3, [1000, 2000], `GET ${LISTING_PATH} failed: read ECONNRESET`],
+      ['a reset and two 503: the limit is shared, so there is no fourth attempt', ['reset', 503, 503, 'ok'], 3, [1000, 2000], `GET ${LISTING_PATH} answered 503`],
+      ['two 503 and a reset: the last attempt is the one that is named', [503, 503, 'reset', 'ok'], 3, [1000, 2000], `GET ${LISTING_PATH} failed: read ECONNRESET`],
+      ['two resets and a 503', ['reset', 'reset', 503, 'ok'], 3, [1000, 2000], `GET ${LISTING_PATH} answered 503`],
+      ['a 503, a reset and a 503', [503, 'reset', 503, 'ok'], 3, [1000, 2000], `GET ${LISTING_PATH} answered 503`],
+    ];
+    for (const [name, answers, calls, waits, message] of reading) {
+      test(name, async () => {
+        const server = await serve(github());
+        const t = trying(on('GET', LISTING_PATH, ...answers));
+        const got = await go({ server, fetch: t.fetch });
+        if (message === null) assert.equal(got.code, 0, got.stderr);
+        else assert.equal(got.stderr, cannot(message));
+        assert.equal(t.times('GET', LISTING_PATH), calls);
+        assert.deepEqual(got.sleeps, waits);
+      });
+    }
+  });
+
+  test('a connection that is reset is asked again whatever the code that says so, and a timeout or a refused connection is not', async () => {
+    const error = (code) => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error(code), { code }) });
+    for (const code of ['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET']) {
+      const server = await serve(github());
+      const t = trying(on('GET', LISTING_PATH, error(code), 'ok'));
+      const got = await go({ server, fetch: t.fetch });
+      assert.equal(got.code, 0, `${code}: ${got.stderr}`);
+      assert.deepEqual(got.sleeps, [1000], code);
+    }
+    for (const code of ['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'ABORT_ERR']) {
+      const server = await serve(github());
+      const t = trying(on('GET', LISTING_PATH, error(code), 'ok'));
+      const got = await go({ server, fetch: t.fetch });
+      assert.equal(got.stderr, cannot(`GET ${LISTING_PATH} failed: ${code}`), code);
+      assert.deepEqual(got.sleeps, [], code);
+      assert.equal(t.calls.length, 1, code);
+    }
+  });
+
+  test('a 503 on the second page of a listing: the second page is asked again and the first is not', async () => {
+    const pages = (address, origin) => {
+      if (address.pathname !== '/repos/o/r/pulls/1/reviews') return null;
+      const page = Number(address.searchParams.get('page') ?? 1);
+      return page === 1
+        ? { body: [review(1, 2002, 'COMMENTED')], headers: { link: `<${origin}/repos/o/r/pulls/1/reviews?per_page=100&page=2>; rel="next"` } }
+        : { body: [review(2, 1001, 'APPROVED')] };
+    };
+    const server = await serve(github({ extra: pages }));
+    const t = trying(on('GET', REVIEWS_2, 503, 'ok'));
+    const got = await go({ server, fetch: t.fetch });
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(asked(server).slice(-1), [RERUN], 'the approval on the second page was read');
+    assert.deepEqual(got.sleeps, [1000]);
+    assert.equal(t.times('GET', REVIEWS_2), 2);
+    assert.equal(t.times('GET', REVIEWS_PATH), 1, 'the first page was asked once');
+    assert.equal(server.requests.filter(({ url }) => url === REVIEWS_2).length, 1, 'the 503 never reached the server');
+  });
+
+  test('the answer of a 5xx is not read as JSON: a page of HTML is not "what the re-run needs", and its body is let go', async () => {
+    const seen = { cancelled: 0, read: 0 };
+    const spy = (status) => ({ status, headers: new Headers({ 'content-type': 'text/html' }), body: { cancel: async () => { seen.cancelled += 1; } }, json: async () => { seen.read += 1; throw new SyntaxError('Unexpected token <'); } });
+    const once = trying(on('GET', LISTING_PATH, spy(503), 'ok'));
+    const got = await go({ server: await serve(github()), fetch: once.fetch });
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(seen, { cancelled: 1, read: 0 });
+    seen.cancelled = 0;
+    const always = trying(on('GET', LISTING_PATH, spy(503), spy(503), spy(503), 'ok'));
+    const ended = await go({ server: await serve(github()), fetch: always.fetch });
+    assert.equal(ended.stderr, cannot(`GET ${LISTING_PATH} answered 503`));
+    assert.equal(seen.read, 0, 'not read, not even the last one');
+    assert.equal(seen.cancelled, 2, 'the two that are asked again are let go');
+    const html = trying(on('GET', LISTING_PATH, 503, 503, 503, 'ok'));
+    assert.equal((await go({ server: await serve(github()), fetch: html.fetch })).stderr, cannot(`GET ${LISTING_PATH} answered 503`));
+  });
+
+  test('an answer that has no body to let go is asked again all the same', async () => {
+    const bare = { status: 503, headers: new Headers(), json: async () => { throw new Error('this answer must not be read'); } };
+    const t = trying(on('GET', LISTING_PATH, bare, 'ok'));
+    const got = await go({ server: await serve(github()), fetch: t.fetch });
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(got.sleeps, [1000]);
+  });
+
+  test('every attempt is the same request: the same address, the token only for the API, no redirect followed', async () => {
+    const server = await serve(github());
+    const t = trying(on('GET', LISTING_PATH, 502, 503, 'ok'));
+    await go({ server, fetch: t.fetch });
+    const attempts = t.calls.filter(({ target }) => target === LISTING_PATH);
+    assert.equal(attempts.length, 3);
+    for (const { url, init } of attempts) {
+      assert.equal(url, `${server.url}${LISTING_PATH}`);
+      assert.equal(init.method, 'GET');
+      assert.equal(init.redirect, 'error');
+      assert.equal(init.headers.Authorization, `Bearer ${TOKEN}`);
+      assert.equal(init.headers.Accept, 'application/vnd.github+json');
+      assert.equal(init.body, undefined);
+    }
+    assert.deepEqual(attempts.map(({ init }) => init.headers), [attempts[0].init.headers, attempts[0].init.headers, attempts[0].init.headers]);
+    for (const { url } of t.calls) assert.ok(url.startsWith(`${server.url}/`), url);
+  });
+
+  test('the request for the re-run is made once, also when GitHub answers it with 503: it may have been received', async () => {
+    for (const status of [500, 502, 503, 504, 599]) {
+      const server = await serve(github());
+      const t = trying(on('POST', RERUN_PATH, status, status, status, status));
+      const got = await go({ server, fetch: t.fetch });
+      assert.equal(got.code, 2, String(status));
+      assert.equal(got.stderr, cannot(`pull request 1: POST ${RERUN_PATH} answered ${status}`), String(status));
+      assert.equal(t.times('POST', RERUN_PATH), 1, String(status));
+      assert.deepEqual(got.sleeps, [], 'no wait: nothing is asked again');
+      assert.equal(server.requests.filter(({ method }) => method === 'POST').length, 0, 'the answer was made up by the test, so the server saw no request');
+    }
+  });
+
+  test('the request for the re-run is not made again when its connection was reset either: a second one could start a second run', async () => {
+    const server = await serve(github());
+    const t = trying(on('POST', RERUN_PATH, 'reset', 'reset', 'reset', 'ok'));
+    const got = await go({ server, fetch: t.fetch });
+    assert.equal(got.stderr, cannot(`pull request 1: POST ${RERUN_PATH} failed: read ECONNRESET`));
+    assert.equal(t.times('POST', RERUN_PATH), 1);
+    assert.deepEqual(got.sleeps, []);
+  });
+
+  test('the reads before the request for the re-run are asked again, and the re-run is requested once', async () => {
+    const server = await serve(github());
+    const t = trying((method, target, nth) => (method === 'GET' && nth === 1 && [PULL_PATH, REVIEWS_PATH, RUNS_PATH].includes(target) ? 503 : undefined));
+    const got = await go({ server, fetch: t.fetch });
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(got.sleeps, [1000, 1000, 1000]);
+    assert.equal(asked(server).filter((line) => line === RERUN).length, 1);
+    assert.equal(t.times('POST', RERUN_PATH), 1);
+  });
+
+  test('a call that is given no function to wait with waits for real: a second', async () => {
+    const server = await serve(github());
+    const t = trying(on('GET', LISTING_PATH, 503, 'ok'));
+    const started = Date.now();
+    const got = await rerun({ repo: 'o/r', headSha: HEAD, token: TOKEN, api: server.url, cwd: checkout(), now: () => NOW, fetch: t.fetch });
+    const took = Date.now() - started;
+    assert.equal(got.code, 0, got.stderr);
+    assert.ok(took >= 900, `${took} ms`);
   });
 });
 
