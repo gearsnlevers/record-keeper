@@ -1,13 +1,13 @@
 # The revert
 
-Status: a SPECIFICATION, written on 2026-12-18 as slice 1 of milestone M5. **Slice 2 is built** (the audit learns `undone`: the field `paths`, the list `undone`, the count line, the incident that closes, the key of the log, the filter of `announce-plan`) **and so is slice 3** (the command `revert-plan` and the lines in the body of an incident issue); **both are in the release v1.5.0. Slice 4 is not built and is in no release:** no program, fixture or test of the kit reads that part. The kit knows `undone` from v1.5.0 on (v1.4.0 does not); [the audit](audit.md) and [its effects](audit-effects.md) say what the code of the default branch does. This page says how the audit learns that a violation is **undone** (slice 2), how it plans a revert and says so in the incident issue (slice 3), and what stays open for the part that opens a pull request (slice 4). Slices 2 and 3 shipped together as one minor release, v1.5.0, and slice 4 comes in a later release. Patch, minor and major are as in [releases](releases.md#versioning): a patch is a fix that needs nothing from a repository, a minor release is a new optional feature, a major release is something that a person has to do. Every example below is an output of a throwaway prototype of this page's algorithm, run on the code of v1.4.0 against a scratch repository with two owners and `approvals: 2`; the prototype is not part of the kit, and what could not be tried is marked "(inference)".
+Status: a SPECIFICATION, written on 2026-12-18 as slice 1 of milestone M5. **Slice 2 is built** (the audit learns `undone`: the field `paths`, the list `undone`, the count line, the incident that closes, the key of the log, the filter of `announce-plan`) **and so is slice 3** (the command `revert-plan` and the lines in the body of an incident issue); **both are in the release v1.5.0. Slice 4 is specified (stage A) and is built in no release:** no program, fixture or test of the kit reads that part. The kit knows `undone` from v1.5.0 on (v1.4.0 does not); [the audit](audit.md) and [its effects](audit-effects.md) say what the code of the default branch does. This page says how the audit learns that a violation is **undone** (slice 2), how it plans a revert and says so in the incident issue (slice 3), and what the part that opens a pull request does (slice 4). Slices 2 and 3 shipped together as one minor release, v1.5.0, and slice 4 comes in a later release. Patch, minor and major are as in [releases](releases.md#versioning): a patch is a fix that needs nothing from a repository, a minor release is a new optional feature, a major release is something that a person has to do. Every example below is an output of a throwaway prototype of this page's algorithm, run on the code of v1.4.0 against a scratch repository with two owners and `approvals: 2`; the prototype is not part of the kit, and what could not be tried is marked "(inference)". The examples of slice 4 are outputs of a second prototype ([the part that opens the pull request](#the-part-that-opens-the-pull-request-slice-4)); what only GitHub answers is marked "not tried".
 
 The audit judges every commit since the adoption of the kit against its first parent, every night ([the audit](audit.md#what-it-judges)). So a violation that it found at a commit is found again the next night, **also after a later commit has put the change back**. In v1.4.0 nothing but a note excuses such a violation, and a violation that belongs to no record (a change to a workflow, a program, the pin or the settings) cannot be excused by a note: for it there is no way out at all, although the text of the incident says to revert the commit (tried: an unapproved edit of a workflow, its revert merged with the owners' approval, and `audit: 1 violation` the next run). This page closes that gap in the audit first, and builds the reaction on it.
 
 ## What it is, and what it is not
 
 - **The reaction to a violation is a pull request that a person merges** ([the design](design.md#decisions): the decision of 2026-10-28). No bot writes to the default branch, merges or approves. A revert is one exit among three: the protocol names a revert, an erratum and a note, and none of them is the default.
-- **It is built report mode first.** The audit learns `undone` (slice 2). The plan of a revert is computed, and written into the incident issue as a line for each commit, with no write of any other kind (slice 3). Only then does a program open the pull request (slice 4), and what it needs is open ([open for slice 4](#open-for-slice-4)).
+- **It is built report mode first.** The audit learns `undone` (slice 2). The plan of a revert is computed, and written into the incident issue as a line for each commit, with no write of any other kind (slice 3). Only then does a program open the pull request (slice 4), which [the part that opens the pull request](#the-part-that-opens-the-pull-request-slice-4) specifies.
 - **It undoes a violation and nothing else.** The paths that the violation concerns are put back to their state at the first parent of the violating commit. The other files of the same commit are left alone and listed.
 - **It does not repair in place, and it does not make an erratum or a note.** It offers the pull request, and says why when it cannot.
 - **It does not judge what a record says,** it does not block a merge while a violation is open, and it makes no revert for a violation that is no commit: the tip as it is (`state`) and a rewritten history (`history`).
@@ -26,7 +26,10 @@ The audit judges every commit since the adoption of the kit against its first pa
 | restore set | The paths that a revert of one commit puts back: the paths of all the violations of that commit that still stand. |
 | built commit | One commit on top of the tip that has the restore set as it was at the first parent, and every other path as at the tip. It is made without a work tree, and judged by the check before anything is offered. |
 | revert plan | What `revert-plan` prints: for each commit that has a violation, whether a revert can be made, why not, or that its violations are undone or excused. |
-| revert pull request | A pull request from the built commit to the default branch, which a person merges. Until slice 4 a person makes it by hand ([by hand](#making-a-revert-pull-request-by-hand)). |
+| revert pull request | A pull request from the built commit to the default branch, which a person merges. Slice 4 opens it; until slice 4 is built a person makes it by hand ([by hand](#making-a-revert-pull-request-by-hand)). |
+| revert writer | The workflow `Records revert` and the program `revert.mjs` (slice 4): they open the revert pull requests that the plan offers. |
+| marker | The first line of the body of a revert pull request, `<!-- record-keeper:revert <full id of the commit> -->`: how the writer knows its own pull requests. |
+| the cap | At most 3 revert pull requests open at once. |
 | excused | As in [the audit](audit.md#what-a-note-excuses): a note names the commit. |
 
 ## What `undone` is
@@ -130,13 +133,13 @@ For each commit that has a violation of the kind `commit` or `register`, newest 
 4. **No act of the bar.** A built commit that carries the act `owners` or `amendment` is not offered: `needs-the-bar`.
 5. **Only then:** `offered`.
 
-Slice 4 adds three conditions of its own, which the plan does not know: the number of revert pull requests open, a pull request of the commit that is open already, and that the run was started by the schedule or by hand. A conflict is a case of 2 or 3: **a half-built pull request does not exist.**
+Slice 4 adds three conditions of its own, which the plan does not know: the number of revert pull requests open, a pull request of the commit that is open already, and that the run was started by the schedule or by hand ([the program](#the-run-step-by-step)). A conflict is a case of 2 or 3: **a half-built pull request does not exist.**
 
 **How it is built.** With a temporary index file, `git read-tree <tip>`, one `git update-index -z --index-info` that is given a line for each path (the mode and the object that the first parent has, or the mode `0` and the null object for a path that it has not, which takes it out; the names are read from a stream with a NUL at the end of each, so that no name is ever an argument or is read by a shell), `git write-tree` and `git commit-tree -p <tip>`, with the date of the tip, the identity `github-actions[bot]` and the subject `revert: <12 hex digits of the commit>`: the same input gives the same commit. There is no work tree, no checkout, no hook and no filter, so nothing a pull request holds is run. The command writes loose objects and removes its temporary index file in the repository it is run in, and writes nothing else, neither to the repository on GitHub nor to a branch.
 
 **What it asks of the check.** `check-pr` with the tip as base and the built commit as head, and with no reviews: it returns the problems and the acts. The acts are what the owners must approve when the pull request exists. A change that has `0 problems, 1 act` is offered with that act; a change that has a problem is refused with it.
 
-**A moved tip.** The built commit is on the tip of this run. Another merge makes it a pull request that is not on top of the base (P-09: tried, `[P-09] is not on top of the base`). So the plan is made again on every run, and nothing in it is kept: a stale pull request is rebuilt by slice 4, not repaired.
+**A moved tip.** The built commit is on the tip of this run. Another merge makes it a pull request that is not on top of the base (P-09: tried, `[P-09] is not on top of the base`). So the plan is made again on every run, and nothing in it is kept: a stale pull request is left alone by slice 4 and named in its run, not rebuilt and not repaired ([the program](#the-run-step-by-step)).
 
 ## The revert plan
 
@@ -172,7 +175,7 @@ An **entry** is made for every commit that has a violation of the kind `commit` 
 | `no-path` | `the violation names no path of the commit` | |
 | `cannot-be-built` | `git cannot build it in this repository` | |
 
-Paths in a `text` are written in code spans, with a backtick written `\u{60}`, an `@` written `\u{40}` and the characters that `printable` writes (the kit's own rule for text that GitHub shows), at most ten and then `and N more`. The paths in the fields are the real ones. Slice 4 adds the code `too-many-open`, which `revert-plan` does not know.
+Paths in a `text` are written in code spans, with a backtick written `\u{60}`, an `@` written `\u{40}` and the characters that `printable` writes (the kit's own rule for text that GitHub shows), at most ten and then `and N more`. The paths in the fields are the real ones. The limit of open pull requests is not a reason of the plan: the writer says it in a line of its own ([what it prints](#what-it-prints)).
 
 **Offered** (a merge commit whose pull request added a good file and edited a sealed record; the plan restores the record and leaves the file alone):
 
@@ -325,11 +328,11 @@ With 25 commits or fewer there is no such line and the body is what is described
 
 **Untrusted text.** A path and the detail of a problem can be anything a person committed. They are written as above, so that an `@` in a file name mentions nobody (tried: the existing violation line of an issue for a file named `@someone-please-look.txt` shows the name as it is; the lines of the revert plan do not; how GitHub renders either is not tried here). A commit message is not read. A closing keyword is never written: an issue that a merge could close would close an incident that the audit still reports. A detail that has a closing keyword in it (close, fix or resolve, in any form and any case) is written in a code span, as a path is, where it closes nothing.
 
-**Slice 4** adds a line for a commit that has a revert pull request open (words proposed, decided with slice 4): `A revert pull request is open: #<number>. Merging it undoes this. If the change was meant, close that pull request and add a note to Known deviations instead.`
+**Slice 4 adds no line to the incident issue.** A line for a commit that has a revert pull request open (`A revert pull request is open: #<number>. ...`, the words that the first draft proposed) needs the numbers of the open pull requests as an input of `audit-plan`, which has none; the run of the writer prints the numbers instead ([question (h)](#choices-in-this-draft)).
 
 ## Making a revert pull request by hand
 
-Until slice 4 a person makes the pull request; after it, a person who does not want to wait does. The paths come from `restore` of the plan, and the first parent from `parent`. This was tried in a scratch clone with git 2.50.
+Until slice 4 is built a person makes the pull request; after it, a person who does not want to wait, or whose pull request the writer leaves alone, does. The paths come from `restore` of the plan, and the first parent from `parent`. This was tried in a scratch clone with git 2.50.
 
 ```
 git switch -c revert-<12 hex digits> origin/<the default branch>
@@ -362,22 +365,22 @@ These cases are in the audit of v1.4.0 too. `undone` does not make them worse, a
 
 ## The threat table
 
-The first thirteen rows come from the study that came before this page, with their answers. "Tried" means tried in the trials of this page (the audit and the check of v1.4.0, a prototype of the plan, a scratch repository); "inference" means read from a rule and not run.
+The first thirteen rows come from the study that came before this page, with their answers; rows 2, 4, 5, 8, 10, 11 and 12 are changed for slice 4 ([the part that opens the pull request](#the-part-that-opens-the-pull-request-slice-4)), and rows 21 to 34 are its own. "Tried" means tried in the trials of this page (the audit and the check of v1.4.0, a prototype of the plan, a scratch repository); "inference" means read from a rule and not run.
 
 | # | Attack or failure | Answer | |
 | - | ----------------- | ------ | - |
 | 1 | A violation is crafted so that the revert carries something | The revert only puts back bytes that were in the first parent, content that already passed into the default branch. The chain is the exception: X1 adds the bad file, X2 edits it, a revert of X2 alone restores the bad X1. So the older commit is offered only when the state at the tip is the one it left (step 2 of [when a revert is offered](#when-a-revert-is-offered)), a person reads the diff, and the owners approve the acts. Subjects, file names and details are untrusted text and are not put in a title or a branch name. | tried (the series); inference (the rest) |
-| 2 | A branch name that collides | Slice 4: the name is made only of 12 hex digits of a commit id, the branch is built again from the tip on every run, and an open pull request of that branch that an account outside `owners` opened is reported and left alone. | inference |
+| 2 | A branch name that collides | The name is made only of 12 hex digits of a commit id. The program looks at the exact name before it pushes, and its push is guarded: `--force-with-lease=refs/heads/<name>:` with an **empty** expectation creates the branch when it is absent and is refused when anything is there, so the program never replaces or moves a ref ([question (j)](#choices-in-this-draft)); a branch at another id is left as it is and named; a pull request is the program's own only with the pattern, the marker of the full id, this repository as its head and the default branch as its base ([the program](#the-program-revertmjs); rows 27 and 28). | tried (git, a bare repository); GitHub not tried |
 | 3 | A revert that undoes a legitimate fix | Offered only when nothing changed the paths since (step 2); a later approved change over the same paths is a person's decision. A record that was superseded after the edit has changed its status line, so its path has changed: the plan says `later-change` and offers nothing. | tried (an edit, then a supersession of the record) |
-| 4 | A flood of revert pull requests | Slice 4: one for each commit, a cap on the open ones, schedule and manual runs only. | inference |
-| 5 | The record is excused or superseded after the violation | The plan is made again on every run: an excused violation has the entry `excused` and no line; a supersession is a later change of the paths (row 3). Slice 4 closes its pull request with a comment, as the updater does for one that has nothing left to do. | tried (the note, the supersession); inference (the closing) |
+| 4 | A flood of revert pull requests | One for each commit; at most 3 open, counted from GitHub on every run by branch and marker, whoever opened them; scheduled and manual runs only; one run at a time (row 25). | tried (the cap, the prototype); inference (the events) |
+| 5 | The record is excused or superseded after the violation | The plan is made again on every run: an excused violation has the entry `excused` and no line; a supersession is a later change of the paths (row 3). Slice 4 closes nothing: a pull request whose violation is now excused, or whose paths a later commit changed, is left alone and named in the run, and a person closes it (row 32). | tried (the note, the supersession, the naming); inference (the rest) |
 | 6 | The revert is refused by the check, or is only half useful | The check is run on the built commit before it is offered; with a problem the line is `No revert pull request can be made`. | tried (eight refused classes) |
 | 7 | The audit and a merge race | The built commit is on the tip of the run; another merge makes it stale (P-09). The plan is made again, and with `approval-covers: head` an approval goes with the old head. | tried (P-09) |
-| 8 | A person merges the revert after a note excused the change | The line says first what to do if the change was meant. A merge before the next run reverts what the owners meant to keep; slice 4 closes the pull request on the next run when the violation is excused. | inference |
+| 8 | A person merges the revert after a note excused the change | The line says first what to do if the change was meant. A merge before the next run reverts what the owners meant to keep; slice 4 does not close the pull request when the violation is excused: the next run names it (`is open for <id>, ...: left alone`) and a person closes it. | tried (the line, for a pull request whose paths changed); inference (the excused case) |
 | 9 | Cover-up: someone with a bypass commits the violation and then a commit that undoes it | `undone` reads content and never a message. The commit that undoes is judged like any other: as a direct push it carries its own A-03 and stays a violation, while the violation it undid is undone. | tried |
-| 10 | The token of the updater is stolen | Slice 4 adds one more workflow that holds the secret and no new scope, guarded as `workflow` and `code`; the announcements tell the owners of every change to them. | inference |
-| 11 | Text injection into a pull request body or a title | Slice 4 fences everything that is not computed, as the updater fences release notes, and uses `Refs`, never `Closes`. | inference |
-| 12 | GitHub answers 5xx when the pull request is made | Slice 4 copies the recovery of the updater: look first, ask once more. | inference |
+| 10 | The token of the updater is stolen | Slice 4 adds one more workflow that holds the secret, in one step that runs only when the first step says so, and no new scope; the two files are guarded as `workflow` and `code`, and the announcements tell the owners of every change to them ([the token](#the-token)). | inference; the guard of the first update: tried (it is the old check's, and counts no act for the new files) |
+| 11 | Text injection into a pull request body or a title | The title and the branch are made of 12 hex digits; every text of the repository in the body is in a code span with the backtick and the `@` written as escapes; the body names no issue, no pull request and no closing keyword outside a span ([the body](#the-branch-the-title-and-the-body)). | tried (the words, for a hostile name); GitHub's rendering not tried |
+| 12 | GitHub answers 5xx when the pull request is made | The creation of the pull request does what the updater does: after a 5xx or a lost connection it waits five seconds, looks for the pull request by branch and marker in every state, and asks once more only if there is none. A 4xx is not repeated. | not tried (GitHub's answers) |
 | 13 | A violation changed the owners or the settings | The revert is judged by the owners that the base lists, and a change of the owners needs the bar: `needs-the-bar`, no line to a pull request, an administrator repairs it ([approvals](approvals.md#what-this-does-not-do)). | tried |
 | 14 | A file name that is a pattern (`a[1].txt`) | The plan and the build work on object ids and exact paths; the hand recipe sets `--literal-pathspecs`. Without it a second file was restored. | tried |
 | 15 | A file name with `@` or a backtick | Written in a code span with both escaped. The violation line of v1.4.0 for the same file shows the name as it is. | tried (the text); inference (GitHub's rendering) |
@@ -386,6 +389,20 @@ The first thirteen rows come from the study that came before this page, with the
 | 18 | The audit moves an A-03 to `undone` and `announce-plan` still reads `violations` and `excused` | `announce-plan` stops with a `TypeError` for an act that came with no pull request, and announces an approval that was never given for one that came with too few. Slice 2 reads `undone` there too. | tried (the `TypeError`); inference (the rest) |
 | 19 | A revert pull request is merged, and the same change is made again by an approved pull request | The violating commit stands again (the tip is in its state), and the plan offers the revert again. | tried |
 | 20 | The built commit writes objects into the repository the plan is run in | Loose objects that no ref names, and a temporary index file that is removed: git removes the first on its next collection. Nothing is written on GitHub. | inference (the objects); tried (the index file) |
+| 21 | A file name in a path reaches a branch name, a title or a body | The branch and the title are made of 12 hex digits only. In the body and in the log every path is in a code span, through `printable`, with the backtick and the `@` escaped, and no line of the log begins with it. | tried (16 histories: valid ref names, no file name in any ref; the body for a name with a backtick, a mention and a number); GitHub's rendering not tried |
+| 22 | A hostile commit message | It is not read: the plan reads none, the writer reads none, and the message of the built commit is the fixed `revert: <12 hex digits>`. | tried (the plan, slice 2); inference (the writer) |
+| 23 | The token reaches a step that runs repository code | The secret is in step 4 only; the plan builds with git's plumbing and no hook, filter or checkout; no process but the push has the token; the checkout keeps no credentials; the code is the default branch's, guarded as `code` ([the token](#the-token)). | tried (the token in one process, not in the arguments, the configuration or any file; a hostile local configuration changes no id); not tried (GitHub accepting the header) |
+| 24 | A revert touches the kit's own files or a workflow | The plan offers it with the acts `workflow` or `code`, which the owners approve; `needs-the-bar` for the owners and the protocol is not offered. A revert of a workflow file needs the Workflows permission of the token. | tried (the plan offers a pushed workflow file and a pushed program with their acts; `needs-the-bar`); GitHub's refusal not tried |
+| 25 | Two runs at once, or the cap filled by hand | One run at a time and never cancelled, 15 minutes at most, 50 candidates looked at. **A person with write access can open three pull requests of the shape and fill the cap:** the writer stops until they are closed; the audit and its incidents do not. | tried (the cap); not tried (the group) |
+| 26 | Replay: the same commit twice | An open, a merged or a closed pull request of the marker means no other for that commit; a branch with no pull request gets the pull request only. | tried (the prototype) |
+| 27 | A branch of the pattern that a person made, or another commit with the same 12 digits (a search of about 2^48 hashes) | The exact name is looked at first; another id is skipped and named. The marker holds the full id and is matched on it. The push is guarded by an empty lease, so a branch that a person makes between the look and the push is refused and not replaced. Tried: a plain push is refused for a branch that is not an ancestor of the built commit and **accepted for a branch at the tip**, which replaces it, and that is why the push is not plain; the guarded push is refused in both cases (`stale info`) and the remote is unchanged; the prototype made a branch at the tip between the look and the push, and it stayed as it was. | tried (git; the prototype); the search and GitHub not tried |
+| 28 | A pull request from a fork with the same branch name and marker | Its head is not this repository: it is not counted and not looked at as the program's own. | not tried (GitHub's answers) |
+| 29 | An administrator, or whoever holds the token | They can push the branches and open the pull requests as the program does; the merge needs the ruleset and the owners; the audit finds a bypass. | inference; the limit of [approvals](approvals.md#what-this-does-not-do) |
+| 30 | A token with too few or too many permissions | Contents, Pull requests and Workflows write and no other; it has no Checks permission, so the reads of the evidence use the read token of the workflow and only the writes use the secret. | design; GitHub not tried |
+| 31 | A line of the log starts a workflow command | No line begins with text of the repository, and the program writes no annotation or summary. | tried (the words); GitHub's parser not tried |
+| 32 | Another merge makes the open revert pull requests stale; with a ruleset that wants the branch up to date they cannot merge as they are | They are left alone, named and counted against the cap; a person updates the branch, makes the revert by hand or closes the pull request (then no other is opened). Three of them stop the writer. | tried (the prototype); GitHub not tried |
+| 33 | A person with write access dispatches the workflow from a branch with a changed copy that prints the secret | Nothing in the kit stops it, as for the updater: the token is for one repository, has three permissions and an expiry. | inference |
+| 34 | The tip moves between the plan and a write | The tip is read again before every push; after a move nothing more is written, and the next run plans again. | tried (the prototype) |
 
 ## The slices and the releases
 
@@ -396,7 +413,8 @@ Every release is an update pull request in each repository that uses the kit ([t
 | 1 | This page and [record 0003](decisions/0003-the-reaction-is-a-revert-pull-request-a-person-merges.md), which is accepted. Docs only. | None of its own: the docs are in the release v1.5.0. The record was accepted on 2026-12-20 and sealed, in a pull request of its own. | Nothing. |
 | 2 | The audit learns `undone`: the field `paths`, the list `undone`, the count line, the log key, the plan that closes the incident, the filter of `announce-plan`, and the pages listed under this table. **Starts after** the patch that fixes the words of the incident issue. | In the release v1.5.0, one **minor** release with slice 3 (the audit result gains a field, and no repository has to do anything). | An update pull request: `pin` and `code` (the program `record-keeper.mjs`); a second owner approves where `approvals` is 2. |
 | 3 | The command `revert-plan`, and the lines in the body of an incident issue. No new file in the install set, no setting, no secret, no write other than what the audit writes today. | In the release v1.5.0, the same minor release. | The same update pull request. The first run after the merge updates each open incident issue once (the lines), and closes those whose violations are undone. |
-| 4 | The part that opens the pull request: a workflow, a program, a setting, the guards for the new files, a notice of the setup check. Names and everything in [open for slice 4](#open-for-slice-4). | A later release: **minor** while the setting defaults to the report; a default that opens pull requests would make it a major release, because a person has to choose it (inference from [releases](releases.md#versioning)). | An update pull request with the acts `pin`, `workflow` (the new file) and `code` (two programs), two approvals where `approvals` is 2. Switching a repository to open pull requests is a change of the settings: the act `settings`, two approvals again. |
+| 4 | The part that opens the pull request: the setting `revert`, the workflow `Records revert`, the program `revert.mjs`, the guards of the two files, two findings of the setup check, and the field `built.commit` of the plan. Specified in [the part that opens the pull request](#the-part-that-opens-the-pull-request-slice-4) (stage A); built in stage B. | A later release: a **minor** one, because the setting defaults to `report`; a default that opens pull requests would make it a major release, because a person has to choose it ([releases](releases.md#versioning)). It ships with the hardening patch of the check, the re-run and the audit program. | An update pull request. The check of the repository is the old release, which does not yet list the two new files, so its acts are the `pin` and a `code` act for each existing program that the release changes (`record-keeper.mjs` and `run-audit.mjs` at least), and the owners read the two new files in the diff (tried, [the files](#the-files-and-their-guards)); two approvals where `approvals` is 2. Switching a repository to `pull-request` is a change of the settings: the act `settings`, two approvals again. |
+| 5 | A trial in a sandbox repository of the points that [only a sandbox can show](#what-only-a-sandbox-can-show-slice-5). | None: it decides whether the code of stage B may ship. | Nothing. |
 
 **What slices 2 and 3 have to change besides the kit's code,** so that nobody has to ask:
 
@@ -404,32 +422,430 @@ Every release is an update pull request in each repository that uses the kit ([t
 - **The pages:** [the audit](audit.md), [what the audit does with what it finds](audit-effects.md), [the announcements](announcements.md) and [errata and deviations](errata-and-deviations.md) say that a revert resolves a violation; they will say what is true after slice 2.
 - **A fixture for each row of the table of cases** above, and the cases of the announcement filter, the closing of the incident, the count line and the `undone` key of the log.
 
-## Open for slice 4
+## The part that opens the pull request (slice 4)
 
-None of this is decided. Each point has its options and the recommendation of that study; names are proposed and are decided when slice 4 starts.
+Specified on 2026-12-20 and built in no release. A repository that sets `revert: pull-request` gets a daily workflow that opens the revert pull requests that [the plan](#the-revert-plan) offers, at most three at a time, and never merges, approves or writes to the default branch. With the default, `revert: report`, the workflow runs, says that it does nothing, and does nothing. The nine decisions of the owner (2026-12-20) are the first list of [the choices](#choices-in-this-draft); what this page decided where they were silent is the second list, for the owner to confirm.
 
-**Proposed names.** The workflow `.github/workflows/records-revert.yml`, name and job `Records revert`; the program `revert.mjs` (installed as `.github/record-keeper/revert.mjs`); the setting `revert` with the values `report` and `pull-request`; the branch `record-keeper/revert-<12 hex digits of the commit>`; the title `revert: <12 hex digits>`; the first line of the body `<!-- record-keeper:revert <full id of the commit> -->`. `Records revert` and `Records re-run` ([the re-run](rerun.md)) begin alike and stand next to each other in a list of workflows; whether that is far enough apart is the owners' call.
+**What was tried, and what was not.** The examples below are outputs of a second throwaway prototype of this page's algorithm. It is not part of the kit. It reads the plan with the code of the default branch of the kit (v1.5.0 and the docs since; one line differs in a scratch copy, the id of the built commit that the plan holds, see [what the program reads](#what-the-program-reads)), pushes with git to a bare repository that plays the repository on GitHub, and keeps the pull requests in a list. So **tried** here means: tried with git and with the kit's code. **What GitHub answers is not tried**, and every such statement says so; they are collected in [what only a sandbox can show](#what-only-a-sandbox-can-show-slice-5). The prototype ran with git 2.50.1 and Node.js 26 and is not kept.
 
-| Point | Options | Recommendation |
-| ----- | ------- | -------------- |
-| **Where it runs, and which token** | (a) in the audit job: it holds the token of the workflow, which cannot push a change to a workflow file, and a pull request it opens does not start `Records integrity` (both are in [the updater](updater.md#the-token), not measured here); a secret would sit in the job that reads all of GitHub's answers. (b) a second workflow that holds `RECORD_KEEPER_TOKEN` in two steps, as the updater does, and runs on `schedule` and `workflow_dispatch` only. (c) a branch only, and a person opens the pull request from a link. (d) a GitHub App. | (b). (c) can be a degraded mode later; (d) is the updater's open point too. |
-| **Does it reuse the write path of the updater** | Generalise `updater.mjs`, or write `revert.mjs` with a path of its own. | Its own, narrow: one branch pattern, one pull request for each commit, and a check of the author. The updater pushes `record-keeper/update` and no other branch, and generalising it loosens that guard. Extract a shared module when both are stable. |
-| **A setting, or installed means on** | (a) installed means on, with the secret as the switch. (b) a setting `revert` with `report` and `pull-request`. (c) default off. | (b). The secret is visible to every repository of an organisation, so it cannot say which one wants pull requests; and the report is harmless and needs no secret. A key that an older kit does not know is a problem of the settings (`S-05`), so the key ships with the code that reads it. |
-| **The default of the setting in the first release** | `report`, or `pull-request`. | `report`: a change in how the maintainers of a repository work is theirs to switch on. |
-| **Who the author is** | (a) the account of the token: the pull request counts as one owner's approval; where `approvals` is 1 the owner's merge is the only act. (b) a GitHub App: an owner must approve; more to run and rotate. | (a) for the first release, with the approvals line of the check in the body; the updater has the same open point ([the updater](updater.md#what-an-update-looks-like-to-the-check-and-to-the-owners)). |
-| **Blocking merges while a violation is open** | With M5, as its own later milestone, or never. | Its own later milestone, if wanted: a required check that fails while the audit does would block the revert too, and there has been no violation that a revert could undo. |
-| **The cap** | The number of revert pull requests open at once. | A small number, 3, oldest first; the value is for slice 4. |
-| **The second implementation** | How `reference/` and the fixtures change for `undone` and `revert-plan`. | Named above; nothing is built by this slice. |
+### The setting `revert`
+
+| | |
+| - | - |
+| Key | `revert`, a single value |
+| Values | `report` or `pull-request`, exactly (`Report` and `"report "` are other values). Any other value is S-07, a list or no value is S-06, a second line for the key is S-04, as for the other single settings. |
+| Default | `report`. A repository that does not name the key, and a repository that has no settings file, reads `report`. |
+| Read from | the settings file of the default branch, in the tree of the tip of the run. Never from a pull request, a branch or the event: the workflow has no trigger that carries one. |
+| `report` | The workflow runs and says `revert: report: nothing to do`. It writes nothing, asks GitHub nothing that writes, and gives the secret to no step. |
+| `pull-request` | The program opens the pull requests that the plan offers, as [below](#the-program-revertmjs). |
+| A settings file with a problem | Read as the kit reads it everywhere: a line with a problem keeps its default (`report` for `revert`), and the other lines keep their value. What a problem of the settings does to a revert is the plan's: [step 3 of the conditions](#when-a-revert-is-offered) counts it. |
+
+- **The key ships with the code that reads it.** A kit that does not know `revert` reads the key as S-05, a problem of the settings (`has a key that is not a setting`): the check of a pull request that changes the settings and the audit of the commit that changed them say it. So a repository sets `revert: pull-request` only after the update to the release of this slice is merged. The update does not set it: the settings file is a template, and an update never changes a template ([the updater](updater.md#what-is-managed-and-what-is-a-template)). The template of the settings has the line, commented out, at its default.
+- **Which act changes it.** The act `settings`, met by the ordinary approval of the owners: two approvals where `approvals` is 2, and the owner's own pull request where it is 1. It is not the act `owners` and not the bar of an amendment: the owners do not change. Switching back to `report` is the same act with the same approvals. (An administrator can also disable the workflow in the Actions tab at once; that is no change of a file and the check does not see it: inference.)
+- **What `config` prints.** A ninth line, `revert: report` (the line for each key, in the order of the table of [the settings](settings.md#the-settings), after `approval-covers`).
+- **What the setup check says** is [below](#the-setup-check): nothing for `report`, two findings for `pull-request`.
+
+### The workflow `Records revert`
+
+`.github/workflows/records-revert.yml`, installed from `templates/workflows/records-revert.yml`. Its name and its one job are `Records revert`. `Records revert` and `Records re-run` ([the re-run](rerun.md)) begin alike and stand next to each other in a list of workflows: the owners decided to keep both names.
+
+| | |
+| - | - |
+| Triggers | `schedule` (every day, `23 4 * * *`: away from the audit at 03:17, the updater at 05:41 and the setup check at 07:37) and `workflow_dispatch` with the input `dry-run` (a boolean, off by default). **No other trigger:** never a push, never a pull request. A scheduled run comes hours after its minute ([what was seen](audit-run.md#what-was-verified-on-github)), and `workflow_dispatch` starts the same run at once. |
+| Permissions | `contents: read` for the workflow; the one job adds `pull-requests: read` and `checks: read`, which are what the evidence of the audit needs ([the audit run](audit-run.md)). The writes are made with the secret, never with the token of the workflow. |
+| Concurrency | the group `records-revert`, `cancel-in-progress: false`: one run at a time, and a run that has started is never cancelled, because it may be half way through its writes. |
+| Job | `Records revert`, no `if:` (nothing can skip it unseen), `timeout-minutes: 15`. |
+| Actions | pinned to a commit with the version in a comment, as in the other workflows. |
+
+**The steps, in order.**
+
+| # | Step | Holds | What it does |
+| - | ---- | ----- | ------------ |
+| 1 | checkout | nothing | The default branch (`ref: ${{ github.event.repository.default_branch }}`), **the whole history** (`fetch-depth: 0`: the audit refuses a shallow clone, tried: `record-keeper: the repository is a shallow clone: the audit needs the whole history`, exit 2), and `persist-credentials: false`: no token stays in the configuration of the checkout. |
+| 2 | setup-node | nothing | Node.js 24. |
+| 3 | `plan` (`id: plan`) | `GITHUB_TOKEN` (the read token of the workflow); `DRY_RUN` from the input, through the environment | `node .github/record-keeper/revert.mjs plan --repo "$GITHUB_REPOSITORY"`, with `--dry-run` when `DRY_RUN` is `true`. It reads the setting and, for `pull-request`, the plan and what GitHub holds, prints what it would do, and writes **one fixed word** to `$GITHUB_OUTPUT`: `write=yes` when at least one pull request is to be opened and the run is not a dry run, `write=no` otherwise. It passes on nothing else: no path, no id, no name. |
+| 4 | `open` | `GITHUB_TOKEN` and **`RECORD_KEEPER_TOKEN`** | Only `if: steps.plan.outputs.write == 'yes'`, a condition of the step: the job has none. `node .github/record-keeper/revert.mjs open --repo "$GITHUB_REPOSITORY"`. It reads again, decides again, and writes. |
+
+- **Only step 4 holds the secret.** With `revert: report`, with nothing to open, and with the input `dry-run`, the secret reaches no process: step 4 is skipped. The updater has no first step and passes nothing from one step to the next; this workflow has, so that a run that opens nothing never has the secret in a process that reads the whole history. Step 4 does read the plan again (it cannot trust step 3's output for more than one word, and the objects of step 3 are not kept), so the evidence is read twice on a run that writes.
+- **The inputs reach the shell through the environment only,** as in the other workflows: `DRY_RUN` is the one value from outside.
+- **The kit has no copy of this workflow that it runs itself,** as for the updater: the kit does not open revert pull requests on its own history. A test says there is none.
+- **The text of the file must not name the check.** A pull request that brings the file to a repository is judged by the code that does not list it yet, as a workflow other than the kit's, and P-15 refuses a workflow that names `Records integrity` ([the files of the check](protected-files.md#the-files); tried: a comment that names it gives `[P-15] has a workflow other than the kit's that names the check`). The same holds for the file name and for the program's own text where the workflow shows it.
+
+### The program `revert.mjs`
+
+`revert.mjs` stands at the root of the kit and is installed as `.github/record-keeper/revert.mjs`. It has two commands and no option but these:
+
+```
+node revert.mjs plan --repo <owner/name> [--dry-run]     reads; writes nothing but `write=yes|no` to $GITHUB_OUTPUT when that variable is set
+node revert.mjs open --repo <owner/name> [--dry-run]     reads, and writes; with --dry-run it is `plan`
+```
+
+It reads `GITHUB_TOKEN` (every read), `RECORD_KEEPER_TOKEN` (`open` only, and only for the writes), `GITHUB_EVENT_NAME`, `GITHUB_OUTPUT` and `GITHUB_API_URL` (`https://api.github.com` by default, plain `http` accepted for `localhost` only, as in [the updater](updater.md#the-token)). **The exits:** 0 for a run that did what it was asked, including a run that opened nothing, a report and a moved tip; 1 when a write failed or a commit was refused; 2 when it cannot run (the preconditions, below).
+
+#### What the program reads
+
+- **The default branch, at the moment of the run.** The working tree is the tip of the default branch: the program asks GitHub for the branch and the id of its tip, and stops (exit 2) unless `HEAD` is that id and the tree has no change that is not committed. The branch name is checked before it is used: printable ASCII, a name that git accepts after `refs/heads/`.
+- **The settings of that tip** ([the setting](#the-setting-revert)).
+- **The audit result and the plan, with the code that `audit-plan` calls.** The evidence is the evidence of the nightly audit: for each commit that has an act, its pull request, the reviews and the runs of the check. Stage B exports that reader from `run-audit.mjs` and has `runAudit` call it, so there is one reader and no copy. Then `audit` and `planReverts`, which are what `revert-plan` runs, **for all commits** (`audit-plan` asks `planReverts` for the newest 25 commits of each key; the writer asks for every commit, so no entry is `not-built`). **There is no second plan:** the program never decides from its own idea of what can be reverted, and it reads no incident issue. What it needs from an entry beyond today's document is the id of the commit the plan built and judged: the entry gains `built.commit`, after `acts` (an additive field; tried in a scratch copy of the kit: the id that the plan gets from the build is the id of the commit that the plan then judges with the check). Another way, with no change of the document, is to export `buildRevert` and rebuild: [question (e)](#choices-in-this-draft).
+- **What GitHub holds,** with the read token: `GET /repos/{repo}` for the default branch; for `open`, the account of the token (`GET /user` with the secret: its id and login); the open pull requests of the repository (all pages, at most 50 pages of 100); and for each of the first 50 candidates the exact branch (`GET /repos/{repo}/git/ref/heads/<name>`: found, or 404) and the pull requests of that branch in every state (`GET /repos/{repo}/pulls?state=all&head=<owner>:<name>`). None of these is tried against GitHub.
+- **A revert pull request, as the program knows one,** is a pull request that **all of these** hold: its head is a branch of this repository (`head.repo.full_name` is the repository: a fork is not ours), the branch is `record-keeper/revert-` and 12 lower-case hex digits, its base is the default branch, and **the first line of its body is exactly `<!-- record-keeper:revert <the full id> -->` for a commit whose id starts with those 12 digits.** A title is never read: anyone can write `revert: ...` in one.
+
+#### The run, step by step
+
+1. **It checks where it is.** `open` refuses unless `GITHUB_EVENT_NAME` is `schedule` or `workflow_dispatch`. Both commands refuse (exit 2, `revert: cannot run: <the reason>`) when `--repo` is not `owner/name`, a token is missing or has white space in it, the default branch cannot be read, or the checkout is not the clean tip. Nothing is written before these pass.
+2. **It reads the setting.** `report`: it prints [the two lines](#what-it-prints) and stops, with `write=no`. It computes no plan and asks GitHub nothing but the default branch.
+3. **It reads the plan** (above). The candidates are the entries with the status `offered`, **in plan order, newest first.** No other status gets a pull request. Why newest first, and not oldest first as the first draft of the cap said: a newer commit may have changed the paths of an older one, and the plan offers the older one only once the state at the tip is the state it left ([when a revert is offered](#when-a-revert-is-offered), step 2); the order of the plan is the order in which they can be merged.
+4. **It reads GitHub once** (above), and counts **the revert pull requests that are open,** whoever opened them and whatever their branches hold: the cap is `3` minus that number, and no less than 0.
+5. **It decides each candidate, the first row that applies:**
+
+   | # | What GitHub holds for the commit | What the run does |
+   | - | -------------------------------- | ----------------- |
+   | 1 | a revert pull request of this commit is **open** | nothing: it is left alone, whoever opened it (when the account is not an owner, the line says so). When its branch is not at the commit that the plan builds now (the tip has moved since, or a person changed the branch), the line says so, and the pull request is not repaired (question (c)). |
+   | 2 | one was **merged** | nothing: the violation stands again (an approved change made it again, [row 19](#the-threat-table)), and a second pull request for the same commit is never opened. |
+   | 3 | one was **closed without a merge** | nothing, for good: a person decided, and the program never reopens it and never opens another for that commit (question (b)). |
+   | 4 | none, and the **branch exists at exactly the planned commit** | the pull request only (a run stopped between the push and the request, question (f)). It counts against the cap. |
+   | 5 | none, and the **branch exists at any other id** | nothing, and it is named: the program never replaces or moves a branch (questions (d) and (j)). |
+   | 6 | none, and the cap is used up | nothing: `not opened: 3 revert pull requests are open (the limit)`. |
+   | 7 | none | the branch and the pull request. |
+
+   An open revert pull request of a commit that is **not** a candidate (the plan now says `later-change`, or the violation is undone or excused) is left alone and named; the program closes nothing, comments on nothing and deletes no branch.
+6. **It writes** (`open` without `--dry-run`), the commits of rows 4 and 7 in plan order, and before each:
+   1. it asks GitHub for the tip once more and stops, with exit 0, when it is not the id that the run started from (`the default branch moved while the run was going: nothing more was written`), because the commits that the plan built are on the old tip and the next run plans again (tried: a built commit on a tip that has moved is not on top of the base, P-09, [a moved tip](#when-a-revert-is-offered));
+   2. for row 7 it looks at the exact branch again, and goes on to the next commit when it is there now (the look is what tells the program what to say; it does not make the push safe, the guard of 4 does that);
+   3. **it reads the commit back** and compares it, field by field, with what the plan said: its one parent is the tip; its tree is `built.tree`, the tree that the check judged; the author and the committer are `github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>` at the date of the tip; the message is `revert: <12 hex digits>`; and every path that differs from the tip is a path of the restore set, a path under one, or a file that stood in its way. Any difference: `refused to push: <the reasons>` and **the run stops, with exit 1.** The program does not build a second time and compare two ids: the id is the plan's own, the fields above are all that an id is made of, and git builds the same commit from the same fields, from any clone, under any local configuration (tried: one id from four builds, [the build](#what-was-tried-for-slice-4));
+   4. for row 7: **`git push --force-with-lease=refs/heads/<branch>: <remote> <id>:refs/heads/<branch>`**, with git's configuration pinned as in [the build](#when-a-revert-is-offered) and the token in the environment of this one process (below). **The push is not plain** ([question (j)](#choices-in-this-draft)). The expectation after the colon is **empty**: the push creates the branch when it is absent and is refused when anything is there, at the tip or at any other id, and the remote stays as it was (`! [rejected] ... (stale info)`). So it can only create: it never replaces or moves a ref, although the option is named `force-with-lease`. These are the arguments, no others, and a test checks them. Tried against a bare repository: the push creates exactly that branch at exactly that id, the same push again is `Everything up-to-date`, and it is refused where a plain push replaces the branch (at the tip). **When the push is refused,** the program looks at the exact branch once more. **If it is there now** (a person made it between the look and the push), the line is `<12 digits>: branch <name> appeared: left as it is`, the run goes on with the next commit, and the next run reads rows 4 and 5 for it. **If it is not there,** GitHub refused the write (a token that may not push this commit), and the run stops, as below;
+   5. **`POST /repos/{repo}/pulls`** with `title`, `body`, `head` the branch, `base` the default branch and `maintainer_can_modify: false`; no draft, no label, no assignee, no reviewer. When GitHub answers 5xx, or the connection fails after the request may have gone, the run does what the updater does ([the updater](updater.md#the-pull-request)): waits five seconds, looks for the pull request of the branch with the marker **in every state**, uses it if there is one, and asks once more only if there is none. Any other answer, a 4xx included, is not repeated. This is the one write of the run that is ever repeated.
+   
+   A write that GitHub refuses stops the run with exit 1 (question (i), decided on 2026-12-20): the line of the commit is `the push was refused: <the first 200 characters of git's answer>` (for the creation of the pull request `the pull request was refused: <the first 200 characters of the answer>`), and the commits not yet written are the next run's. The other reading, to skip the commit with a line, go on with the older ones and exit 1 at the end, was considered and not taken.
+7. **It prints and exits** ([below](#what-it-prints)).
+
+**The restart is safe.** A run that is cut at any point leaves the repository in a state that rows 1 to 7 read: before the push there is nothing; after the push and before the request there is a branch at the planned commit, and the next run makes the pull request (row 4; tried: a branch at the planned commit with no pull request got its pull request, and nothing else was pushed); after the request there is a pull request, and the next run leaves it alone. A run that fails to push leaves nothing.
+
+#### What it prints
+
+Every line begins with a fixed word or the 12 digits of a commit, **never with text from the repository**, and the text of the repository that a line holds (a path, a detail) is written through `printable` in a code span with a backtick written `\u{60}` and an `@` written `\u{40}`, at most ten, as in [the plan](#the-revert-plan). So no line begins with `::`, and a path cannot start a workflow command (tried: the words; whether GitHub reads a command in the middle of a line is not tried). The program writes no job summary and no annotation. Each line about a commit is `<12 hex digits>: ` and the words of its row; the words below are the contract of this page. A revert pull request that an account **outside `owners`** opened (the check of the author: the id is the one that GitHub gives for the pull request, the owners are those of the settings, so the first step can say it without the secret) is counted, left alone as every open one is, and said in the line, which is the one of its row and the suffix ` (by account <id>, who is not an owner)`. Not exercised by the prototype: a branch that appeared between the look and the push is `<12 hex digits>: branch <name> appeared: left as it is`; candidates after the first 50 are one line, `and <N> more offered commits are not looked at in this run`.
+
+`report` (the setting that is also what a repository gets that does not name the key):
+
+```
+revert: report (the settings of the default branch at ead0bc620bed)
+revert: report: nothing to do
+```
+
+The same run as a **dry run** (`--dry-run`, or the input of the workflow): the three that would be opened, and the two over the limit. Nothing is written (tried: the remote has no new branch):
+
+```
+revert: pull-request (the settings of the default branch at ead0bc620bed)
+plan: 5 offered, 0 not possible, 0 undone, 0 excused
+open revert pull requests: 0 (the limit is 3)
+ead0bc620bed: would push record-keeper/revert-ead0bc620bed (436ee0ea5e1e) and open a pull request
+38026755a0a2: would push record-keeper/revert-38026755a0a2 (8289ec12ea65) and open a pull request
+5e50ffc03014: would push record-keeper/revert-5e50ffc03014 (028f63b93375) and open a pull request
+11aba48117c0: not opened: 3 revert pull requests are open (the limit)
+d3ce3c3be73e: not opened: 3 revert pull requests are open (the limit)
+dry run: nothing was written
+```
+
+For real: the newest three, and the older two wait for a place:
+
+```
+revert: pull-request (the settings of the default branch at ead0bc620bed)
+plan: 5 offered, 0 not possible, 0 undone, 0 excused
+open revert pull requests: 0 (the limit is 3)
+ead0bc620bed: pushed record-keeper/revert-ead0bc620bed (436ee0ea5e1e) and opened pull request #41
+38026755a0a2: pushed record-keeper/revert-38026755a0a2 (8289ec12ea65) and opened pull request #42
+5e50ffc03014: pushed record-keeper/revert-5e50ffc03014 (028f63b93375) and opened pull request #43
+11aba48117c0: not opened: 3 revert pull requests are open (the limit)
+d3ce3c3be73e: not opened: 3 revert pull requests are open (the limit)
+done: 3 opened
+```
+
+The next day, nothing changed (the run is idempotent: it writes nothing). The same run when #43 was opened by an account outside `owners`:
+
+```
+ead0bc620bed: pull request #41 is open already
+38026755a0a2: pull request #42 is open already
+5e50ffc03014: pull request #43 is open already (by account 4242, who is not an owner)
+11aba48117c0: not opened: 3 revert pull requests are open (the limit)
+d3ce3c3be73e: not opened: 3 revert pull requests are open (the limit)
+done: 0 opened
+```
+
+A person closed #42 without a merge. The next run never opens it again, and **the place it freed goes to the next older commit** (so closing pull requests walks the writer down the list, three at a time):
+
+```
+open revert pull requests: 2 (the limit is 3)
+ead0bc620bed: pull request #41 is open already
+38026755a0a2: pull request #42 was closed without a merge: not opened again
+5e50ffc03014: pull request #43 is open already
+11aba48117c0: pushed record-keeper/revert-11aba48117c0 (8ec32d60f3b9) and opened pull request #44
+d3ce3c3be73e: not opened: 3 revert pull requests are open (the limit)
+done: 1 opened
+```
+
+Then #43 is merged, and its violation stands again (an approved change made it again, [row 19](#the-threat-table)): it is not opened a second time, and the place that the merge freed goes to the next older commit:
+
+```
+open revert pull requests: 2 (the limit is 3)
+ead0bc620bed: pull request #41 is open already
+38026755a0a2: pull request #42 was closed without a merge: not opened again
+5e50ffc03014: pull request #43 was merged and the violation stands again: not opened again
+11aba48117c0: pull request #44 is open already
+d3ce3c3be73e: pushed record-keeper/revert-d3ce3c3be73e (af95672ff5d5) and opened pull request #45
+done: 1 opened
+```
+
+A branch of the pattern that a person made, with other content and no pull request; the run does not touch it (tried: nothing was pushed, the branch was left at its id):
+
+```
+d3ce3c3be73e: branch record-keeper/revert-d3ce3c3be73e exists at 8717a27f505a and has no pull request of this commit; the planned commit is af95672ff5d5: left as it is
+```
+
+A person makes the branch of the pattern, at the tip, **between the look and the push** (the prototype makes it just before the push): the guarded push is refused, the program looks once more, names the branch and goes on with the next commit. The branch is not replaced; the remote holds, after the run, the person's branch at the tip (`e512b9b4f7aa`, the tip of that run) and the two branches that the program made (tried):
+
+```
+5e50ffc03014: branch record-keeper/revert-5e50ffc03014 appeared: left as it is
+11aba48117c0: pushed record-keeper/revert-11aba48117c0 (21216bc1e6c2) and opened pull request #51
+d3ce3c3be73e: pushed record-keeper/revert-d3ce3c3be73e (f5cd9d12448c) and opened pull request #52
+done: 2 opened
+```
+
+```
+record-keeper/revert-11aba48117c0 21216bc1e6c2 revert: 11aba48117c0
+record-keeper/revert-5e50ffc03014 e512b9b4f7aa edit record 6 again
+record-keeper/revert-d3ce3c3be73e f5cd9d12448c revert: d3ce3c3be73e
+```
+
+A push that the remote refuses, and the branch is not there afterwards (the prototype's remote has a hook that declines every push; GitHub's words differ): the run stops at that commit, with exit 1, and writes nothing more. The text after `the push was refused:` is the first 200 characters of git's answer, on one line, through `printable` as every text of the repository or of an answer:
+
+```
+5e50ffc03014: the push was refused: remote: the lab remote declines this push ! [remote rejected] fe58c4cfd614860ff9011de501171677cfd7905e -> record-keeper/revert-5e50ffc03014 (pre-receive hook declined) error: failed to push some refs
+11aba48117c0: not written: the run stopped
+d3ce3c3be73e: not written: the run stopped
+the run stopped at the first write that was refused: nothing more was written (0 opened)
+```
+
+A run that stopped after the push (the branch is at the planned commit and there is no pull request): the next run makes the pull request only:
+
+```
+d3ce3c3be73e: branch record-keeper/revert-d3ce3c3be73e is at the planned commit and has no pull request: opened pull request #46
+```
+
+The commit about to be pushed is not the commit that the plan judged (the prototype changes the id after the plan to make it so): nothing is pushed for it, and the run stops:
+
+```
+ead0bc620bed: refused to push: the commit has not exactly the tip as its parent; the tree is not the tree that the check judged; the identity or the date is not the one of the plan; the message is not the subject of the plan; the commit changes 4 path(s) that are not in the restore set
+38026755a0a2: not written: the run stopped
+5e50ffc03014: not written: the run stopped
+11aba48117c0: not opened: 3 revert pull requests are open (the limit)
+d3ce3c3be73e: not opened: 3 revert pull requests are open (the limit)
+the run stopped at the first commit that was refused: nothing more was written (0 opened)
+```
+
+The default branch moves while the run goes (another merge): what was written stays, the rest waits:
+
+```
+ead0bc620bed: pushed record-keeper/revert-ead0bc620bed (436ee0ea5e1e) and opened pull request #47
+38026755a0a2: not written: the default branch moved
+5e50ffc03014: not written: the default branch moved
+...
+the default branch moved while the run was going: nothing more was written (1 opened); the next run plans again
+```
+
+**Another merge makes every other open revert pull request stale.** Three are open; then a commit that edits a path of one of them is merged. The next run leaves all three alone, and the three count against the cap, so **no older commit gets a pull request until a person has dealt with them** (tried with the prototype; with a ruleset that requires the branch to be up to date, GitHub's own answer for such a pull request is not tried, see [the sandbox](#what-only-a-sandbox-can-show-slice-5)):
+
+```
+open revert pull requests: 3 (the limit is 3)
+5e50ffc03014: pull request #49 is open already; its branch is at d752a49bea68, not at the planned commit fe58c4cfd614: left alone
+11aba48117c0: pull request #50 is open already; its branch is at d23ddd4783cf, not at the planned commit 21216bc1e6c2: left alone
+d3ce3c3be73e: not opened: 3 revert pull requests are open (the limit)
+pull request #48 is open for 38026755a0a2, for which the plan says: later commits changed `docs/decisions/0006-sixth.md`: left alone
+done: 0 opened
+```
+
+A person has three ways out for such a pull request: bring its branch up to date (the button on the pull request; the branch then holds another commit, and the check judges the pull request as any other), make the revert by hand from the plan ([by hand](#making-a-revert-pull-request-by-hand)), or close it, which means that the program never opens another for that commit (row 3). That the program does not renew a stale pull request is decided ([question (c)](#choices-in-this-draft), 2026-12-20): a renew is left for after the sandbox trial.
+
+#### What it writes, and what it never writes
+
+| It writes | Where |
+| --------- | ----- |
+| one branch for each commit, `record-keeper/revert-<12 hex digits>`, with the one built commit on it | the repository on GitHub, by `git push` with an empty lease (step 6.4): it can only create |
+| one pull request for each commit, from that branch to the default branch | the repository on GitHub, by the API |
+| loose git objects (the built commits) and a temporary index file that is removed | the checkout of the runner, as the plan does ([how it is built](#when-a-revert-is-offered)) |
+| `write=yes` or `write=no` | `$GITHUB_OUTPUT`, by `plan` |
+
+**It never writes:** to the default branch; a merge; an approval, a review or a comment; a label, an assignee, a reviewer or a draft; a branch whose name is not of the pattern; a second branch or a second pull request for a commit; the replacement or the move of any ref (the push of step 6.4 uses the option `--force-with-lease` **only with an empty expectation**, which can only create a branch that is not there, and never `--force`), or the deletion of a branch; the close or the reopening of a pull request; an issue; the settings, a ruleset or a secret. It makes no request to any host but the API address. It never prints a token: every line has both tokens taken out before it is written, and of an answer that is an error only the first 200 characters.
+
+#### The branch, the title and the body
+
+- **The branch** is `record-keeper/revert-` and the first 12 hex digits of the id of the commit that is reverted. A name made from the id is a valid ref for every history that was tried (16 histories, among them a file named with spaces and quotes, a glob, a line feed, a colon, a byte order mark, 200 characters; with git 2.50: `git check-ref-format --branch` accepts every one, and **no file name appears in any ref name**); a name made from a path would be refused for a dozen of them and accepted for `.hidden` and `-leading`, so it is never made from a path. A repository that keeps its ids in 64 digits (`--object-format=sha256`) has the same name, made of the first 12 (tried: git makes such a repository).
+- **The title** is `revert: <12 hex digits>`, as is the subject of the commit.
+- **The body**, in this order, with every value from the plan and every text from the repository in a code span as above, at most ten violations and then `and N more`:
+
+  1. the marker, `<!-- record-keeper:revert <the full id of the commit> -->`, and an empty line;
+  2. what the pull request puts back and leaves alone, in the words of the line of the incident issue ([the lines](#the-lines-in-the-incident-issue)): `This pull request puts <paths> back as <it was|they were> at <12 hex digits of the first parent>, the first parent of commit <the full id>.`, and ` It leaves <paths> alone.` when there are such paths; for a commit with no first parent, the words `in the empty tree, which a commit with no first parent is judged against` stand in place of `at <12 hex digits of the first parent>, the first parent of commit <the full id>` (not tried: no case of the prototype has one);
+  3. the violations that stand, one line each: `- [<rule>] <the words of the rule> (<the detail, in a code span>): <the paths of the violation>`;
+  4. the verdict of the check, with its acts, and **the approvals line**: the line `approvals: N of M (...)` that `check-pr` prints for the built commit, with no reviews and with the author set to the id of the account of the token (tried, [below](#what-was-tried-for-slice-4)). When the built commit carries no act the check prints no such line, and the body says that the pull request needs no approval;
+  5. the exits: when every violation that stands has a record file, `If the change was meant, do not merge this pull request: add a note that names the commit to the Known deviations of the record, and close it.`, else `If you do not want this revert, close this pull request.`; then `No other pull request is opened for this commit.`;
+  6. `Made by the Record Keeper revert workflow. It never merges, approves or pushes to the default branch.`
+- **No closing keyword, no `Refs`, no number.** The body names no issue and no pull request: the program does not read the incident issues (the audit closes an incident when the violation is undone), so it has no number to name, and a keyword that closes an issue would close an incident that the audit may still report. A detail that holds a closing keyword is in a code span, as in the incident line.
+- **The size.** A body is cut to 60,000 characters by dropping violation lines from the end and saying `and N more`; it is never cut inside a code span. (GitHub's limit for a pull request body is not tried; the audit's own page says 65,536 for an issue.)
+
+What the prototype wrote for **a stray file whose name has a backtick, a mention and a number** (no act, so no approvals line):
+
+```
+title: revert: ead0bc620bed
+head: record-keeper/revert-ead0bc620bed  base: main  author: alice
+--- body
+<!-- record-keeper:revert ead0bc620bedd42227f31862f01260db7e2bad40 -->
+
+This pull request puts `docs/decisions/\u{40}mention \u{60}x\u{60} #1 [1].txt` back as it was at 38026755a0a2, the first parent of commit ead0bc620bedd42227f31862f01260db7e2bad40.
+
+What the audit of the default branch found at that commit:
+
+- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/\u{40}mention \u{60}x\u{60} #1 [1].txt`
+
+The check accepts this pull request, and it carries no act, so it needs no approval.
+
+If you do not want this revert, close this pull request. No other pull request is opened for this commit.
+
+Made by the Record Keeper revert workflow. It never merges, approves or pushes to the default branch.
+```
+
+For **an unapproved change to a workflow file** (the act `workflow`, two owners, the account of the token is one of them):
+
+```
+<!-- record-keeper:revert 5e50ffc0301477ed075e10bbb65424602e826086 -->
+
+This pull request puts `.github/workflows/records-audit.yml` back as it was at 11aba48117c0, the first parent of commit 5e50ffc0301477ed075e10bbb65424602e826086.
+
+What the audit of the default branch found at that commit:
+
+- [A-03] is an act that was not approved as the protocol asks (`workflow .github/workflows/records-audit.yml: no pull request`): `.github/workflows/records-audit.yml`
+
+The check accepts this pull request, and it carries the act workflow `.github/workflows/records-audit.yml`, which the owners must approve. As the check counts them for this pull request, with alice as its author: `approvals: 1 of 2 (alice/1001: author, bob/1002: none)`
+
+If you do not want this revert, close this pull request. No other pull request is opened for this commit.
+
+Made by the Record Keeper revert workflow. It never merges, approves or pushes to the default branch.
+```
+
+For **an edit of a sealed record** the exits line is the one that names the note: `If the change was meant, do not merge this pull request: add a note that names the commit to the Known deviations of the record, and close it.` The three violation lines are `[P-04]`, `[P-02]` and `[P-06]` with their details in code spans, and the check's verdict is the act `accept` with the same approvals line.
+
+**Who the author is.** The pull request is authored by the account of the token, and it counts as **one owner's approval** when that account is an owner ([the single-owner mode](design.md#single-owner-mode); [the updater](updater.md#what-an-update-looks-like-to-the-check-and-to-the-owners) has the same open point). Tried with the check of the kit: with the author an owner, `approvals: 1 of 1 (alice/1001: author, bob/1002: none)` and `0 problems, 1 act approved`; with the author not an owner, `needs the owners' approval`, `approvals: 0 of 1`, exit 1. So with `approvals: 2` a second owner approves each revert pull request, and with `approvals: 1` the owner's merge is the only act.
+
+#### What it does not do
+
+- **It does not block a merge while a violation is open.** That is not part of this (decision 6 of 2026-12-20, [the choices](#choices-in-this-draft)): a required check that fails while the audit does would block the revert too.
+- **It does not look for a revert that a person made by hand,** or for one made by another tool: it knows its own by the branch and the marker, as the audit reads `undone` from content and never from a message. A hand-made pull request and the program's can both be open for one commit; a person closes one.
+- **It does not close, comment, relabel, reopen or delete,** also not a pull request that has nothing left to do (the updater does close one, with a comment; this program does not: the old table of this page said it would, and it is changed here, [question (c)](#choices-in-this-draft)).
+- **It does not renew a stale pull request** (a new commit on its branch, in place of the old one). A renew was considered, as a guarded replacement of the program's own commit, and is left for after the sandbox trial ([slice 5](#what-only-a-sandbox-can-show-slice-5)), as a possible later minor release; it would be the one push of the program that replaces a ref ([question (c)](#choices-in-this-draft)).
+- **It does not add a line to the incident issue** (`A revert pull request is open: #N`, the line that [the lines](#the-lines-in-the-incident-issue) kept for this slice). That line needs the number of the pull request in the input of `audit-plan`, which has no such input; the run prints the numbers instead. [Question (h)](#choices-in-this-draft).
+- **It does not make a revert that the plan does not offer,** and it does not keep a plan between runs.
+
+### The files and their guards
+
+| File | In the kit | In a repository | Kind in `install.json` | A change to it is |
+| ---- | ---------- | --------------- | ---------------------- | ----------------- |
+| the program | `revert.mjs` | `.github/record-keeper/revert.mjs` | `managed`, after `rerun.mjs` | the act `code` |
+| the workflow | `templates/workflows/records-revert.yml` | `.github/workflows/records-revert.yml` | `managed`, after `records-rerun.yml` | the act `workflow` |
+
+- **The guard lists get the two names.** `WORKFLOW_FILES` gets `.github/workflows/records-revert.yml` (seven workflow files), and the list of programs gets `revert.mjs`, in both places (seven at the root and seven in `.github/record-keeper/`). The pages that count them say seven: [the files of the check](protected-files.md#the-files) (the two tables of files, the rule that says P-15 leaves the six workflow files alone, which becomes the seven), [the install set](install.md#what-the-check-guards) (the guard lists both places), and [the setup check](setup-check.md#the-findings) (`codeowners-uncovered` names one of the six workflow files; the coverage asked of `CODEOWNERS` is eight files and becomes nine). The second implementations (`reference/check_ref.py`, `reference/setup_ref.py`) hold copies of the lists.
+- **No new secret, no new scope:** `requires.secrets` already lists `RECORD_KEEPER_TOKEN`, so nothing in `requires` changes and the release is a minor one ([releases](releases.md#versioning)).
+- **What the check says about a pull request that changes them,** once the release is installed: one act `workflow` for the workflow and one act `code` for the program, met by the ordinary approval of the owners, not by the bar of an amendment, as for the other six. The order of the acts and the rest are as in [the files of the check](protected-files.md#the-acts).
+- **What the check says about the update that brings them,** the first one, is different, and it was tried: the check of the default branch is the old release, which does not list the two names. A pull request that adds the two files alone has `0 problems` and **no act**; the update (the two files, `record-keeper.mjs` and the pin) has `0 problems, 2 acts approved`: the `code` act of `record-keeper.mjs` and the `pin`, and no act for the new files. So the owners approve the update on the acts of the existing programs and by reading the new files in the diff, which the body of the update pull request lists as added files; from the merge on, the new files are guarded. And **the new workflow must not name the check**, because the old code judges it as a workflow other than the kit's: P-15 refused a comment that named it (tried).
+- **The updater needs no change.** The paths fit its rules for a program and a workflow (`.github/record-keeper/<name>.mjs` and `.github/workflows/records-<name>.yml`), and a managed file that is new in a release is added by the update.
+- **The program imports** `./record-keeper.mjs` (the plan, the check, the reader of the settings), `./run-audit.mjs` (the reader of the evidence) and `./updater.mjs` (its `request`, `redact` and `printable`, which are exported), which stand in the same folder.
+
+### The setup check
+
+Two findings, in the style of [the findings](setup-check.md#the-findings), both for a repository whose settings say `pull-request`; **for `report` the setup check says nothing about the revert** (a healthy installation is quiet):
+
+| Code | Severity | When |
+| ---- | -------- | ---- |
+| `revert-secret-not-set` | warning | The settings of the working tree say `revert: pull-request` and the workflow says that `RECORD_KEEPER_TOKEN` is not set (`HAS_RECORD_KEEPER_TOKEN` is `false`), so the program can read and cannot open a pull request. When the workflow does not say (the variable is absent), the check does not guess: it is the notice `not-checked` with the topic `secret`, as for `secret-not-set`. A run for a pull request does not look at the secret (it has none). |
+| `revert-not-installed` | warning | The settings say `revert: pull-request` and `.github/workflows/records-revert.yml` or `.github/record-keeper/revert.mjs` is not a file of the working tree. A file that is there and **differs** from the manifest of the pinned release is `managed-differs`, as for every managed file; so a changed workflow or program warns without a new code. |
+
+The existing `secret-not-set` already says that the updater cannot open pull requests when the secret is missing; it says nothing about the revert, and says it for every repository, so the revert's finding is its own and only for the repositories that switched it on. **What the setup check cannot say:** whether the token has the three permissions, and whether it has expired; the first run says (what a refusal by GitHub does to the run is [question (i)](#choices-in-this-draft)).
+
+### The token
+
+The secret is `RECORD_KEEPER_TOKEN`, the one that [the updater](updater.md#the-token) uses: a fine-grained personal access token for the one repository, with **Contents, Pull requests and Workflows write and no other permission.** Nothing is added: no new secret, no new scope. A revert of a workflow file needs the third permission, as the update does (a push that changes a file under `.github/workflows/` is refused without it: not tried). The token has no Checks permission, so it cannot read the runs that the evidence needs; **the reads are made with the read token of the workflow, and only the writes with the secret:** `GET /user`, `POST /pulls` and the push.
+
+- **The token is given to one git process.** The push runs with `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=http.<the address of the repository>/.extraheader` and `GIT_CONFIG_VALUE_0=Authorization: basic <base64 of x-access-token:<the token>>`, `GIT_TERMINAL_PROMPT=0` and no credential helper. Tried against a local server: the header reached the first request of the push; the token was **not in the command line** of git, **not in the configuration** of the repository after the push, **not in any file** of the `.git` folder; with the key scoped to an address, it was not sent to another port of the machine or to another host; with no header in the environment the server saw none and git did not ask for a password. That GitHub accepts `x-access-token` with a token of this kind for a push is what the checkout action does with the token of a workflow; it is inference here and not tried.
+- **No other process has it.** Not the plan, not the commands of git that build the commit, not the checkout (`persist-credentials: false`): the program takes the variable out of the environment of every process it starts but the push. The token is sent only to the API address; the program follows no redirect with it ([the updater](updater.md#the-token) says the same).
+- **Whoever can run a workflow on a branch can read the secret.** A person with write access can dispatch a copy of the workflow from a branch whose file prints it. No rule of the kit stops that, here or for the updater (inference from how GitHub treats the secrets of a repository: not tried); it is why the token is for one repository with three permissions and an expiry, and an environment with required reviewers would be the lever that closes it (not used).
+
+### What was tried for slice 4
+
+Each row is a trial: git 2.50.1, Node.js 26, the code of the default branch of the kit, a scratch repository (the fixtures of [the trials above](#what-was-tried) for the histories), and a bare repository as the remote. Nothing was run against GitHub.
+
+| Case | What the trial says |
+| ---- | ------------------- |
+| The built commit, from two clones, two runs, a clone with a hostile local configuration (signing on, case-folding on, another encoding, a hooks folder that does not exist, another identity, line-ending conversion) and an XDG user configuration with signing | **one id**, `290fadda8e0b872b664519555bbb3ae44de8ef6e`, and one tree; the same id by hand with `git commit-tree` from the tip, the tree, the subject, the identity of the bot and the date of the tip |
+| The commit's content | one parent (the tip), author and committer `github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> 0 +0000`, message `revert: d03bd00fbf8c`, and `git diff-tree` lists exactly the one path of the restore set |
+| `git push <remote> <id>:refs/heads/record-keeper/revert-<12>` to a bare repository | exit 0, ` * [new branch]`; the branch is at exactly `<id>`; the branch has one commit that the default branch has not; the same push again is `Everything up-to-date` |
+| The same push, the branch exists at a commit that is not an ancestor of the built commit | exit 1, `! [rejected] ... (non-fast-forward)`; the remote is unchanged |
+| The same push, the branch exists **at the tip** (the parent of the built commit) | **exit 0, the branch is replaced** (`d03bd00..290fadd`): a plain push is a fast-forward there. So the push of the program is not this one (the next row), and the program looks at the exact name first (`git ls-remote <remote> refs/heads/<name>` prints the id, or nothing and exit 0) to say what it found |
+| **The push of the program:** `git push --force-with-lease=refs/heads/<name>: <remote> <id>:refs/heads/<name>` (the expectation is empty) | creates the branch when it is absent; no-op (`Everything up-to-date`) when the same id is there; **refused** (exit 1, `! [rejected] ... (stale info)`), the remote unchanged, when the branch is at the tip (where the plain push replaces it) and when it is at a commit that is not an ancestor. The prototype's third run pushed with exactly these arguments, for example `git push --force-with-lease=refs/heads/record-keeper/revert-ead0bc620bed: origin 436ee0ea5e1e061000108c575ca1f4b824ff7f34:refs/heads/record-keeper/revert-ead0bc620bed`, and the two blocks of [what it prints](#what-it-prints) that follow the one for a branch of another content show the refusals; against GitHub it is not tried ([slice 5](#what-only-a-sandbox-can-show-slice-5), row 12) |
+| Ref names | valid for the name made of the id in every history of 16; refused for a name made of a path when it holds `..`, a space, `~`, `^`, `:`, `?`, `*`, `[`, `\`, `@{`, `.lock`, a trailing dot, `//` or a control character |
+| A shallow clone | the plan stops: exit 2, `record-keeper: the repository is a shallow clone: the audit needs the whole history` |
+| The token in the environment of one push | as above |
+| `check-pr` on the built commit with no reviews, the author an owner and not | as above |
+| The check of today on the update that brings the two new files | as above |
+| The algorithm of this page with a bare repository and a list of pull requests, thirteen runs | the lines of [what it prints](#what-it-prints): `report`; dry run; three opened and two over the limit; idempotent next run; closed and merged pull requests not opened again; the freed place going to the next older commit; a branch with other content left alone; a branch at the planned commit given its pull request; a commit that does not match refused and the run stopped; a tip that moved; three stale pull requests filling the limit; a branch made at the tip between the look and the push (the guarded push refused, the branch as it was, the others opened); a remote that refuses the push (the run stopped, nothing more written) |
+
+### What the tests of stage B hold
+
+The brief of stage B writes the code; this is what its tests and its second implementation are, as a list and not as code.
+
+- **A fake GitHub and a bare repository as the remote,** as [the updater's run test](../test/updater-run.test.mjs) has: a local server for the answers (the repository, the default branch, `git/ref`, the pulls in every state and for a head, `user`, the creation of a pull request, and the routes of the evidence of the audit) and a bare repository that the push goes to. A row for every row of the table of step 5 and for each line of [what it prints](#what-it-prints): `report`; a settings file with a problem; nothing offered; dry run (nothing written, `write=no`); the first run (three at most); the second run (nothing written); closed; merged; the branch at another id; the branch at the planned commit; a pull request from a fork with the same branch and marker (not counted, not looked at as ours); a pull request with the marker and another branch, with the branch and another marker, with a forged title only (none counted); the cap counting pull requests of other authors; a moved tip before the first write and between two; a commit that does not match each field of the read-back; a 5xx answer to the creation with the pull request there (used, no second request), with none (asked once more), and a 4xx (not repeated); the push refused by the remote (the run stops, exit 1, the commits not yet written stay unwritten); **a branch made at the tip between the look and the push** (the guarded push is refused, the line says `appeared`, the branch is as it was, the run goes on); **the arguments of the push are exactly `push --force-with-lease=refs/heads/<name>: <remote> <id>:refs/heads/<name>`**, recorded by a wrapper of `git` that the test puts first on the path, for every push of every row; the event `push` and `pull_request` (exit 2, nothing written); `GITHUB_OUTPUT` getting `write=yes` or `write=no` and nothing else; **no output of any run holds either token**, searched in every line and every request body; the token sent only to the fake's address; a redirect not followed.
+- **The hostile histories** of [the fixtures of the plan](../test/fixtures/revert/cases.json) (spaces and quotes, glob characters, a line feed and a tab, a backtick and a mention and a number, non-ASCII and a byte order mark, a name of 200 characters, more than ten paths, a mode, a link, a submodule): the branch is the name of 12 digits and the title the subject, the body has every path in a code span with the two characters escaped, the lines of the run begin with no text of the repository.
+- **The workflow file:** a test in the style of [the re-run's](../test/rerun-workflow.test.mjs): exactly the two triggers; the name and the job; no `if:` on the job; the permissions; the concurrency; the secret in step 4 only and nowhere else in the file; `persist-credentials: false` and `fetch-depth: 0`; no `${{ ... }}` in a `run:` but through the environment; actions pinned to a commit; **no match of `records[ _-]?integrity`** in the file (P-15); the installed copy is the template (the kit has none of its own).
+- **The install set and the guards:** `test/install.test.mjs` (the list of programs, the list of workflows, the order of `files`, the guard cases), `test/change.test.mjs`, `test/approval.test.mjs`, the tests of the setup check and of the settings, and the tests that list the six programs or the six workflows: `rerun.mjs` and `records-rerun.yml` find them (they are in [what stage B changes](#what-stage-b-changes)).
+- **The second implementation:** a Python reference in `reference/` that reads the decisions of a run from the same inputs and prints the same lines. Its name is for stage B to choose; this page suggests `revert_write_ref.py`, with `build_revert_write_cases.py` and fixtures in `test/fixtures/revert-write` (a case for each row above, with the answers of the fake as a file and the lines that must be printed), and a fuzz harness under `reference/fuzz/` that makes plans, GitHub states and hostile names at random and compares the two programs, as the other references have.
+- **Mutations** that the tests must catch, each a one-line change to the program: the cap counted by title, or not counted; the cap counting only the pull requests of the token's account; a closed pull request reopened; a merged one opened again; `--force` added to the push; **a plain push in place of the guarded one** (the test of the branch at the tip, which a plain push replaces, and the test of the arguments catch it); the lease with another expectation than the empty one, or with none (`--force-with-lease` alone); the look before the push dropped; a refused push that does not look again (a branch that appeared stops the run, or a refused write goes on); the read-back dropped, or one of its fields (the parent, the tree, the date, the identity, the paths); the second look at the tip dropped; the branch made from a path; a path outside a code span; the `@` or the backtick not escaped; a closing keyword in the body; a line that begins with the detail; the token in the environment of the plan, or in `.git/config`, or in an output; the token sent to another address; the event not checked; `open` without the setting; `report` writing; step 4 without its condition (a workflow test); the secret in step 3; the first 5xx treated as final, and a 4xx repeated; the plan order reversed (oldest first); the second request made without the look.
+
+### What stage B changes
+
+Not built by this slice. A list for the brief of stage B, to be corrected there:
+
+- `record-keeper.mjs`: the setting (`SETTINGS`, `FORMS` with a form for `report` or `pull-request`, `defaultSettings`, the reader, the output of `config`); `WORKFLOW_FILES` and the list of programs; `planReverts` returns `built.commit`; the exports that the program needs.
+- `revert.mjs` (new); `run-audit.mjs` (exports the reader of the evidence and calls it); `updater.mjs` only if `request` needs an option.
+- `setup-check.mjs`: the two codes in `SEVERITY`, their texts, the topics, the list of workflows that it looks at and that `CODEOWNERS` must cover.
+- `install.json` (two entries); `templates/workflows/records-revert.yml` (new); `templates/settings.yml` (the commented line); `tools/` if the manifest builder lists files by name.
+- The pages: this one, [the settings](settings.md), [the files of the check](protected-files.md), [the install set](install.md), [the setup check](setup-check.md), [the workflow](workflow.md), [the actions policy](actions-policy.md), [approvals](approvals.md) and the README of the repository, wherever they count the workflows or the programs; the `Status:` line of each page that the release changes.
+- The second implementations and their builders: `reference/check_ref.py`, `reference/setup_ref.py`, `reference/config_ref.py` with `build_config_cases.py`, `reference/build_setup_cases.py`, `reference/build_change_cases.py`, `reference/revert_ref.py` with `build_revert_cases.py` (the field `built.commit`), the fuzz harnesses that list the files (`reference/fuzz/`), `reference/README.md`, and the fixtures that pin them (`test/fixtures/config`, `setup`, `change`, `revert`).
+- The hardening patch (the check of a pull request, the re-run and the audit program ask again after a 5xx answer or a connection reset, and wait for the `retry-after` of a 403 or a 429, as the updater does) ships in the same release, by the decision of the owner; `revert.mjs` takes its reads and its waits from the same code, so it is built after that patch is merged.
+
+### What only a sandbox can show (slice 5)
+
+A repository for a trial, with the secret set, two owners and a ruleset that requires `Records integrity`, answers these. Nothing here was run against GitHub; each is a statement of this page that depends on its answer.
+
+| # | What is not tried | Why it matters |
+| - | ----------------- | -------------- |
+| 1 | **Which pull requests start `Records integrity`.** A pull request that the token of a person opens starts it, and one that a workflow opens with its own token does not ([the updater](updater.md#the-token) says so and did not measure it). The writer relies on the first. | If the check did not start, the pull request could not be merged under the ruleset. |
+| 2 | **A push of a commit that changes a workflow file** (a revert of `records-audit.yml`) with the three permissions, and without Workflows. | A token without the third permission would make the run stop at that commit (question (i)). |
+| 3 | **`basic x-access-token:<token>` in `http.<address>/.extraheader`** accepted for a push to GitHub, with a fine-grained token, in the guarded form of step 6.4. | The token handoff of [the token](#the-token). |
+| 4 | **What a ruleset that requires the branch to be up to date says** to a revert pull request that is behind the default branch, and whether the button that updates it leaves the pull request the check can judge. | The stale pull requests above, and the cap that they fill. |
+| 5 | **What `check-pr` says about the revert pull request itself,** made by the writer, with the real author, reviews and head: `0 problems`, the acts and the approvals line that the body quotes. | The body quotes a line that the check will print again. |
+| 6 | **`GET /user` with a fine-grained token,** `GET /repos/{repo}/git/ref/heads/<name>` for a branch that is not there (404, the body), `GET /pulls?state=all&head=<owner>:<name>` (every state, a fork with the same branch name, a pull request whose fork was deleted), and the answer to a second `POST /pulls` for a branch that has a pull request. | Rows 1 to 7 of the step 5, the 5xx recovery, and the filter on `head.repo`. |
+| 7 | **The limit of the body of a pull request** and **how GitHub shows the body:** the marker in the first line, the code spans, `@` and `#` inside them. | The size rule and the rendering of untrusted text. |
+| 8 | **Whether a line of a log that holds `::` in the middle starts a workflow command,** and what `GITHUB_OUTPUT` accepts. | The rule that no line begins with text of the repository is enough or it is not. |
+| 9 | **When the schedule runs and what a manual run from another branch does:** the checkout of `default_branch`, the copy of the workflow of the branch, the secret. | The threat table's row on the dispatch from a branch. |
+| 10 | **A second run at the same time,** with the concurrency group. | The idempotence of the rows. |
+| 11 | **A dismissed approval** on a revert pull request: a ruleset that dismisses stale reviews on a push, and the button that brings the branch up to date. | What an owner's approval is worth after a person updates the branch of a stale revert pull request (`approval-covers` is the kit's side of it, [approvals](approvals.md)). |
+| 12 | **The guarded push against GitHub:** `--force-with-lease=refs/heads/<name>:` creates a branch that is absent and is refused for a branch that is there (at the tip, at another id); what its refusal says; and whether a branch that a person creates in the very second of the push is refused and not replaced. | The push is the one write that must never replace a ref, and the evidence is a bare repository only (git's own check of the lease and the server's check of the old value at the update are not told apart there). |
 
 ## What is not specified here
 
-- The title, body, labels and commit message of the revert pull request, and the text of the line about an open one.
-- The workflow, the program, the setting, the guards of the new files and the notice of the setup check (slice 4).
+- The text of the file `records-revert.yml` and of the program: the steps, the permissions, the lines and the checks are specified, the file is stage B's.
+- The names of the second implementation, its builder, its fixtures and its fuzz harness (suggested only), and the words of the program's error messages beyond the lines listed.
 - How the incident text and the pages are reworded: another patch does it first, and this page does not depend on it.
-- The reference implementations and the fixtures; their shape is named above.
-- What GitHub does with a pull request that the token opens, a push of a workflow file by the token of a workflow, and a dismissed approval on a revert pull request: slice 4 measures them before it relies on them, as [the re-run](rerun.md) did.
+- The reference implementations and the fixtures of slices 2 and 3; their shape is named above.
+- What GitHub answers: the points listed in [what only a sandbox can show](#what-only-a-sandbox-can-show-slice-5), which slice 5 measures before slice 4 is released, as [the re-run](rerun.md) did.
 - Whether the plan is written into the job log: slice 3 may.
-- The words of an incident line when a repository has the setting of slice 4.
+- A line in an incident issue for an open revert pull request ([question (h)](#choices-in-this-draft)).
 
 ## Choices in this draft
 
@@ -455,4 +871,35 @@ Made while writing this page. The owner answered 1, 2, 3 and the count line and 
 6. **The line is written for each commit, after the violations, with the whole id,** and the count line and the run record change only when something is undone (decided 2026-12-18: the count line and the run record, as written).
 7. **The narrower reading of `undone`** for a series of commits on one path, in which the middle one of three can stay stuck, against a reading that asks about the oldest commit of the run.
 8. **`applies-to` of record 0003** names this page and the program: both exist, and both are what the record constrains.
-9. **The reasons are a fixed list of five** (`refused`, `later-change`, `needs-the-bar`, `no-path`, `cannot-be-built`). The reasons that the study proposed, `not caused by one commit` and `conflicts with later changes`, are `no-path` and `later-change` here; `too many are open` is slice 4's.
+9. **The reasons are a fixed list of five** (`refused`, `later-change`, `needs-the-bar`, `no-path`, `cannot-be-built`). The reasons that the study proposed, `not caused by one commit` and `conflicts with later changes`, are `no-path` and `later-change` here; `too many are open` is a line of the run of the writer, not a reason of the plan.
+
+Decided by the owner on 2026-12-20, and stated here as the design of slice 4 (the page [the part that opens the pull request](#the-part-that-opens-the-pull-request-slice-4)):
+
+1. **A second workflow,** `.github/workflows/records-revert.yml`, whose name and one job are `Records revert`. The secret `RECORD_KEEPER_TOKEN` is in the steps that write and nowhere else. Triggers: `schedule` and `workflow_dispatch`; never a push, never a pull request.
+2. **A write path of its own,** the program `revert.mjs` (installed as `.github/record-keeper/revert.mjs`): narrow, one branch pattern, one pull request for each commit, and a check of the author. It does not generalise the updater.
+3. **A setting `revert`** with the values `report` and `pull-request`. The key ships with the code that reads it, because a key that an older kit does not know is S-05.
+4. **The default is `report`.** Switching to `pull-request` is the act `settings`: two approvals where `approvals` is 2.
+5. **The author is the account of the token.** The pull request counts as one owner's approval, and the body carries the approvals line of the check.
+6. **Blocking merges while a violation is open is not part of this.**
+7. **A cap:** at most 3 revert pull requests open at once.
+8. **The names:** the branch `record-keeper/revert-<12 hex digits of the commit>`, the title `revert: <12 hex digits>`, and the first line of the body `<!-- record-keeper:revert <full id of the commit> -->`. `Records revert` and `Records re-run` begin alike and stand next to each other in a list of workflows: both names are kept.
+9. **The release is a later minor one.** The setting defaults to `report`; a default that opens pull requests would be a major release.
+
+Made while writing the specification of slice 4. Each has the default that this page built with, the narrowest that keeps the decisions above. **(c), (i) and (j) were decided by the owner on 2026-12-20,** and are written as decided; **all the others are for the owner to confirm:**
+
+- **(a) The order of the cap.** Plan order, **newest first**; the first draft of the cap said oldest first. An older commit's paths may be changed by a newer one, which the plan offers only after it is undone, so the plan's order is the order in which they can be merged. The alternative, oldest first, would fill the places with commits that cannot be merged yet.
+- **(b) A pull request that a person closed without a merge** is never reopened, and no other is opened for that commit. The person decided. The way back is the revert by hand, from the plan.
+- **(c) Decided by the owner on 2026-12-20: an open revert pull request whose plan or branch has moved on** (a later commit touched its paths, or its branch is behind the tip, or a person changed the branch) is **left alone, named in the run, and counted against the cap.** The program never closes, comments on, rebuilds or force-pushes it: the first draft said that it would close a pull request with a comment when the violation is excused, and rebuild a stale one; both are dropped here, because closing is a write that decides for a person and rebuilding needs a push that replaces. The consequence is in [what it prints](#what-it-prints): after another merge every other open revert pull request is stale, and three stale ones stop the writer until a person acts. A **renew** (a new commit on the branch of a stale pull request, as a guarded replacement of the program's own commit, allowed only when the branch holds exactly the commit that the program made) was considered and is **left for after the sandbox trial** ([slice 5](#what-only-a-sandbox-can-show-slice-5)), as a possible later minor release.
+- **(d) A branch of the pattern** with no open pull request and either no pull request ever or another content than the planned commit is **skipped and named**, never replaced or moved. A plain push would not protect it: it replaces a branch that stands at the tip (tried), so the look at the exact name comes first, to say what was found, and the push is guarded by an empty lease, which is **(j)**.
+- **(e) The pushed commit is the one that was judged.** Its id is the plan's own (`built.commit`, a new field of `revert-plan`, appended after `acts`: a minor change of a released document, with its reference and fixtures), and the program reads the commit back before the push. The alternative is to export `buildRevert`, build a second time and compare ids: it leaves the document as it is and compares two values that the same function made.
+- **(f) A half-way failure** (the branch is pushed and the pull request is not) is found by the next run, which makes the pull request only: row 4 of the table. The creation of a pull request does what the updater's does: after a 5xx or a lost connection it looks, in every state, before it asks once more. Looking in every state and by the marker is what makes the same path safe: a second request for a branch that has a pull request is never made.
+- **(g) A dry run** is the input `dry-run` of `workflow_dispatch`: step 3 prints what would be done and writes `write=no`, so step 4 is skipped and the secret reaches no process. The program has `--dry-run` for both commands.
+- **(h) No line in the incident issue** for an open revert pull request (`A revert pull request is open: #N`, which [the lines](#the-lines-in-the-incident-issue) kept for slice 4). `audit-plan` has no input for the numbers of the pull requests, and the issue is rewritten by the audit and not by the writer. The run prints the numbers.
+- **(i) Decided by the owner on 2026-12-20: a write that GitHub refuses stops the run** (exit 1, the first 200 characters of the answer), as in the updater. A commit that the token can never push (a workflow file, with no Workflows permission) then stops every run at that commit, and no older commit is opened until a person gives the token the permission or makes that revert by hand. The other reading, to skip the commit with a line, go on, and exit 1 at the end, was considered and not taken.
+- **(j) Decided by the owner on 2026-12-20: the push is not plain, it is guarded.** It is `git push --force-with-lease=refs/heads/<name>: <remote> <commit>:refs/heads/<name>`. The expectation after the colon is empty, so the push creates the branch when it is absent and is refused when anything is there (tried: `stale info`, the remote unchanged). The program never replaces or moves an existing ref: the option that is named `force-with-lease` is used only with the empty expectation, so it can only create, and a test checks the exact arguments. The look at the exact name stays and comes first, because it tells the program what to say (a branch at the planned commit gets its pull request; other content is skipped and named); the guard only closes the window between the look and the push, in which a person who makes a branch of the pattern at the tip could otherwise have it replaced by a plain push (tried). Against GitHub it is not tried ([slice 5](#what-only-a-sandbox-can-show-slice-5), row 12).
+- **(k) The kit has no copy of the workflow,** as for the updater, and the guard gets a seventh workflow file: the setup check asks that `CODEOWNERS` covers it, so a repository whose `CODEOWNERS` names the workflow files one by one gets a new warning, `codeowners-uncovered`, after the update. A repository that covers `.github/` or `.github/workflows/` does not.
+- **(l) The setup check's two findings** are `revert-secret-not-set` and `revert-not-installed`; `revert-not-installed` overlaps `managed-differs` for a missing managed file and is kept for its own words (the revert is off in effect, and nothing else is said), and it says nothing for `report`.
+- **(m) The schedule** is `23 4 * * *`.
+- **(n) The first update** is judged by the old check, which does not guard the two new files (tried), so its acts are the `pin` and the `code` acts of the existing programs. Slice 4's row in the table above says so; the first draft said `workflow` and two `code` acts.
+- **(o) The evidence is read twice** on a run that writes (steps 3 and 4), because the secret is kept out of any process that does not need it. The cost is one more set of reads of the pulls, reviews and runs of the commits that have acts.
+- **(p) The numbers:** the cap 3; the first 50 candidates are looked at; at most 50 pages of open pull requests; a body of at most 60,000 characters; five seconds of wait before the look.
