@@ -18,7 +18,7 @@ jobs:
   test:
     name: Test (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25 # the suite takes 5 to 9 minutes and a slow runner must not turn main red
     strategy:
       fail-fast: false
       matrix:
