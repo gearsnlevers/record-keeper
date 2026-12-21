@@ -1,6 +1,6 @@
 # Record Keeper: design
 
-Status: the design as it was decided (written 2026-10-28, revised 2026-10-29 after a threat review). The kit is released (as of v1.5.0): layers 1 to 4 below are built, and the pages that follow this one say what the released kit does. The reaction, the compactor and the shared records are later and not built. Decision [0002](decisions/0002-an-approval-can-follow-the-change-when-a-repository-chooses-it.md) is the protocol (it replaces decision 0001 in full); this page is how the kit enforces it.
+Status: the design as it was decided (written 2026-10-28, revised 2026-10-29 after a threat review). The kit is released (as of v1.5.0): layers 1 to 4 below are built, and the pages that follow this one say what the released kit does. The reaction is built as far as its report (the audit says that a violation is undone, and an incident issue says whether a revert pull request can be made: v1.5.0); the part that opens the pull request, the compactor and the shared records are later and not built. Decision [0002](decisions/0002-an-approval-can-follow-the-change-when-a-repository-chooses-it.md) is the protocol (it replaces decision 0001 in full); this page is how the kit enforces it.
 
 ## Why
 
