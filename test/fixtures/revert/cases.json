@@ -108,7 +108,8 @@
          "kind": "accept",
          "path": "docs/decisions/0002-second.md"
         }
-       ]
+       ],
+       "commit": "290fadda8e0b872b664519555bbb3ae44de8ef6e"
       }
      }
     ],
@@ -211,7 +212,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "482f095d0c1655bf0dd743bf5f294b8e69a95459"
       },
       "reason": {
        "code": "refused",
@@ -348,7 +350,8 @@
          "kind": "accept",
          "path": "docs/decisions/0002-second.md"
         }
-       ]
+       ],
+       "commit": "cba6d025133db9b789c1c74fa7d22df5f8d3bf50"
       }
      }
     ],
@@ -494,7 +497,8 @@
          "kind": "accept",
          "path": "docs/decisions/0002-second.md"
         }
-       ]
+       ],
+       "commit": "077fb794f4c38e9c9decbbd5e19d1cc2a8c1e890"
       },
       "reason": {
        "code": "refused",
@@ -632,7 +636,8 @@
       "built": {
        "tree": "cf18768c4f846bf137e2f5e22f7e470b7f3bd7ee",
        "problems": 2,
-       "acts": []
+       "acts": [],
+       "commit": "1f851dbe1a7e09b807fa63dd8e2f525360de5302"
       },
       "reason": {
        "code": "refused",
@@ -766,7 +771,8 @@
       "built": {
        "tree": "795662c238d67876db961a555bf6fcde490a6001",
        "problems": 2,
-       "acts": []
+       "acts": [],
+       "commit": "3a2a0aa9b1bfac66d2c9b01510525c119e7756a7"
       },
       "reason": {
        "code": "refused",
@@ -905,7 +911,8 @@
       "built": {
        "tree": "c75ce8576fed3c013343b7386c4f68fef01314f8",
        "problems": 3,
-       "acts": []
+       "acts": [],
+       "commit": "ce7de85b6d923cec3eab5b34f7a82f7c36812278"
       },
       "reason": {
        "code": "refused",
@@ -1041,7 +1048,8 @@
          "kind": "erratum",
          "path": "docs/decisions/0002-second.md"
         }
-       ]
+       ],
+       "commit": "ab887d5e195566b8ccece96c264899e3f7900783"
       },
       "reason": {
        "code": "refused",
@@ -1165,7 +1173,8 @@
       "built": {
        "tree": "9a1f06e8db0102a030aab227f69c4aee6e5f57a0",
        "problems": 2,
-       "acts": []
+       "acts": [],
+       "commit": "3b6a5076100196ae5184a3be53569351807a9e3f"
       },
       "reason": {
        "code": "refused",
@@ -1283,7 +1292,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "cb0f0462a890c555a2b7bf18d8313473ca950246"
       }
      }
     ],
@@ -1386,7 +1396,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "d252853d1de8a06b2691644cdabbd031b4a4bcff"
       }
      }
     ],
@@ -1488,7 +1499,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "946cd91e36fcd134e7de169d963a0f0a77ddc2b6"
       }
      }
     ],
@@ -1590,7 +1602,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "0f9ebad6ceaf5c0118a47611b8ab1a12e104956d"
       }
      }
     ],
@@ -1692,7 +1705,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "20d20ca4f8ebd0e01fd3a700b5a668a5e91102c6"
       }
      }
     ],
@@ -1794,7 +1808,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "7f9af45733414f6cabaa35e98b59e6b07784e242"
       },
       "reason": {
        "code": "refused",
@@ -1935,7 +1950,8 @@
          "kind": "workflow",
          "path": ".github/workflows/records-integrity.yml"
         }
-       ]
+       ],
+       "commit": "8145258365e246d7752e803ca58e8915a817e52e"
       }
      }
     ],
@@ -2065,7 +2081,8 @@
          "kind": "code",
          "path": ".github/record-keeper/updater.mjs"
         }
-       ]
+       ],
+       "commit": "5b695bfa5d50cf5581f1bc6dbd31bed65b038d2a"
       }
      }
     ],
@@ -2179,7 +2196,8 @@
          "kind": "pin",
          "path": ".github/record-keeper.yml"
         }
-       ]
+       ],
+       "commit": "926c6b7aa55bbcee46999543bea15e244fb13a95"
       }
      }
     ],
@@ -2293,7 +2311,8 @@
          "kind": "settings",
          "path": ".github/record-keeper/settings.yml"
         }
-       ]
+       ],
+       "commit": "3b8d492f0f1d31c2e5a9960bb584ea5bb776f024"
       }
      }
     ],
@@ -2417,7 +2436,8 @@
          "kind": "settings",
          "path": ".github/record-keeper/settings.yml"
         }
-       ]
+       ],
+       "commit": "c4173f18c1675dae2fe7ea776e508b06977c05f9"
       }
      }
     ],
@@ -2546,7 +2566,8 @@
          "kind": "owners",
          "path": ".github/record-keeper/settings.yml"
         }
-       ]
+       ],
+       "commit": "ac986cfc33a70a85385f1e29062522e83806e10e"
       },
       "reason": {
        "code": "needs-the-bar",
@@ -2686,7 +2707,8 @@
          "kind": "instructions",
          "path": ".claude/skills/record-a-decision/SKILL.md"
         }
-       ]
+       ],
+       "commit": "40359aecd23e07671675b6e1d0e914ba4c77b631"
       }
      }
     ],
@@ -2835,7 +2857,8 @@
          "kind": "code",
          "path": ".github/record-keeper/updater.mjs"
         }
-       ]
+       ],
+       "commit": "2cc9218ed4a43e27edb24ac6fdec769e82a3ef7d"
       }
      }
     ],
@@ -2978,7 +3001,8 @@
          "kind": "pin",
          "path": ".github/record-keeper.yml"
         }
-       ]
+       ],
+       "commit": "9bba14d0be0a0bedeaf5148481a1a8cb19aaddd1"
       }
      }
     ],
@@ -3128,7 +3152,8 @@
          "kind": "workflow",
          "path": ".github/workflows/records-integrity.yml"
         }
-       ]
+       ],
+       "commit": "ece3e9a287902a21337c8a4ba5d712bd4a4602e8"
       }
      },
      {
@@ -3294,7 +3319,8 @@
          "kind": "accept",
          "path": "docs/decisions/0002-second.md"
         }
-       ]
+       ],
+       "commit": "10adc37606b031a414c6315d24aad27554f3bf9a"
       }
      }
     ],
@@ -3427,7 +3453,8 @@
          "kind": "accept",
          "path": "docs/decisions/0002-second.md"
         }
-       ]
+       ],
+       "commit": "28117169d9f2b67f29b9bdda6b5cc7d88b38fd44"
       }
      }
     ],
@@ -3676,7 +3703,8 @@
       "built": {
        "tree": "e5605972b544b56951a3ababf85647ca4e070a8a",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "011cb1cf16a8250148fbee9281e62fcdb5959ef4"
       }
      }
     ],
@@ -4170,7 +4198,8 @@
       "built": {
        "tree": "758a8f898500f881ec6b9b893da5dea5f9913e58",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "77b78d5df8ca484b172059b1dec45d8014ffaa76"
       },
       "reason": {
        "code": "refused",
@@ -4387,7 +4416,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "32573fc2b8c132c136878c6b56d58c9d6df95602"
       },
       "reason": {
        "code": "refused",
@@ -4564,7 +4594,8 @@
          "kind": "workflow",
          "path": ".github/workflows/records-integrity.yml"
         }
-       ]
+       ],
+       "commit": "4398f541dcc6596c3a25f04c75b6bb8c2c565452"
       }
      },
      {
@@ -4612,7 +4643,8 @@
          "kind": "workflow",
          "path": ".github/workflows/records-integrity.yml"
         }
-       ]
+       ],
+       "commit": "393b1103c85b13efde12f834afb9aa69fe87672b"
       }
      }
     ],
@@ -4764,7 +4796,8 @@
          "kind": "code",
          "path": ".github/record-keeper/updater.mjs"
         }
-       ]
+       ],
+       "commit": "1e5a92ab113efd0a31b139c1a2b0cffa4457a6ec"
       }
      },
      {
@@ -4920,7 +4953,8 @@
          "kind": "accept",
          "path": "docs/decisions/0002-second.md"
         }
-       ]
+       ],
+       "commit": "2532dd6a2de9420dc31d24ff35388912bdba6548"
       }
      }
     ],
@@ -5068,7 +5102,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "deadd5a4ac949acc6e9b873222e406da9c693ae1"
       }
      }
     ],
@@ -5215,7 +5250,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "37c8e0396380645d8cf58cbeda692fefe4c8846c"
       }
      }
     ],
@@ -5347,7 +5383,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "9415e63d43225b4d8c74ef595cdd4709db5b50b6"
       }
      }
     ],
@@ -5479,7 +5516,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "40328b9af5e4a48b12b89476e278033ea27e9e0d"
       }
      }
     ],
@@ -5626,7 +5664,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "771d5bd00443f7f24e326d54f0898bd4e4017666"
       }
      }
     ],
@@ -5803,7 +5842,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "879a7d8bc7e0f40139d593513aa53cc397deacaa"
       }
      }
     ],
@@ -5905,7 +5945,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "8f4a542db837a67b267eb8dc14ed0a06f2761280"
       }
      }
     ],
@@ -6037,7 +6078,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "8eb00d7669242daaf2db4d72e98a9a6add826a7d"
       }
      }
     ],
@@ -6319,7 +6361,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "662e6f9c90b9008e776c38d4f9fd02853426e7ae"
       }
      }
     ],
@@ -6556,7 +6599,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "a40b84c217b05183b42c4b6f7253d013e63ace9a"
       }
      }
     ],
@@ -6808,7 +6852,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "b01733336c967d684b7c5b14110980df3c248106"
       }
      }
     ],
@@ -6910,7 +6955,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "2ee8daaceb5b4bd304dc1f9d0ebb9df362e8dbaf"
       }
      }
     ],
@@ -7011,7 +7057,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "bbf03fc80f9fd947290b25315e1cb758321f07b4"
       }
      }
     ],
@@ -7124,7 +7171,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "40e9af97d8c049f79aab3a3f1d9e99ad54a172a8"
       }
      }
     ],
@@ -7231,7 +7279,8 @@
       "built": {
        "tree": "f9c86c45e5d6a604f590c5535bd8aaa93dee9a2b",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "120e59f08d68a70f2bbb014886bb21a203002c56"
       },
       "reason": {
        "code": "refused",
@@ -7348,7 +7397,8 @@
       "built": {
        "tree": "acb11f1be8a0dfef71017b3cfd26494e0659025f",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "eb8cb8bdc9b4eab0bac1be72a8a8ab38ab252303"
       },
       "reason": {
        "code": "refused",
@@ -7474,7 +7524,8 @@
       "built": {
        "tree": "f9c86c45e5d6a604f590c5535bd8aaa93dee9a2b",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "233a399e867df12c39d7d14cdd9f7b7c07e3715b"
       },
       "reason": {
        "code": "refused",
@@ -7629,7 +7680,8 @@
       "built": {
        "tree": "acb11f1be8a0dfef71017b3cfd26494e0659025f",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "ff76953bd7976bfe8ce4fe4b8b7e1617273f352f"
       },
       "reason": {
        "code": "refused",
@@ -7787,7 +7839,8 @@
          "kind": "workflow",
          "path": ".github/workflows/records-integrity.yml"
         }
-       ]
+       ],
+       "commit": "bd300e901be2a5b0f523554febfae0d1333ba464"
       }
      }
     ],
@@ -7917,7 +7970,8 @@
          "kind": "workflow",
          "path": ".github/workflows/records-integrity.yml"
         }
-       ]
+       ],
+       "commit": "c01163329c077ffd28ed5c620bf422fa2c5efa1a"
       }
      }
     ],
@@ -8066,7 +8120,8 @@
          "kind": "workflow",
          "path": ".github/workflows/records-integrity.yml"
         }
-       ]
+       ],
+       "commit": "5545ff2d6c2dc3ce7ebbb91454e04de5d3797d12"
       }
      },
      {
@@ -8209,7 +8264,8 @@
       "built": {
        "tree": "61537a2b301dfddb4574b1d43bf1e5d41365f0b0",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "cf6f4135bb4b75f56179f416d779aecab0933a22"
       },
       "reason": {
        "code": "refused",
@@ -8351,7 +8407,8 @@
       "built": {
        "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "e945332f8f5ea887b11461f611fb581f6a2a397f"
       }
      }
     ],
@@ -8467,7 +8524,8 @@
       "built": {
        "tree": "9834554941083edf1457e77dd64287d856292f20",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "a58fe4359fe8061bf1676f7dfcad9558e25cb9f8"
       }
      }
     ],
@@ -8548,7 +8606,8 @@
       "built": {
        "tree": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "89632b1bbfc66799242b0ca0fb4d919f92370996"
       },
       "reason": {
        "code": "refused",
@@ -8677,7 +8736,8 @@
       "built": {
        "tree": "e3bd72b33028b73b2b506759daa21a68eff55b60",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "6a32b0b9926819e3dc76242bed7f145984c1a94e"
       }
      }
     ],
@@ -8790,7 +8850,8 @@
       "built": {
        "tree": "c71faeaa17840db53e894853fed89b4bafb8fe6b",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "2a7a3dc403ac725ebd056a2c41f2847c47c9179a"
       },
       "reason": {
        "code": "refused",
@@ -8913,7 +8974,8 @@
       "built": {
        "tree": "0d7415ffa467a9f9e2a2915a197a4593afe113a5",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "85c27618b76c90d6e5796f94d0e71d6bfef5baa0"
       },
       "reason": {
        "code": "refused",
@@ -9036,7 +9098,8 @@
       "built": {
        "tree": "65a2ed0c9adc134c0a84f7ee7dd73cd679be4e87",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "6fd9d05adb9d57bee5335a612f14c12d76187a6c"
       },
       "reason": {
        "code": "refused",
@@ -9159,7 +9222,8 @@
       "built": {
        "tree": "989a4e906561e52720442ed15004d87a48a6da49",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "d42c138b3eee1ef18bbef7081aea737cdc65d0c1"
       },
       "reason": {
        "code": "refused",
@@ -9282,7 +9346,8 @@
       "built": {
        "tree": "d5b39ea521db6f4b1a329c6a2ef1f9f7a2d7bf00",
        "problems": 1,
-       "acts": []
+       "acts": [],
+       "commit": "19342dfe53dfe8b7c45b5f5d9e8b146d0d6ee412"
       },
       "reason": {
        "code": "refused",
@@ -9707,7 +9772,8 @@
       "built": {
        "tree": "e23ba9894d327c2d1a7228e4acfbb219415174ab",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "21d4efee5ef97c5a05c4cee7a4063e41ab56a8d7"
       }
      },
      {
@@ -9733,7 +9799,8 @@
       "built": {
        "tree": "b9cea015ffdab54840114132509be00c05511a2c",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "e2312d728c44fa515c1753dd4eb5dde6484f2932"
       }
      },
      {
@@ -9759,7 +9826,8 @@
       "built": {
        "tree": "bfa5dc41210da704cb7a2bf2f97a6e6cee1584ef",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "418b5a350114fb85593e0c8b938656afeab62b5d"
       }
      },
      {
@@ -9785,7 +9853,8 @@
       "built": {
        "tree": "cdbc3a02e56821c2ea2890f5794712e5214abe54",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "5f5437a07163752985b64f5d2c6753a325f979b1"
       }
      },
      {
@@ -9811,7 +9880,8 @@
       "built": {
        "tree": "bd9ac18f8405ba94f9181d491243169858ad26a7",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "13db8e9e5949cfac25616bf23e9b5e24b5591ba9"
       }
      },
      {
@@ -9837,7 +9907,8 @@
       "built": {
        "tree": "98a66d99b4b2e253bff0d9edfc884323d202fb0b",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "2b3e6b41f7ed01acbb80331b7ed7502e850370f6"
       }
      },
      {
@@ -9863,7 +9934,8 @@
       "built": {
        "tree": "c90f287c444fe6b4ecc06d57aa202ecb97d19ecc",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "2215e2005c8ec880cfa2b29d52fad6036bdc471a"
       }
      },
      {
@@ -9889,7 +9961,8 @@
       "built": {
        "tree": "5369b9bcdd88c7946b338875fbccac82dde10a36",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "cda238eaa09583efcb7f8c4ef4227088940e9d66"
       }
      },
      {
@@ -9915,7 +9988,8 @@
       "built": {
        "tree": "24d5003e0cb36933c51b9417cd78c78cae8a2f90",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "207bcbe3f656f619d08215a111651e39d06e7a36"
       }
      },
      {
@@ -9941,7 +10015,8 @@
       "built": {
        "tree": "1842df3013bb2d3dd51570f39ba6ad21fa45e00b",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "6d01b8439e3fad2449b0e630b2c2f0de7b34e374"
       }
      },
      {
@@ -9967,7 +10042,8 @@
       "built": {
        "tree": "2505dafba0a5037a5c09dd3ad145470a64cade3f",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "346a97785bb7642db125157df58b61bed8def76e"
       }
      },
      {
@@ -9993,7 +10069,8 @@
       "built": {
        "tree": "1c2f37f5f0c8271506638664d5879fcdb021aff3",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "63aa1a586d6f32faaf7437b62ceb2ddcdc2b99f2"
       }
      },
      {
@@ -10019,7 +10096,8 @@
       "built": {
        "tree": "1cdf48664467bf2c239c6c661d092dbdce6b10ba",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "9fd6f506aeb60863ab37eea2a5011333325b86b0"
       }
      },
      {
@@ -10045,7 +10123,8 @@
       "built": {
        "tree": "2db0453fcfe8ebf851e4c21b21910b7b5a4274eb",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "1637965b215dcad7fbc22e3e7f8c4598f0160eef"
       }
      },
      {
@@ -10071,7 +10150,8 @@
       "built": {
        "tree": "9beb7891124bf77366635cf37bb80bff779ed0fb",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "9558c819aafebf480c0281a25f38922df4ed5b6e"
       }
      },
      {
@@ -10097,7 +10177,8 @@
       "built": {
        "tree": "5b00d182bfccae842b23eca207cea0767b22da95",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "e0b28e2410265d0ee939817cd94b084db2c9f6e8"
       }
      },
      {
@@ -10123,7 +10204,8 @@
       "built": {
        "tree": "b059c8b7f71eba660a6956604195e117aa6c4c26",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "40ce7f46e39c2073baf26b356b07e987d0339a5d"
       }
      },
      {
@@ -10149,7 +10231,8 @@
       "built": {
        "tree": "4a3fc8d7d6c8a69d9c4b138959505f0960d0b215",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "7cf6e12efdc03847abc3ac1259e871747ff0aa41"
       }
      },
      {
@@ -10175,7 +10258,8 @@
       "built": {
        "tree": "97a2d56e4c7476f611f18934de90045e2c87fe88",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "e228e7fb15fd615c32c764562e74214b8be4cbc5"
       }
      },
      {
@@ -10201,7 +10285,8 @@
       "built": {
        "tree": "fc4800326493dece0606211c26b0b919b42e5dce",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "1d42e9cb83beeb45bd12360109a4815619a3b910"
       }
      },
      {
@@ -10227,7 +10312,8 @@
       "built": {
        "tree": "de749da384f2b5e796e996d03eaadc0efea00118",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "c7feab351aacd847b41b96dbb1af03044634c397"
       }
      },
      {
@@ -10253,7 +10339,8 @@
       "built": {
        "tree": "d5fc40f856a46c7d4c1fb01d7e07c1745a95a134",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "4f3571d635e0c3b7e3e766dd4c2fd21e901ab31a"
       }
      },
      {
@@ -10279,7 +10366,8 @@
       "built": {
        "tree": "28a67cbb55087d74902edd5ae5c85b8203199d20",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "27fb7eb8a7750fddef1ad488b519877210e66154"
       }
      },
      {
@@ -10305,7 +10393,8 @@
       "built": {
        "tree": "75bccf873ee79575892fd092d80d84cfb12689e8",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "f1824d52d32e2ba8c3031381bbdc479a17408806"
       }
      },
      {
@@ -10331,7 +10420,8 @@
       "built": {
        "tree": "0155f4437885c4bde7e9a492355592c7d349f7de",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "693ef5f1fa52bcb91a3a62d25f177625e54d00d3"
       }
      }
     ],
@@ -10758,7 +10848,8 @@
       "built": {
        "tree": "b03a04a9b16de1222a2a87456f2dcc4f2194e610",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "3b27c8fa9fb510757ed8d5e263aa2ba30a53cc5c"
       }
      },
      {
@@ -10784,7 +10875,8 @@
       "built": {
        "tree": "47ff2b75d70ca30a9b3e569ca4dc9db8252764eb",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "102309bd1e12320966d8334ee343689c46cca5d0"
       }
      },
      {
@@ -10810,7 +10902,8 @@
       "built": {
        "tree": "cdeda60d37628293bcb825d67e8180a68fbbbac6",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "3a824a32189889ee3fd37c91a4ce2d8eb75b2eb4"
       }
      },
      {
@@ -10836,7 +10929,8 @@
       "built": {
        "tree": "a641446a7c53e42b13c16ea1577042e4ba924fc6",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "eb196dd1b7a9d2bd461b94fc381a4ace0ef84c98"
       }
      },
      {
@@ -10862,7 +10956,8 @@
       "built": {
        "tree": "bba68b796b02e1314c706aa8057ca89c786812a1",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "fe069ac60b2bee397840a7398cba93d58574df43"
       }
      },
      {
@@ -10888,7 +10983,8 @@
       "built": {
        "tree": "8bd6f3dbaa9160ad44e81a2cc93a170dcc5b80ce",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "39fa734b498de33200300d9a2cd59cc8ba868460"
       }
      },
      {
@@ -10914,7 +11010,8 @@
       "built": {
        "tree": "72a34ace74e61ff759c1e3370ff28837bc79807b",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "186f64cbcbdfb4055c46c1d6cf1b3adc6eb6843f"
       }
      },
      {
@@ -10940,7 +11037,8 @@
       "built": {
        "tree": "7920e9e238f7c85ec23de9fcd784b873ea3df6af",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "52293d754ef4666ca97e14de7556f4552c6dd81d"
       }
      },
      {
@@ -10966,7 +11064,8 @@
       "built": {
        "tree": "94f4a36be213b1830cdb3b9d165bf174cb8e82f2",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "bac448a0daf99a6c67ccf956deabc4af1a4dd444"
       }
      },
      {
@@ -10992,7 +11091,8 @@
       "built": {
        "tree": "860736349341ce38cb0a92655759f9b5abc9701f",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "594f89fae8cb076e78ed79dacd054361341b9290"
       }
      },
      {
@@ -11018,7 +11118,8 @@
       "built": {
        "tree": "ccf963b2dbb16d377194b9ea66c817d4a561d33e",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "fbf67d9357bcad0c8ffe0f6da24efa41902fcc3f"
       }
      },
      {
@@ -11044,7 +11145,8 @@
       "built": {
        "tree": "2b44f7e3463fc56f0baf80f15c5e655dde0ddd58",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "316516324602d0d0d463ae666da03d2e3daefa7f"
       }
      },
      {
@@ -11070,7 +11172,8 @@
       "built": {
        "tree": "a33ba55677f1ebed0296dd3a05564b4c8c949765",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "60479f190e318528e28942ec3f73c4ab86ded8db"
       }
      },
      {
@@ -11096,7 +11199,8 @@
       "built": {
        "tree": "dbe70b9ee3996912534f6c3e166ab88515738dd5",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "08148fabdda0976f536c0ca83e84cb684796d680"
       }
      },
      {
@@ -11122,7 +11226,8 @@
       "built": {
        "tree": "3b6c8bb898448068e1c6e34eab70f79b9405a2a5",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "292e45c816a3ed31c049bcc4b3aadb415aa53b58"
       }
      },
      {
@@ -11148,7 +11253,8 @@
       "built": {
        "tree": "13ac72d6bd4b04a9749c585324e0a929d2e3beb7",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "86e4defdfad852185401d7e32e5bb34629b97fc2"
       }
      },
      {
@@ -11174,7 +11280,8 @@
       "built": {
        "tree": "344cf30b8afd0e635d9b2319d9b6efb2c3a6a4cc",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "56a91418b71a778eed9c03180352adc030f4b482"
       }
      },
      {
@@ -11200,7 +11307,8 @@
       "built": {
        "tree": "d9c4a2cdf41c78a42ae9802e016e94a3b89016ff",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "be5be56056a1bd8b2c96faf0db99327708be3f13"
       }
      },
      {
@@ -11226,7 +11334,8 @@
       "built": {
        "tree": "105a3fd1bb92604dc92acd6c8415c690364dd27f",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "398cc6bdc43b2d19347c535016c9bbcd7cc544c0"
       }
      },
      {
@@ -11252,7 +11361,8 @@
       "built": {
        "tree": "dcf1f3a31eeb46bdd53173c9608a75e8442f539f",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "c3610de210d2d098b62aea3e49043ed839094d13"
       }
      },
      {
@@ -11278,7 +11388,8 @@
       "built": {
        "tree": "e64dc8009cd21fc7be8b8a9a56468278e7770055",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "c9990aaedff1deba64f91e417c3d0eb45aa5a04a"
       }
      },
      {
@@ -11304,7 +11415,8 @@
       "built": {
        "tree": "359bc73b6e44659d768947cb29bb7bff1e051822",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "032789b3debae5cd7acabac749da73c4ddbfe1d2"
       }
      },
      {
@@ -11330,7 +11442,8 @@
       "built": {
        "tree": "fd6f6cbd9868ca860cd49073606971ea15b89ddd",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "3f305986a846a110a929d28912096629d6adb3d6"
       }
      },
      {
@@ -11356,7 +11469,8 @@
       "built": {
        "tree": "5be31a6f45d4e10e3e8a3a928e9356e38784b0a9",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "fe54515c2fce054caba01459839ae55e3cd5dd47"
       }
      },
      {
@@ -11382,7 +11496,8 @@
       "built": {
        "tree": "05e2b31a044b5f22b489cbc384333d673cbf5f11",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "2e584fb322216e876038bdfda88db2491888cbcc"
       }
      },
      {
@@ -11408,7 +11523,8 @@
       "built": {
        "tree": "d5795bfeaf5a8c3a94635b2ea280d73e33585c5b",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "c4911a0d17185f22833a8d66e0691db8b4861581"
       }
      }
     ],
@@ -11848,7 +11964,8 @@
       "built": {
        "tree": "456bc5b3be676d9b4c8c812ccc3ed8baa7df06a7",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "65e4dfc30bf824adec3e69e201993d8e487b83ec"
       }
      },
      {
@@ -11874,7 +11991,8 @@
       "built": {
        "tree": "2def73d48e1bc6c2c91e42f880ec0f2a121251a8",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "ba27fa5148afa8e4a5f446bb1b3b50437277a357"
       }
      },
      {
@@ -11900,7 +12018,8 @@
       "built": {
        "tree": "75ad8abc25c80349db5b462ebb5aa4e90b41bf81",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "f2756b5e35066c62d7605413b4f537cba25b6fec"
       }
      },
      {
@@ -11926,7 +12045,8 @@
       "built": {
        "tree": "bc50611396c58768a1d324be93f3ff4886c13732",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "963f82f8bb42c143f5ff0507c7921a0ea1fb0b3e"
       }
      },
      {
@@ -11952,7 +12072,8 @@
       "built": {
        "tree": "e2e9f6f3ba510b6ae8e6ee0c12379c84156715a6",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "dbb4b00e208ba10b761342707f9a29ae0ab8073a"
       }
      },
      {
@@ -11978,7 +12099,8 @@
       "built": {
        "tree": "6c256dddd4447fb51e34eb72e04ece4086857b85",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "02f792fa7990ed20b8ad709a8b6a8218203a0272"
       }
      },
      {
@@ -12004,7 +12126,8 @@
       "built": {
        "tree": "f0c69202f09d07bac8e5f71f0cd7adf706f0dee8",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "30ba38479803263714a43ab22a56e40ff58fd1fa"
       }
      },
      {
@@ -12030,7 +12153,8 @@
       "built": {
        "tree": "e9a7485a03f9c9fd809e6643bf4e82d7afab601f",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "7ab930b51b13b563a4f9715eaa8ffc6791a479be"
       }
      },
      {
@@ -12056,7 +12180,8 @@
       "built": {
        "tree": "52713bab3875496d05b2a919bb4654bdb3421369",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "639f96e1f35497d401c331ca1e369d11aef1759a"
       }
      },
      {
@@ -12082,7 +12207,8 @@
       "built": {
        "tree": "44e8d39c60cd82fea9d832fcbc2042724b5370a0",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "cddb244fb0d20f1391d6b2d88383a2b01fb5e7b9"
       }
      },
      {
@@ -12108,7 +12234,8 @@
       "built": {
        "tree": "8304caf957db3d74d9c4cb95c7e805347132b35f",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "8c2b509b47b34a9fddee81bd15694eca0be02a5c"
       }
      },
      {
@@ -12134,7 +12261,8 @@
       "built": {
        "tree": "2004570cb5e5f4295597df9d3c6fa85db10ee592",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "8af1fec0827e3ba0bca49ee50aeed0fdc1c522e5"
       }
      },
      {
@@ -12160,7 +12288,8 @@
       "built": {
        "tree": "a70457d956f960b861955a73229d633837cb2ca1",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "5334bca9c7859bb03bcd7211eee0ef2b2fc0278e"
       }
      },
      {
@@ -12186,7 +12315,8 @@
       "built": {
        "tree": "36fdfcb1752e752e37ace9882863c423b61910aa",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "619f32da88fd380deee8e1c23f602ece7007a3d5"
       }
      },
      {
@@ -12212,7 +12342,8 @@
       "built": {
        "tree": "b1090f2b6c6450e64e3b2a2ddf8ed5a65727ca37",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "daefed91ba3fbe8e24abb78b634db35c27f2e3ee"
       }
      },
      {
@@ -12238,7 +12369,8 @@
       "built": {
        "tree": "f421e75077fc083c736a1ad71039b858eb1fb88e",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "62dc07f1a0f56a518a356f684b5839d9fed4b2dd"
       }
      },
      {
@@ -12264,7 +12396,8 @@
       "built": {
        "tree": "1c82411c972ed80e200bf5ffe6cb1c8d23a8cb17",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "af1af5fbac34264353a1f2f7748b63d2f941b560"
       }
      },
      {
@@ -12290,7 +12423,8 @@
       "built": {
        "tree": "2712d2475f5ad8b8cc03202089ce46e080167748",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "e95b70d1cef55fdf04af64df5570cf6f1c8ca567"
       }
      },
      {
@@ -12316,7 +12450,8 @@
       "built": {
        "tree": "df42d942a339e605cf2089e6d2063579002b90e1",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "7041d32bb90de1a9ec1228acda9952f92b9d5c8c"
       }
      },
      {
@@ -12342,7 +12477,8 @@
       "built": {
        "tree": "58684427765c65ebd432747d3cd8e865fbafc969",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "44744fb82d20248dfa27c811b29ec06fd4eafe41"
       }
      },
      {
@@ -12368,7 +12504,8 @@
       "built": {
        "tree": "2221073f4b0808353340ad5d5477cc0e2de32c61",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "73ce8105bf4266c81cba5a4af3a3c2a62347e1f6"
       }
      },
      {
@@ -12394,7 +12531,8 @@
       "built": {
        "tree": "53af08e998542cf5b06138cfa259a0d6fa046fc5",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "1e5ba165f55e7c59ed87a11f92ef2c021a78c0cc"
       }
      },
      {
@@ -12420,7 +12558,8 @@
       "built": {
        "tree": "0a6135debaca472a9368b8a65c9cfac7b8fdecfa",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "cb0e40921fbb0c5e3aa12c320f9683511c971212"
       }
      },
      {
@@ -12446,7 +12585,8 @@
       "built": {
        "tree": "cf53496e5290a06e04084576738ce80a9503d9b6",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "114ee596fc18088b870dafe20a598d57d49703de"
       }
      },
      {
@@ -12472,7 +12612,8 @@
       "built": {
        "tree": "9ed0a906f5568dc944567e6f086d964f670d63e3",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "f0bff36a8f6652590d6826d1b7c632d5886e5916"
       }
      },
      {
@@ -12498,7 +12639,8 @@
       "built": {
        "tree": "9d97a3eb9dded3a5e47adf3d9b5684f598381b0f",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "f145d4b2fb892c2f87b3c507823eb262490c32a3"
       }
      },
      {
@@ -12524,7 +12666,8 @@
       "built": {
        "tree": "5d3acf79d61e52964346dd39825fc2b6d5fba6de",
        "problems": 0,
-       "acts": []
+       "acts": [],
+       "commit": "0e0bd369015779a93a690801fc6d675edf0a86a6"
       }
      }
     ],
@@ -12872,7 +13015,8 @@
          "kind": "code",
          "path": ".github/record-keeper/updater.mjs"
         }
-       ]
+       ],
+       "commit": "b61f811dfec8dd912ddddd711d28749466ef337d"
       }
      }
     ],
@@ -12996,7 +13140,8 @@
          "kind": "settings",
          "path": ".github/record-keeper/settings.yml"
         }
-       ]
+       ],
+       "commit": "233339f562fd81aee7d839b5ad9dcbb78d1802be"
       },
       "reason": {
        "code": "refused",
@@ -13122,7 +13267,8 @@
          "kind": "amendment",
          "path": "docs/decisions/README.md"
         }
-       ]
+       ],
+       "commit": "331cbc6fe974b4a618cb363899ddeed75fdc3ed6"
       },
       "reason": {
        "code": "needs-the-bar",

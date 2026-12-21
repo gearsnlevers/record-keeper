@@ -1,4 +1,4 @@
-// Runs `revert-plan` on every scenario of a revert_ref_run.py run and compares it with the Python reference, byte for byte (the trees that are built are in it).
+// Runs `revert-plan` on every scenario of a revert_ref_run.py run and compares it with the Python reference, byte for byte (the trees and the commits that are built are in it).
 // Usage: node revert_compare.mjs <dir> <ref.json>...
 import fs from 'node:fs';
 import path from 'node:path';

@@ -30,6 +30,19 @@ const git = (cwd, args, input, env = {}) => {
 };
 const data = (text) => Buffer.concat([Buffer.from(`data ${Buffer.byteLength(text)}\n`), Buffer.from(text), Buffer.from('\n')]);
 const bytes = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
+const BOT = 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>';
+
+/**
+ * The commit that the plan builds, made by hand from the fields that docs/revert.md names ("What the program reads"): one parent, the tip; the tree that the check judged; the
+ * subject `revert: <12 hex digits of the commit>`; the author and the committer the bot, at the committer time of the tip as its object writes it (seconds and time zone), which is read here from the commit object. The code of
+ * the kit takes no part: the answer to `built.commit` is what these lines make.
+ */
+function byHand(repo, tip, tree, commit) {
+  const header = git(repo, ['cat-file', 'commit', tip]).split('\n\n')[0];
+  const when = /^committer .*> (\d+ [+-]\d{4})$/m.exec(header)[1];
+  const env = { GIT_AUTHOR_NAME: 'github-actions[bot]', GIT_AUTHOR_EMAIL: '41898282+github-actions[bot]@users.noreply.github.com', GIT_COMMITTER_NAME: 'github-actions[bot]', GIT_COMMITTER_EMAIL: '41898282+github-actions[bot]@users.noreply.github.com', GIT_AUTHOR_DATE: `@${when}`, GIT_COMMITTER_DATE: `@${when}` };
+  return git(repo, ['-c', 'commit.gpgsign=false', 'commit-tree', tree, '-p', tip, '-m', `revert: ${commit.slice(0, 12)}`], undefined, env);
+}
 
 /** A path as `git fast-import` reads it: as it is, or in quotes when it begins with a quote or holds a line feed. */
 function quoted(entryPath) {
@@ -142,6 +155,13 @@ describe('revert-plan, on the cases of the page', () => {
       assert.deepEqual(JSON.parse(got.stdout), want, c.note);
       // compact: one line, the keys in the order of the page, no white space but the one inside a text
       assert.equal(got.stdout, `${JSON.stringify(want)}\n`);
+      // the commit that an entry names as built is in the repository now, and is the one that is made by hand from the fields of the page
+      for (const entry of want.reverts.filter(({ built: made }) => made !== undefined)) {
+        const { repo } = built.get(c.id);
+        assert.match(entry.built.commit, /^[0-9a-f]{40}$/, c.id);
+        assert.equal(git(repo, ['cat-file', '-t', entry.built.commit]), 'commit', c.id);
+        assert.equal(entry.built.commit, byHand(repo, want.head, entry.built.tree, entry.commit), c.id);
+      }
     });
   }
 });
@@ -236,11 +256,22 @@ describe('what an entry says, by its status', () => {
       if (entry.status === 'undone' || entry.status === 'excused') assert.deepEqual(keys, ['commit', 'parent', 'status', 'violations'], id);
       else assert.ok(keys.includes('restore') && keys.includes('leftAlone'), id);
       assert.equal(entry.reason !== undefined, entry.status === 'not-possible', id);
+      // `built` is there for a commit that was built and judged, and for no other; and it ends with the commit that was judged
+      assert.equal(entry.built !== undefined, entry.status === 'offered' || (entry.status === 'not-possible' && ['refused', 'needs-the-bar'].includes(entry.reason.code)), id);
+      if (entry.built !== undefined) assert.deepEqual(Object.keys(entry.built), ['tree', 'problems', 'acts', 'commit'], id);
       for (const violation of entry.violations) {
         assert.deepEqual(Object.keys(violation), ['rule', 'kind', 'file', 'detail', 'paths', 'state', ...(violation.state === 'excused' ? ['note'] : [])], id);
         assert.ok(['commit', 'register'].includes(violation.kind), id);
       }
     }
+  });
+
+  test('the page names the fields of built in the order of the plan, and built.commit as the last, the id of the commit that the check judged', () => {
+    const row = /^\| `built` \| (.*) \|$/m.exec(page)[1];
+    const named = [...row.matchAll(/`(tree|problems|acts|commit)`/g)].map((m) => m[1]);
+    assert.deepEqual(named, ['tree', 'problems', 'acts', 'commit']);
+    assert.match(row, /`commit` \(the id of the built commit itself, the one that the check judged\)/);
+    assert.match(page, /\n`built\.commit` is the id of the commit that the plan built and then judged: its one parent is the tip, its tree is `built\.tree`, its subject is `revert: <12 hex digits of the commit>`/);
   });
 
   test('the statuses follow the states of the violations', () => {
@@ -294,6 +325,18 @@ describe('what an entry says, by its status', () => {
       assert.equal(entry.built.problems, 0, id);
       assert.ok(entry.built.acts.every(({ kind }) => !['owners', 'amendment'].includes(kind)), id);
       assert.match(entry.built.tree, /^[0-9a-f]{40}$/, id);
+      assert.match(entry.built.commit, /^[0-9a-f]{40}$/, id);
+      assert.notEqual(entry.built.commit, entry.commit, id);
+    }
+  });
+
+  test('a commit that is not built has no built.commit, and every built.commit of a plan is a different commit', () => {
+    for (const { id, entry } of entries) {
+      if (entry.built === undefined) assert.equal(JSON.stringify(entry).includes('"built"'), false, id);
+    }
+    for (const c of cases) {
+      const commits = filled(c).reverts.filter((entry) => entry.built !== undefined).map((entry) => entry.built.commit);
+      assert.equal(new Set(commits).size, commits.length, c.id);
     }
   });
 });
@@ -349,9 +392,12 @@ describe('the commit that is built', () => {
     assert.equal(newCommits(before, clone).length, 1);
     const entry = JSON.parse(got.stdout).reverts[0];
     assert.equal(entry.built.tree, git(clone, ['rev-parse', `${made}^{tree}`]));
+    // the id in the plan is the id of the commit that the plan wrote, and the id that is made by hand
+    assert.equal(entry.built.commit, made);
+    assert.equal(entry.built.commit, byHand(clone, ids.c1, entry.built.tree, ids.c1));
+    assert.equal(git(clone, ['cat-file', 'commit', made]).split('\n')[0], `tree ${entry.built.tree}`);
     assert.equal(git(clone, ['rev-parse', `${made}^@`]), ids.c1);
-    assert.equal(git(clone, ['log', '-1', '--format=%an <%ae>|%cn <%ce>|%ad|%cd|%s|%G?', '--date=raw', made]),
-      'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>|github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>|0 +0000|0 +0000|revert: ' + `${ids.c1.slice(0, 12)}|N`);
+    assert.equal(git(clone, ['log', '-1', '--format=%an <%ae>|%cn <%ce>|%ad|%cd|%s|%G?', '--date=raw', made]), `${BOT}|${BOT}|0 +0000|0 +0000|revert: ${ids.c1.slice(0, 12)}|N`);
     assert.equal(git(clone, ['cat-file', 'commit', made]).split('\n\n')[1], `revert: ${ids.c1.slice(0, 12)}`);
     // the tree is the tree of the first parent of the commit that is reverted: the revert is a full one
     assert.equal(entry.built.tree, git(repo, ['rev-parse', `${ids.c0}^{tree}`]));
@@ -370,6 +416,35 @@ describe('the commit that is built', () => {
     assert.equal(got.code, 0, got.stderr);
     const [made] = newCommits(before, clone);
     assert.equal(git(clone, ['log', '-1', '--format=%ad|%cd', '--date=raw', made]), '200 +0000|200 +0000');
+  });
+
+  test('writes the time of the committer of the tip as the tip writes it, the time zone too, and built.commit is the id of that commit', () => {
+    const c = caseOf('a01-edit-of-sealed-text-seal-not-changed');
+    const { repo, ids } = built.get(c.id);
+    const clone = path.join(fs.mkdtempSync(path.join(scratch, 'clone-')), 'c.git');
+    git(scratch, ['clone', '-q', '--bare', '--no-local', repo, clone]);
+    const tip = git(clone, ['commit-tree', `${ids.c1}^{tree}`, '-p', ids.c0, '-m', 'zoned'], undefined, { GIT_AUTHOR_DATE: '@100 +0530', GIT_COMMITTER_DATE: '@200 -0730' });
+    assert.equal(git(clone, ['log', '-1', '--format=%ad|%cd', '--date=raw', tip]), '100 +0530|200 -0730');
+    const before = objectsOf(clone);
+    const got = run(['revert-plan', '--repo', clone, '--head', tip, '--from', ids.c0]);
+    assert.equal(got.code, 0, got.stderr);
+    const [made] = newCommits(before, clone);
+    const { built: judged } = JSON.parse(got.stdout).reverts[0];
+    assert.equal(git(clone, ['log', '-1', '--format=%ad|%cd', '--date=raw', made]), '200 -0730|200 -0730');
+    assert.equal(judged.commit, made);
+    assert.equal(judged.commit, byHand(clone, tip, judged.tree, tip));
+  });
+
+  test('the second implementation makes the id of the commit itself: the reference with git commit-tree, the builder from the bytes of the object, and neither runs the code of the kit', () => {
+    const files = [['reference/revert_ref.py', /'commit-tree'/], ['reference/build_revert_cases.py', /'hash-object', '-t', 'commit'/]];
+    for (const [name, how] of files) {
+      const text = fs.readFileSync(path.join(root, name), 'utf8');
+      assert.match(text, how, name);
+      assert.doesNotMatch(text, /['"]node['"]|process\.execPath|--evidence|['"]revert-plan['"]|subprocess[^\n]*\.mjs/, `${name} runs the library`);
+      assert.doesNotMatch(text, /\.get\(['"]commit['"]\)|\[['"]built['"]\]\[['"]commit['"]\] *= *json/, name);
+    }
+    const reference = fs.readFileSync(path.join(root, 'reference/revert_ref.py'), 'utf8');
+    assert.match(reference, /built = \{'tree': tree_id, 'problems': len\(problems\), 'acts': acts, 'commit': made\}/);
   });
 
   test('is not changed by the global configuration of the user either: signing, a date format, hooks, an encoding, a name', () => {

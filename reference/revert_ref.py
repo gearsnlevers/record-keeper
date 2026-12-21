@@ -2,7 +2,8 @@
 written from the page. It judges with audit_ref (the reference of the audit) and with check_ref (the reference of the pull request check) and does not share
 code with the library. The commit is built another way than the library builds it (the page says: an index file, `update-index`, `write-tree`): the
 leaves of the tip are a dictionary here, the revert is made in the dictionary, and the trees are written bottom-up with `git mktree`. The same tree comes out,
-and the commit is made with the same identity and the same date, so the commit id is the same too.
+and the commit is made with the same identity and the same date, so the commit id is the same too. That id is `built.commit` of an entry: it is made here, by `git commit-tree`
+from the fields that the page names, and is never read from the library.
 
 revert_plan(repo, head, adopted, from_, since, evidence, texts) -> ('ok', {'head', 'from', 'reverts': [...]}) or ('error', message)
 plan_reverts(repo, result, texts) -> the entries (newest commit first) for the result of audit_ref.audit
@@ -178,7 +179,7 @@ def _entries(repo, scratch, result, texts, grouped, newest_first, tip_entries, h
                 problems = [{'file': None, 'rule': rule, 'detail': '' if rule.startswith('V-') else detail or ''} for line, rule, detail in got['settings']]
                 problems += [{'file': f, 'rule': rule, 'detail': '' if rule.startswith('V-') else detail or ''} for f, rule, detail in got['problems']]
                 acts = [{'kind': kind, 'path': path} for kind, path in got['acts']]
-                built = {'tree': tree_id, 'problems': len(problems), 'acts': acts}
+                built = {'tree': tree_id, 'problems': len(problems), 'acts': acts, 'commit': made}
                 if problems:
                     more = ' (and %d more)' % (len(problems) - 1) if len(problems) > 1 else ''
                     reason = {'code': 'refused', 'text': 'the check refuses it: ' + problem_text(problems[0], texts) + more, 'problems': problems}

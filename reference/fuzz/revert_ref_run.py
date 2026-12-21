@@ -1,7 +1,7 @@
 """Gives each scenario of an audit_fuzz.py directory random evidence (not always), and asks the Python reference for the revert plan (docs/revert.md) and for the
 lines of the incident issues. Usage: revert_ref_run.py <dir> <lo> <hi> <out.json>
 For scenario i it writes <dir>/r<i>/evidence.json (not always), and out.json maps i to the arguments and the answer of the reference. The lines of the incident
-issues are checked by effects_batch.sh, which compares the whole `audit-plan`; here the plan itself is compared, with the built trees."""
+issues are checked by effects_batch.sh, which compares the whole `audit-plan`; here the plan itself is compared, with the built trees and the built commits."""
 import calendar, json, os, random, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import audit_effects_ref as effects

@@ -2290,6 +2290,8 @@ function buildRevert(repo, tip, settings, commit) {
  * violation of the kind `commit` or `register`, standing, undone or excused. Reads the repository and writes loose objects only; makes no audit of its own. Throws Unreadable.
  * With `onlyNewest` (a number), a commit that has a violation that stands is built and judged only when it is one of the `onlyNewest` newest commits of one of its keys: the
  * others are entries with the status `not-built`, which the lines of an incident issue count and give no line, so that the time of `audit-plan` has a bound. `revert-plan` asks for all.
+ * An entry whose commit was built has `built`, `{ tree, problems, acts, commit }`: `commit` is the id of the commit that was built, the one that the check judged (one parent, the tip;
+ * the tree `tree`; the subject `revert: <12 hex digits>`; the bot, at the date of the tip), so that what is pushed can be compared with what was judged.
  */
 export function planReverts(repo, result, { onlyNewest = Infinity } = {}) {
   const grouped = new Map();
@@ -2373,7 +2375,7 @@ export function planReverts(repo, result, { onlyNewest = Infinity } = {}) {
       ...judged.problems.map(({ file, rule, detail }) => ({ file, rule, detail: detailOf({ rule, detail: detail ?? '' }) })),
     ];
     const acts = judged.acts.map(({ kind, path: actPath }) => ({ kind, path: actPath }));
-    const built = { tree: made.tree, problems: problems.length, acts };
+    const built = { tree: made.tree, problems: problems.length, acts, commit: made.id };
     if (problems.length > 0) {
       refuse({ code: 'refused', text: `the check refuses it: ${revertProblem(problems[0])}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`, problems }, built);
       continue;
