@@ -1,11 +1,12 @@
 ---
-status: proposed
-date: 2026-12-18
+status: accepted
+date: 2026-12-20
 decision-makers:
   - maintainers
 applies-to:
   - docs/revert.md
   - record-keeper.mjs
+seal: sha256-g1:681e4cfcc34d872edc692c84a54a3b05ed5c763eac6c62bd7b75b4eb4e211262
 ---
 
 # The reaction is a revert pull request that a person merges
