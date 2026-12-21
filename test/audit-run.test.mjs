@@ -1151,7 +1151,7 @@ describe('a read that GitHub answers with 5xx is asked again, and a write never 
     assert.equal(beyond.calls.length, 1);
   });
 
-  test('a 403 that asks to wait, and a 429, are not asked again: only a 5xx and a reset are', async () => {
+  test('a 403 that says the primary limit is used up is not asked again, however short the wait that it names', async () => {
     const s = await scenario('b01-the-author-is-an-owner');
     const limit = new Response('{"message":"rate limit"}', { status: 403, headers: { 'content-type': 'application/json', 'retry-after': '1', 'x-ratelimit-remaining': '0' } });
     const t = trying(on('GET', REPO_URL, limit, 'ok'));
@@ -1228,6 +1228,30 @@ describe('a read that GitHub answers with 5xx is asked again, and a write never 
     assert.equal(writesOn(server).length, 0);
   });
 
+  test('a write whose connection was reset is not made again either: it may have been received, and a second one could open a second issue', async () => {
+    const s = await scenario('b02-no-owner-approved');
+    const t = trying(on('POST', ISSUES, 'reset', 'reset', 'reset', 'ok'));
+    assert.deepEqual(await live(s, t), failure('POST /repos/o/r/issues failed: read ECONNRESET'));
+    assert.equal(t.times('POST', ISSUES), 1);
+    assert.deepEqual(t.waits, [], 'no wait: nothing is asked again');
+    assert.equal(writesOn(s.server).length, 0);
+  });
+
+  test('a PATCH whose connection was reset is not made again either', async () => {
+    const c = byId('e05-the-body-differs');
+    const { repo, ids } = build(c, `patch-reset-${(worlds += 1)}`);
+    const work = workdir(repo);
+    const fill = fillWith(ids);
+    const server = await serve(github(c, ids, { issues: JSON.parse(fill(JSON.stringify(c.issues))) }));
+    const plan = JSON.parse(fill(JSON.stringify(c.expect.plan)));
+    const patched = `${ISSUES}/${plan.issues.find((action) => action.action === 'update').number}`;
+    const t = trying(on('PATCH', patched, 'reset', 'reset', 'reset', 'ok'));
+    assert.deepEqual(await runAudit(options(c, work, server, { fetch: t.fetch, sleep: t.sleep })), failure(`PATCH ${patched} failed: read ECONNRESET`));
+    assert.equal(t.times('PATCH', patched), 1);
+    assert.deepEqual(t.waits, []);
+    assert.equal(writesOn(server).length, 0);
+  });
+
   test('a 503 on the second page of a listing: the second page is asked again and the first is not', async () => {
     const s = await scenario('b01-the-author-is-an-owner', {
       over: (method, route, query, body, seen, origin) => (method === 'GET' && route === ISSUES
@@ -1290,6 +1314,173 @@ describe('a read that GitHub answers with 5xx is asked again, and a write never 
     assert.equal(got.code, 0, got.stderr);
     assert.deepEqual(t.waits, [1000, 250]);
   });
+
+  describe('a read that GitHub asks to wait for is asked again after the wait, as the updater does', () => {
+    const REVIEW_PAGE_2 = `${ISSUES}?page=2`;
+    /** What GitHub answers when it asks to wait (the secondary limit): a status, with the headers that the test gives. */
+    const limit = (status, headers = {}) => new Response('{"message":"You have exceeded a secondary rate limit."}', { status, headers: { 'content-type': 'application/json', ...headers } });
+
+    test('a 403 that asks for 2 seconds, and a 429 that does: the run waits 2000 milliseconds and goes on', async () => {
+      for (const status of [403, 429]) {
+        const s = await scenario('b01-the-author-is-an-owner');
+        const t = trying(on('GET', REPO_URL, limit(status, { 'retry-after': '2' }), 'ok'));
+        const got = await dry(s, t);
+        assert.equal(got.code, 0, `${status}: ${got.stderr}`);
+        assert.deepEqual(t.waits, [2000], String(status));
+        assert.equal(t.times('GET', REPO_URL), 2, String(status));
+        assert.equal(s.server.requests.filter(({ path: route }) => route === REPO_URL).length, 1, 'the 403 never reached the server');
+      }
+    });
+
+    test('the wait is what GitHub asks for, any number above 0 and up to 60: 1.5 seconds, half a second, and 60', async () => {
+      for (const [value, wait] of [['1.5', 1500], ['0.5', 500], ['1', 1000], ['7', 7000], ['60', 60000], ['60.0', 60000], ['1e1', 10000]]) {
+        const s = await scenario('b01-the-author-is-an-owner');
+        const t = trying(on('GET', REPO_URL, limit(403, { 'retry-after': value }), 'ok'));
+        const got = await dry(s, t);
+        assert.equal(got.code, 0, `${value}: ${got.stderr}`);
+        assert.deepEqual(t.waits, [wait], value);
+      }
+    });
+
+    test('a wait that is not a number above 0 and up to 60 is not made: 61, 60.001, 0, -1, -0.5, abc, nothing and Infinity are asked once', async () => {
+      for (const value of ['61', '60.001', '3600', '0', '-1', '-0.5', 'abc', '', 'Infinity', 'NaN']) {
+        for (const status of [403, 429]) {
+          const s = await scenario('b01-the-author-is-an-owner');
+          const t = trying(on('GET', REPO_URL, limit(status, { 'retry-after': value }), 'ok'));
+          assert.deepEqual(await dry(s, t), failure(`GET /repos/o/r answered ${status}`), `${status} ${JSON.stringify(value)}`);
+          assert.deepEqual(t.waits, [], `${status} ${JSON.stringify(value)}`);
+          assert.equal(t.calls.length, 1, `${status} ${JSON.stringify(value)}`);
+        }
+      }
+    });
+
+    test('a 403 or a 429 with no retry-after is asked once, with no wait', async () => {
+      for (const [status, headers] of [[403, {}], [429, {}], [403, { 'x-ratelimit-remaining': '4999' }], [403, { 'x-ratelimit-reset': '1800000000' }]]) {
+        const s = await scenario('b01-the-author-is-an-owner');
+        const t = trying(on('GET', REPO_URL, limit(status, headers), 'ok'));
+        assert.deepEqual(await dry(s, t), failure(`GET /repos/o/r answered ${status}`), `${status} ${JSON.stringify(headers)}`);
+        assert.deepEqual(t.waits, []);
+        assert.equal(t.calls.length, 1);
+      }
+    });
+
+    test('the primary limit used up (x-ratelimit-remaining: 0) is not waited for, however short the wait that GitHub names: the run ends at once', async () => {
+      for (const status of [403, 429]) {
+        const s = await scenario('b01-the-author-is-an-owner');
+        const t = trying(on('GET', REPO_URL, limit(status, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1800000000', 'retry-after': '5' }), 'ok'));
+        assert.deepEqual(await dry(s, t), failure(`GET /repos/o/r answered ${status}`), String(status));
+        assert.deepEqual(t.waits, []);
+        assert.equal(t.calls.length, 1);
+      }
+    });
+
+    test('a remaining count that is not 0 does not stop the wait', async () => {
+      for (const remaining of ['1', '4999', '10']) {
+        const s = await scenario('b01-the-author-is-an-owner');
+        const t = trying(on('GET', REPO_URL, limit(403, { 'x-ratelimit-remaining': remaining, 'retry-after': '3' }), 'ok'));
+        const got = await dry(s, t);
+        assert.equal(got.code, 0, `${remaining}: ${got.stderr}`);
+        assert.deepEqual(t.waits, [3000], remaining);
+      }
+    });
+
+    test('only a 403 and a 429 are waited for: any other status with retry-after is asked once, and a 5xx waits as it always did', async () => {
+      for (const status of [400, 401, 404, 410, 422, 499]) {
+        const s = await scenario('b01-the-author-is-an-owner');
+        const t = trying(on('GET', REPO_URL, limit(status, { 'retry-after': '3' }), 'ok'));
+        assert.deepEqual(await dry(s, t), failure(`GET /repos/o/r answered ${status}`), String(status));
+        assert.deepEqual(t.waits, [], String(status));
+        assert.equal(t.calls.length, 1, String(status));
+      }
+      const s = await scenario('b01-the-author-is-an-owner');
+      const t = trying(on('GET', REPO_URL, limit(503, { 'retry-after': '30' }), limit(502, { 'retry-after': '30', 'x-ratelimit-remaining': '0' }), 'ok'));
+      const got = await dry(s, t);
+      assert.equal(got.code, 0, got.stderr);
+      assert.deepEqual(t.waits, [1000, 2000], 'the wait after a 5xx is not the one that retry-after names, and a limit that is used up does not stop it');
+    });
+
+    test('the wait counts towards the limit of three attempts: three answers that ask to wait end the run with the status, after two waits', async () => {
+      const s = await scenario('b01-the-author-is-an-owner');
+      const t = trying(on('GET', REPO_URL, limit(403, { 'retry-after': '1' }), limit(429, { 'retry-after': '2' }), limit(403, { 'retry-after': '3' }), 'ok'));
+      assert.deepEqual(await dry(s, t), failure('GET /repos/o/r answered 403'));
+      assert.deepEqual(t.waits, [1000, 2000]);
+      assert.equal(t.calls.length, 3, 'three requests in all');
+      assert.equal(s.server.requests.length, 0);
+    });
+
+    test('a wait, a reset and a 5xx share the one limit, and each waits as its own rule says', async () => {
+      const mixed = [
+        ['a 403 that asks to wait, a 503 and then a 200', [limit(403, { 'retry-after': '3' }), 503, 'ok'], [3000, 2000], null],
+        ['a reset, a 429 that asks to wait and then a 200', ['reset', limit(429, { 'retry-after': '4' }), 'ok'], [1000, 4000], null],
+        ['a 503, a reset and a 403 that asks to wait: the limit is reached', [503, 'reset', limit(403, { 'retry-after': '2' }), 'ok'], [1000, 2000], 'GET /repos/o/r answered 403'],
+        ['a 429 that asks to wait, a reset and a 503: the last answer is named', [limit(429, { 'retry-after': '2' }), 'reset', 503, 'ok'], [2000, 2000], 'GET /repos/o/r answered 503'],
+        ['a 403 that asks to wait and then a 403 that does not', [limit(403, { 'retry-after': '2' }), limit(403), 'ok'], [2000], 'GET /repos/o/r answered 403'],
+        ['a 403 that asks to wait and then one that says the limit is used up', [limit(403, { 'retry-after': '2' }), limit(403, { 'retry-after': '2', 'x-ratelimit-remaining': '0' }), 'ok'], [2000], 'GET /repos/o/r answered 403'],
+      ];
+      for (const [name, answers, waits, message] of mixed) {
+        const s = await scenario('b01-the-author-is-an-owner');
+        const t = trying(on('GET', REPO_URL, ...answers));
+        const got = await dry(s, t);
+        if (message === null) assert.equal(got.code, 0, `${name}: ${got.stderr}`);
+        else assert.deepEqual(got, failure(message), name);
+        assert.deepEqual(t.waits, waits, name);
+      }
+    });
+
+    test('a 403 that asks to wait on the second page of a listing: the second page is asked again and the first is not', async () => {
+      const s = await scenario('b01-the-author-is-an-owner', {
+        over: (method, route, query, body, seen, origin) => (method === 'GET' && route === ISSUES
+          ? (query.get('page') === '2' ? { body: [] } : { body: [], headers: { link: `<${origin}${route}?page=2>; rel="next"` } }) : undefined),
+      });
+      const t = trying(on('GET', REVIEW_PAGE_2, limit(403, { 'retry-after': '2' }), 'ok'));
+      const got = await dry(s, t);
+      assert.equal(got.code, 0, got.stderr);
+      assert.deepEqual(t.waits, [2000]);
+      assert.equal(t.times('GET', REVIEW_PAGE_2), 2);
+      assert.equal(t.calls.filter(({ target }) => target.startsWith(`${ISSUES}?state=all`)).length, 1, 'the first page was asked once');
+    });
+
+    test('the answer that asks to wait is not read as JSON, and its body is let go', async () => {
+      const s = await scenario('b01-the-author-is-an-owner');
+      const seen = { cancelled: 0, read: 0 };
+      const spy = (status) => ({ status, headers: new Headers({ 'retry-after': '2' }), body: { cancel: async () => { seen.cancelled += 1; } }, json: async () => { seen.read += 1; throw new SyntaxError('no'); } });
+      const once = trying(on('GET', REPO_URL, spy(403), 'ok'));
+      assert.equal((await dry(s, once)).code, 0);
+      assert.deepEqual(seen, { cancelled: 1, read: 0 });
+      seen.cancelled = 0;
+      const always = trying(on('GET', REPO_URL, spy(429), spy(429), spy(429), 'ok'));
+      assert.deepEqual(await dry(s, always), failure('GET /repos/o/r answered 429'));
+      assert.equal(seen.read, 0, 'not read, not even the last one');
+      assert.equal(seen.cancelled, 2, 'the two that are asked again are let go');
+    });
+
+    test('a write that GitHub answers with 429 or 403 and a retry-after is not made again: a second one could open a second issue', async () => {
+      for (const [status, headers] of [[429, { 'retry-after': '2' }], [403, { 'retry-after': '1' }], [429, { 'retry-after': '60' }], [403, { 'retry-after': '1.5', 'x-ratelimit-remaining': '12' }]]) {
+        const s = await scenario('b02-no-owner-approved');
+        const t = trying(on('POST', ISSUES, limit(status, headers), limit(status, headers), limit(status, headers), 'ok'));
+        assert.deepEqual(await live(s, t), failure(`POST /repos/o/r/issues answered ${status}`), `${status} ${JSON.stringify(headers)}`);
+        assert.equal(t.times('POST', ISSUES), 1, `${status} ${JSON.stringify(headers)}`);
+        assert.deepEqual(t.waits, [], 'no wait: nothing is asked again');
+        assert.equal(writesOn(s.server).length, 0);
+      }
+    });
+
+    test('a PATCH that GitHub answers with 429 and a retry-after is not made again either', async () => {
+      const c = byId('e05-the-body-differs');
+      const { repo, ids } = build(c, `patch-limit-${(worlds += 1)}`);
+      const work = workdir(repo);
+      const fill = fillWith(ids);
+      const server = await serve(github(c, ids, { issues: JSON.parse(fill(JSON.stringify(c.issues))) }));
+      const plan = JSON.parse(fill(JSON.stringify(c.expect.plan)));
+      const patched = `${ISSUES}/${plan.issues.find((action) => action.action === 'update').number}`;
+      const t = trying(on('PATCH', patched, limit(429, { 'retry-after': '2' }), limit(429, { 'retry-after': '2' }), 'ok'));
+      assert.deepEqual(await runAudit(options(c, work, server, { fetch: t.fetch, sleep: t.sleep })), failure(`PATCH ${patched} answered 429`));
+      assert.equal(t.times('PATCH', patched), 1);
+      assert.deepEqual(t.waits, []);
+      assert.equal(writesOn(server).length, 0);
+    });
+  });
+
 
   test('a run that is given no function to wait with waits for real: a second', async () => {
     const s = await scenario('b01-the-author-is-an-owner');

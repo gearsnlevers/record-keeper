@@ -36,8 +36,8 @@ The program ends with the status 2 and prints `Records integrity could not run:`
 | ------ | ---- |
 | `no token` | `GITHUB_TOKEN` is empty or missing. |
 | `repository: must be owner/name`, `pull request number: must be a positive integer of at most 9 digits`, `API address: ...` | an argument is not what it must be: `owner/name` of letters, digits, dots, hyphens and underscores (neither part `.` or `..`); a positive integer of at most 9 digits; an address that is `https` (or `http` for `localhost` or `127.0.0.1`, used by the tests) without credentials, query or fragment. |
-| `GET <path> answered <status>` | the API answered with anything but 200 (for an issue, also but 404 and 410, which mean it does not exist). |
-| `GET <path> failed: <why>` | no answer: the connection failed, the 30 seconds for one request ran out, or the API answered with a redirect (a redirect is never followed, so the token cannot be sent to another place). |
+| `GET <path> answered <status>` | the API answered with anything but 200 (for an issue, also but 404 and 410, which mean it does not exist), at the last attempt: a read is [asked again](#a-read-is-asked-again-before-the-check-gives-up) first when that is the rule for the answer. |
+| `GET <path> failed: <why>` | no answer: the connection failed (a connection that was reset is asked again first), the 30 seconds for one request ran out, or the API answered with a redirect (a redirect is never followed, so the token cannot be sent to another place). |
 | `the answer to <path> is not what the check needs` | the answer is not JSON, is not a list (or an object with a list of check runs) where that is needed, or lacks a field the check reads or holds one of the wrong kind. |
 | `the pull request is not open` | its state is not `open`. |
 | `the pull request has no author` | its author is `null` (an account that was deleted). |
@@ -50,6 +50,10 @@ The program ends with the status 2 and prints `Records integrity could not run:`
 | `git fetch failed: ...`, `git rev-parse failed: ...` | git could not fetch or resolve, for instance because the base branch or `refs/pull/{number}/head` is not in `origin`. The message of git is printed without control characters. |
 
 The kit's own failures keep their meaning: `check-pr` exits 1 for a problem or an act that is not approved, and 2 for input it cannot use (which includes a reviews file that does not fit, see [approvals](approvals.md#what-the-caller-gives)).
+
+### A read is asked again before the check gives up
+
+The program only reads, so a read that fails for a reason that is not the pull request's is asked again, and a person does not have to re-run a check that was red for nothing. A `GET` that GitHub answers with a status from 500 to 599, or whose connection was reset (a connection that the server closed while the program computed), is asked again after one second and, if that fails too, after two more seconds: three attempts in all. A `GET` that GitHub answers with 403 or 429 and asks to wait for, with a `retry-after` of a number of seconds above 0 and up to 60, is waited for as long as it asks and asked again, as one of the same three attempts; if `x-ratelimit-remaining` is 0 the primary limit is used up, a wait of up to a minute would not help, and the check ends at once. Any other status, with or without `retry-after`, is not asked again, and neither is a timeout or a refused connection. Every attempt is the same request, with the token only for the API, and the answer that is asked for again is not read. The reason that is printed is the status or the cause of the last attempt.
 
 ## How an approval reaches the check
 
@@ -109,4 +113,4 @@ The workflow does nothing for a pull request that can be merged without it. Thes
 
 ## The tests
 
-[test/workflow.test.mjs](../test/workflow.test.mjs) reads the workflow file and states, as tests, what is written above: the trigger, the job name, the absence of `if:`, `paths:` and `branches:`, the permissions, the pinned actions, the checkout of the default branch only, and that no expression of the event reaches a `run:`. [test/github.test.mjs](../test/github.test.mjs) runs the program against a local server that plays GitHub, and against git repositories: it follows the pages, it ends on every reason of the table, and an approval on the first page is cancelled by a request for changes on the third.
+[test/workflow.test.mjs](../test/workflow.test.mjs) reads the workflow file and states, as tests, what is written above: the trigger, the job name, the absence of `if:`, `paths:` and `branches:`, the permissions, the pinned actions, the checkout of the default branch only, and that no expression of the event reaches a `run:`. [test/github.test.mjs](../test/github.test.mjs) runs the program against a local server that plays GitHub, and against git repositories: it follows the pages, it ends on every reason of the table, an approval on the first page is cancelled by a request for changes on the third, and each rule of [the read that is asked again](#a-read-is-asked-again-before-the-check-gives-up) is shown with a `fetch` that answers as the test says and a `sleep` that records the waits.
