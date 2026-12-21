@@ -1165,6 +1165,175 @@ describe('a read that GitHub answers with 5xx, or whose connection is reset, is 
   });
 });
 
+// ---- a read that GitHub asks to wait for is asked again after the wait: the rule of the updater; a write never is --------------------------------
+
+describe('a read that GitHub asks to wait for is asked again after the wait, and a write never is (docs/rerun.md)', () => {
+  const LISTING_PATH = `/repos/o/r/commits/${HEAD}/pulls?per_page=100`;
+  const REVIEWS_2 = '/repos/o/r/pulls/1/reviews?per_page=100&page=2';
+  const RERUN_PATH = '/repos/o/r/actions/runs/900/rerun';
+  const RUN_PATH = '/repos/o/r/actions/runs/900';
+  const RUNS_PATH = `/repos/o/r/actions/workflows/records-integrity.yml/runs?event=pull_request_target&head_sha=${HEAD}&per_page=100`;
+  /** What GitHub answers when it asks to wait (the secondary limit): a status, with the headers that the test gives. */
+  const limit = (status, headers = {}) => new Response('{"message":"You have exceeded a secondary rate limit."}', { status, headers: { 'content-type': 'application/json', ...headers } });
+  const through = async (answers, extra = {}) => {
+    const server = await serve(github(extra));
+    const t = trying(on('GET', LISTING_PATH, ...answers));
+    return { server, t, got: await go({ server, fetch: t.fetch }) };
+  };
+
+  test('a 403 that asks for 2 seconds, and a 429 that does: the call waits 2000 milliseconds and goes on', async () => {
+    for (const status of [403, 429]) {
+      const { server, t, got } = await through([limit(status, { 'retry-after': '2' }), 'ok']);
+      assert.equal(got.code, 0, got.stderr);
+      assert.deepEqual(got.sleeps, [2000], String(status));
+      assert.deepEqual(asked(server), [LISTING, PULL, REVIEWS, RUNS, RERUN], 'the 403 never reached the server');
+      assert.equal(t.times('GET', LISTING_PATH), 2);
+    }
+  });
+
+  test('the wait is what GitHub asks for, any number above 0 and up to 60: 1.5 seconds, half a second, and 60', async () => {
+    for (const [value, wait] of [['1.5', 1500], ['0.5', 500], ['1', 1000], ['7', 7000], ['60', 60000], ['60.0', 60000], ['1e1', 10000]]) {
+      const { got } = await through([limit(403, { 'retry-after': value }), 'ok']);
+      assert.equal(got.code, 0, `${value}: ${got.stderr}`);
+      assert.deepEqual(got.sleeps, [wait], value);
+    }
+  });
+
+  test('a wait that is not a number above 0 and up to 60 is not made: 61, 60.001, 0, -1, -0.5, abc, nothing and Infinity are asked once', async () => {
+    for (const value of ['61', '60.001', '3600', '0', '-1', '-0.5', 'abc', '', 'Infinity', 'NaN']) {
+      for (const status of [403, 429]) {
+        const { t, got } = await through([limit(status, { 'retry-after': value }), 'ok']);
+        assert.equal(got.stderr, cannot(`GET ${LISTING_PATH} answered ${status}`), `${status} ${JSON.stringify(value)}`);
+        assert.deepEqual(got.sleeps, [], `${status} ${JSON.stringify(value)}`);
+        assert.equal(t.calls.length, 1, `${status} ${JSON.stringify(value)}`);
+      }
+    }
+  });
+
+  test('a 403 or a 429 with no retry-after is asked once, with no wait', async () => {
+    for (const [status, headers] of [[403, {}], [429, {}], [403, { 'x-ratelimit-remaining': '4999' }], [403, { 'x-ratelimit-reset': '1800000000' }]]) {
+      const { t, got } = await through([limit(status, headers), 'ok']);
+      assert.equal(got.stderr, cannot(`GET ${LISTING_PATH} answered ${status}`), `${status} ${JSON.stringify(headers)}`);
+      assert.deepEqual(got.sleeps, []);
+      assert.equal(t.calls.length, 1);
+    }
+  });
+
+  test('the primary limit used up (x-ratelimit-remaining: 0) is not waited for, however short the wait that GitHub names: the call ends at once', async () => {
+    for (const status of [403, 429]) {
+      const { t, got } = await through([limit(status, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1800000000', 'retry-after': '5' }), 'ok']);
+      assert.equal(got.stderr, cannot(`GET ${LISTING_PATH} answered ${status}`), String(status));
+      assert.deepEqual(got.sleeps, []);
+      assert.equal(t.calls.length, 1);
+    }
+  });
+
+  test('a remaining count that is not 0 does not stop the wait', async () => {
+    for (const remaining of ['1', '4999', '10']) {
+      const { got } = await through([limit(403, { 'x-ratelimit-remaining': remaining, 'retry-after': '3' }), 'ok']);
+      assert.equal(got.code, 0, `${remaining}: ${got.stderr}`);
+      assert.deepEqual(got.sleeps, [3000], remaining);
+    }
+  });
+
+  test('only a 403 and a 429 are waited for: any other status with retry-after is asked once, and a 5xx waits as it always did', async () => {
+    for (const status of [400, 401, 404, 410, 422, 499]) {
+      const { t, got } = await through([limit(status, { 'retry-after': '3' }), 'ok']);
+      assert.equal(got.stderr, cannot(`GET ${LISTING_PATH} answered ${status}`), String(status));
+      assert.deepEqual(got.sleeps, [], String(status));
+      assert.equal(t.calls.length, 1, String(status));
+    }
+    const { got } = await through([limit(503, { 'retry-after': '30' }), limit(502, { 'retry-after': '30', 'x-ratelimit-remaining': '0' }), 'ok']);
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(got.sleeps, [1000, 2000], 'the wait after a 5xx is not the one that retry-after names, and a limit that is used up does not stop it');
+  });
+
+  test('the wait counts towards the limit of three attempts: three answers that ask to wait end the call with the status, after two waits', async () => {
+    const { server, t, got } = await through([limit(403, { 'retry-after': '1' }), limit(429, { 'retry-after': '2' }), limit(403, { 'retry-after': '3' }), 'ok']);
+    assert.equal(got.stderr, cannot(`GET ${LISTING_PATH} answered 403`));
+    assert.deepEqual(got.sleeps, [1000, 2000]);
+    assert.equal(t.calls.length, 3, 'three requests in all');
+    assert.equal(server.requests.length, 0);
+  });
+
+  test('a wait, a reset and a 5xx share the one limit, and each waits as its own rule says', async () => {
+    const mixed = [
+      ['a 403 that asks to wait, a 503 and then a 200', [limit(403, { 'retry-after': '3' }), 503, 'ok'], [3000, 2000], null],
+      ['a reset, a 429 that asks to wait and then a 200', ['reset', limit(429, { 'retry-after': '4' }), 'ok'], [1000, 4000], null],
+      ['a 503, a reset and a 403 that asks to wait: the limit is reached', [503, 'reset', limit(403, { 'retry-after': '2' }), 'ok'], [1000, 2000], `GET ${LISTING_PATH} answered 403`],
+      ['a 429 that asks to wait, a reset and a 503: the last answer is named', [limit(429, { 'retry-after': '2' }), 'reset', 503, 'ok'], [2000, 2000], `GET ${LISTING_PATH} answered 503`],
+      ['a 403 that asks to wait and then a 403 that does not', [limit(403, { 'retry-after': '2' }), limit(403), 'ok'], [2000], `GET ${LISTING_PATH} answered 403`],
+      ['a 403 that asks to wait and then one that says the limit is used up', [limit(403, { 'retry-after': '2' }), limit(403, { 'retry-after': '2', 'x-ratelimit-remaining': '0' }), 'ok'], [2000], `GET ${LISTING_PATH} answered 403`],
+    ];
+    for (const [name, answers, waits, message] of mixed) {
+      const { got } = await through(answers);
+      if (message === null) assert.equal(got.code, 0, `${name}: ${got.stderr}`);
+      else assert.equal(got.stderr, cannot(message), name);
+      assert.deepEqual(got.sleeps, waits, name);
+    }
+  });
+
+  test('a 403 that asks to wait on the second page of a listing: that page is asked again and the first is not', async () => {
+    const pages = (address, origin) => {
+      if (address.pathname !== '/repos/o/r/pulls/1/reviews') return null;
+      const page = Number(address.searchParams.get('page') ?? 1);
+      return page === 1
+        ? { body: [review(1, 2002, 'COMMENTED')], headers: { link: `<${origin}/repos/o/r/pulls/1/reviews?per_page=100&page=2>; rel="next"` } }
+        : { body: [review(2, 1001, 'APPROVED')] };
+    };
+    const server = await serve(github({ extra: pages }));
+    const t = trying(on('GET', REVIEWS_2, limit(403, { 'retry-after': '2' }), 'ok'));
+    const got = await go({ server, fetch: t.fetch });
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(got.sleeps, [2000]);
+    assert.equal(t.times('GET', REVIEWS_2), 2);
+    assert.equal(t.times('GET', '/repos/o/r/pulls/1/reviews?per_page=100'), 1);
+  });
+
+  test('the run that is waited for: a read that asks to wait is waited for with the same clock as the run', async () => {
+    const server = await serve(github({ runs: [run(900, { status: 'in_progress', conclusion: null })], states: { 900: ['completed'] } }));
+    const t = trying(on('GET', RUN_PATH, limit(429, { 'retry-after': '5' }), 'ok'));
+    const got = await go({ server, fetch: t.fetch });
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(got.sleeps, [10000, 5000]);
+  });
+
+  test('the answer that asks to wait is not read as JSON, and its body is let go', async () => {
+    const seen = { cancelled: 0, read: 0 };
+    const spy = (status) => ({ status, headers: new Headers({ 'retry-after': '2' }), body: { cancel: async () => { seen.cancelled += 1; } }, json: async () => { seen.read += 1; throw new SyntaxError('no'); } });
+    const once = trying(on('GET', LISTING_PATH, spy(403), 'ok'));
+    assert.equal((await go({ server: await serve(github()), fetch: once.fetch })).code, 0);
+    assert.deepEqual(seen, { cancelled: 1, read: 0 });
+    seen.cancelled = 0;
+    const always = trying(on('GET', LISTING_PATH, spy(429), spy(429), spy(429), 'ok'));
+    assert.equal((await go({ server: await serve(github()), fetch: always.fetch })).stderr, cannot(`GET ${LISTING_PATH} answered 429`));
+    assert.equal(seen.read, 0, 'not read, not even the last one');
+    assert.equal(seen.cancelled, 2, 'the two that are asked again are let go');
+  });
+
+  test('a write that GitHub answers with 429 or 403 and a retry-after is not made again: a second one could start a second run', async () => {
+    for (const [status, headers] of [[429, { 'retry-after': '2' }], [403, { 'retry-after': '1' }], [429, { 'retry-after': '60' }], [403, { 'retry-after': '1.5', 'x-ratelimit-remaining': '12' }]]) {
+      const server = await serve(github());
+      const t = trying(on('POST', RERUN_PATH, limit(status, headers), limit(status, headers), limit(status, headers), 'ok'));
+      const got = await go({ server, fetch: t.fetch });
+      assert.equal(got.code, 2, `${status} ${JSON.stringify(headers)}`);
+      assert.equal(got.stderr, cannot(`pull request 1: POST ${RERUN_PATH} answered ${status}`), `${status} ${JSON.stringify(headers)}`);
+      assert.equal(t.times('POST', RERUN_PATH), 1, `${status} ${JSON.stringify(headers)}`);
+      assert.deepEqual(got.sleeps, [], 'no wait: nothing is asked again');
+      assert.equal(server.requests.filter(({ method }) => method === 'POST').length, 0);
+    }
+  });
+
+  test('the reads before the request for the re-run wait as GitHub asks, and the re-run is requested once', async () => {
+    const server = await serve(github());
+    const t = trying((method, target, nth) => (nth === 1 && method === 'GET' && target === LISTING_PATH ? limit(429, { 'retry-after': '3' }) : nth === 1 && method === 'GET' && target === RUNS_PATH ? limit(403, { 'retry-after': '4' }) : undefined));
+    const got = await go({ server, fetch: t.fetch });
+    assert.equal(got.code, 0, got.stderr);
+    assert.deepEqual(got.sleeps, [3000, 4000]);
+    assert.equal(t.times('POST', RERUN_PATH), 1);
+  });
+});
+
 // ---- the command line ------------------------------------------------------------------------------------------------------------------
 
 describe('the command line', () => {
