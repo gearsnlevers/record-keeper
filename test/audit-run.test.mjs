@@ -1228,6 +1228,30 @@ describe('a read that GitHub answers with 5xx is asked again, and a write never 
     assert.equal(writesOn(server).length, 0);
   });
 
+  test('a write whose connection was reset is not made again either: it may have been received, and a second one could open a second issue', async () => {
+    const s = await scenario('b02-no-owner-approved');
+    const t = trying(on('POST', ISSUES, 'reset', 'reset', 'reset', 'ok'));
+    assert.deepEqual(await live(s, t), failure('POST /repos/o/r/issues failed: read ECONNRESET'));
+    assert.equal(t.times('POST', ISSUES), 1);
+    assert.deepEqual(t.waits, [], 'no wait: nothing is asked again');
+    assert.equal(writesOn(s.server).length, 0);
+  });
+
+  test('a PATCH whose connection was reset is not made again either', async () => {
+    const c = byId('e05-the-body-differs');
+    const { repo, ids } = build(c, `patch-reset-${(worlds += 1)}`);
+    const work = workdir(repo);
+    const fill = fillWith(ids);
+    const server = await serve(github(c, ids, { issues: JSON.parse(fill(JSON.stringify(c.issues))) }));
+    const plan = JSON.parse(fill(JSON.stringify(c.expect.plan)));
+    const patched = `${ISSUES}/${plan.issues.find((action) => action.action === 'update').number}`;
+    const t = trying(on('PATCH', patched, 'reset', 'reset', 'reset', 'ok'));
+    assert.deepEqual(await runAudit(options(c, work, server, { fetch: t.fetch, sleep: t.sleep })), failure(`PATCH ${patched} failed: read ECONNRESET`));
+    assert.equal(t.times('PATCH', patched), 1);
+    assert.deepEqual(t.waits, []);
+    assert.equal(writesOn(server).length, 0);
+  });
+
   test('a 503 on the second page of a listing: the second page is asked again and the first is not', async () => {
     const s = await scenario('b01-the-author-is-an-owner', {
       over: (method, route, query, body, seen, origin) => (method === 'GET' && route === ISSUES
