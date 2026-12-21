@@ -1,14 +1,15 @@
 """Reference implementation of the settings file (docs/settings.md), in Python, written from the page.
-parse_settings(data: bytes) -> (settings, problems); settings = {'folder', 'sharedFolder', 'extraKeys', 'owners', 'approvals', 'witnesses', 'sharedChanges', 'approvalCovers'};
+parse_settings(data: bytes) -> (settings, problems); settings = {'folder', 'sharedFolder', 'extraKeys', 'owners', 'approvals', 'witnesses', 'sharedChanges', 'approvalCovers', 'revert'};
 problems = list of (line or None, rule, detail or None), in the order of the page.
 read_settings(repo, rev) -> (settings, problems) with problems = (file, line, rule, detail)."""
 import os, re, subprocess
 
 SETTINGS_PATH = '.github/record-keeper/settings.yml'
-DEFAULTS = {'folder': 'docs/decisions', 'sharedFolder': 'shared', 'extraKeys': [], 'owners': [], 'approvals': 2, 'witnesses': [], 'sharedChanges': 'refuse', 'approvalCovers': 'head'}
+DEFAULTS = {'folder': 'docs/decisions', 'sharedFolder': 'shared', 'extraKeys': [], 'owners': [], 'approvals': 2, 'witnesses': [], 'sharedChanges': 'refuse', 'approvalCovers': 'head', 'revert': 'report'}
 KNOWN = {'folder': ('single', 'folder', 'folder'), 'shared-folder': ('single', 'part', 'sharedFolder'), 'extra-keys': ('list', 'key', 'extraKeys'),
          'owners': ('list', 'owner', 'owners'), 'approvals': ('single', 'count', 'approvals'), 'witnesses': ('list', 'owner', 'witnesses'),
-         'shared-changes': ('single', 'refuse_or_allow', 'sharedChanges'), 'approval-covers': ('single', 'head_or_change', 'approvalCovers')}
+         'shared-changes': ('single', 'refuse_or_allow', 'sharedChanges'), 'approval-covers': ('single', 'head_or_change', 'approvalCovers'),
+         'revert': ('single', 'report_or_pull_request', 'revert')}
 KEY = r'[A-Za-z][A-Za-z0-9_-]*'
 PLAIN = re.compile(r'(?:[A-Za-z_]|\.[A-Za-z])[A-Za-z0-9_./-]*', re.ASCII)
 RESERVED = re.compile(r'null|true|false|yes|no|on|off|y|n|\.inf|\.nan', re.ASCII | re.IGNORECASE)
@@ -23,7 +24,7 @@ def cut(text):
 
 
 def fresh():
-    return {'folder': DEFAULTS['folder'], 'sharedFolder': DEFAULTS['sharedFolder'], 'extraKeys': [], 'owners': [], 'approvals': 2, 'witnesses': [], 'sharedChanges': DEFAULTS['sharedChanges'], 'approvalCovers': DEFAULTS['approvalCovers']}
+    return {'folder': DEFAULTS['folder'], 'sharedFolder': DEFAULTS['sharedFolder'], 'extraKeys': [], 'owners': [], 'approvals': 2, 'witnesses': [], 'sharedChanges': DEFAULTS['sharedChanges'], 'approvalCovers': DEFAULTS['approvalCovers'], 'revert': DEFAULTS['revert']}
 
 
 def bad_text(data):
@@ -135,6 +136,7 @@ def form_ok(form, value, before=()):
     if not isinstance(value, str) and form != 'owner': return False
     if form == 'refuse_or_allow': return value in ('refuse', 'allow')
     if form == 'head_or_change': return value in ('head', 'change')
+    if form == 'report_or_pull_request': return value in ('report', 'pull-request')
     if form == 'folder': return all(part_ok(p) for p in value.split('/'))
     if form == 'part': return '/' not in value and part_ok(value)
     if form == 'owner':

@@ -119,7 +119,7 @@ describe('the page and the rules', () => {
 
   test('name the settings that the code reads, with their defaults', () => {
     const defaults = parseSettings(Buffer.alloc(0)).settings;
-    assert.deepEqual(defaults, { folder: 'docs/decisions', sharedFolder: 'shared', extraKeys: [], owners: [], approvals: 2, witnesses: [], sharedChanges: 'refuse', approvalCovers: 'head' });
+    assert.deepEqual(defaults, { folder: 'docs/decisions', sharedFolder: 'shared', extraKeys: [], owners: [], approvals: 2, witnesses: [], sharedChanges: 'refuse', approvalCovers: 'head', revert: 'report' });
     assert.match(page, /\| `folder` \| single \| `docs\/decisions` \|/);
     assert.match(page, /\| `shared-folder` \| single \| `shared` \|/);
     assert.match(page, /\| `extra-keys` \| list \| `\[\]` \|/);
@@ -128,6 +128,30 @@ describe('the page and the rules', () => {
     assert.match(page, /\| `witnesses` \| list \| `\[\]` \|/);
     assert.match(page, /\| `shared-changes` \| single \| `refuse` \|/);
     assert.match(page, /\| `approval-covers` \| single \| `head` \|/);
+  });
+
+  test('name the values of revert, report and pull-request, and the default, on the page and in the code', () => {
+    assert.match(page, /\| `revert` \| single \| `report` \| it is `report` or `pull-request`, exactly/);
+    assert.deepEqual(parseSettings(Buffer.from('revert: pull-request\n')), { settings: { ...parseSettings(Buffer.alloc(0)).settings, revert: 'pull-request' }, problems: [] });
+    assert.equal(parseSettings(Buffer.from('revert: report\n')).settings.revert, 'report');
+    for (const [text, rule] of [['revert: Report\n', 'S-07'], ['revert: "pull-request "\n', 'S-07'], ['revert: PULL-REQUEST\n', 'S-07'], ['revert: [report]\n', 'S-06'], ['revert:\n', 'S-06'], ['revert: report\nrevert: report\n', 'S-04']]) {
+      const got = parseSettings(Buffer.from(text));
+      assert.equal(got.settings.revert, 'report', text);
+      assert.equal(got.problems[0].rule, rule, text);
+    }
+  });
+
+  test('a changed Object.prototype changes no setting: revert is an own value of a fresh object', () => {
+    const saved = Object.getOwnPropertyDescriptor(Object.prototype, 'revert');
+    Object.prototype.revert = 'pull-request';
+    try {
+      assert.equal(parseSettings(Buffer.alloc(0)).settings.revert, 'report');
+      assert.equal(parseSettings(Buffer.from('revert: merge\n')).settings.revert, 'report');
+      assert.equal(parseSettings(Buffer.from('revert: pull-request\n')).settings.revert, 'pull-request');
+    } finally {
+      if (saved === undefined) delete Object.prototype.revert;
+      else Object.defineProperty(Object.prototype, 'revert', saved);
+    }
   });
 
   test('keep the path of the settings file', () => {
@@ -142,7 +166,7 @@ describe('the page and the rules', () => {
     assert.deepEqual(got.settings, parseSettings(Buffer.alloc(0)).settings);
     const uncommented = parseSettings(Buffer.from(template.replace(/^# /gm, '')));
     assert.deepEqual(uncommented.problems, []);
-    assert.deepEqual(uncommented.settings, { folder: 'docs/decisions', sharedFolder: 'shared', extraKeys: [], owners: [], approvals: 2, witnesses: [], sharedChanges: 'refuse', approvalCovers: 'head' });
+    assert.deepEqual(uncommented.settings, { folder: 'docs/decisions', sharedFolder: 'shared', extraKeys: [], owners: [], approvals: 2, witnesses: [], sharedChanges: 'refuse', approvalCovers: 'head', revert: 'report' });
   });
 });
 
@@ -184,7 +208,7 @@ describe('reading the settings of a commit', () => {
   test('is not changed by a filter or an attribute of the repository', () => {
     const odd = path.join(scratch, 'attributes.git');
     buildRepo(odd, [['main', [['.gitattributes', '100644', '* working-tree-encoding=UTF-16\n*.yml filter=nope\n'], [SETTINGS_PATH, '100644', 'folder: docs/adr\n']]]]);
-    assert.deepEqual(readSettings(openCommit(odd, 'main')), { settings: { folder: 'docs/adr', sharedFolder: 'shared', extraKeys: [], owners: [], approvals: 2, witnesses: [], sharedChanges: 'refuse', approvalCovers: 'head' }, problems: [] });
+    assert.deepEqual(readSettings(openCommit(odd, 'main')), { settings: { folder: 'docs/adr', sharedFolder: 'shared', extraKeys: [], owners: [], approvals: 2, witnesses: [], sharedChanges: 'refuse', approvalCovers: 'head', revert: 'report' }, problems: [] });
   });
 
   test('says "not a revision" as Unreadable', () => {
@@ -212,7 +236,7 @@ describe('the config command', () => {
     const dir = commit('none', {});
     assert.deepEqual(run(['config', '--commit', 'HEAD', '--repo', dir]), {
       code: 0,
-      stdout: `folder: docs/decisions\nshared-folder: shared\nextra-keys: []\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: refuse\napproval-covers: head\n${SETTINGS_PATH}: 0 problems\n`,
+      stdout: `folder: docs/decisions\nshared-folder: shared\nextra-keys: []\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: refuse\napproval-covers: head\nrevert: report\n${SETTINGS_PATH}: 0 problems\n`,
       stderr: '',
     });
   });
@@ -221,7 +245,7 @@ describe('the config command', () => {
     const dir = commit('set', { [SETTINGS_PATH]: 'folder: docs/adr\nshared-folder: core\nextra-keys: [repos, window]\n' });
     assert.deepEqual(run(['config', '--repo', dir, '--commit', 'HEAD']), {
       code: 0,
-      stdout: `folder: docs/adr\nshared-folder: core\nextra-keys: [repos, window]\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: refuse\napproval-covers: head\n${SETTINGS_PATH}: 0 problems\n`,
+      stdout: `folder: docs/adr\nshared-folder: core\nextra-keys: [repos, window]\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: refuse\napproval-covers: head\nrevert: report\n${SETTINGS_PATH}: 0 problems\n`,
       stderr: '',
     });
   });
@@ -230,7 +254,7 @@ describe('the config command', () => {
     const dir = commit('owners', { [SETTINGS_PATH]: 'owners: [bob/1002, "1a/7", alice/1001]\napprovals: 1\n' });
     assert.deepEqual(run(['config', '--repo', dir, '--commit', 'HEAD']), {
       code: 0,
-      stdout: `folder: docs/decisions\nshared-folder: shared\nextra-keys: []\nowners: [bob/1002, 1a/7, alice/1001]\napprovals: 1\nwitnesses: []\nshared-changes: refuse\napproval-covers: head\n${SETTINGS_PATH}: 0 problems\n`,
+      stdout: `folder: docs/decisions\nshared-folder: shared\nextra-keys: []\nowners: [bob/1002, 1a/7, alice/1001]\napprovals: 1\nwitnesses: []\nshared-changes: refuse\napproval-covers: head\nrevert: report\n${SETTINGS_PATH}: 0 problems\n`,
       stderr: '',
     });
   });
@@ -239,37 +263,63 @@ describe('the config command', () => {
     const allowed = commit('allowed', { [SETTINGS_PATH]: 'shared-folder: core\nshared-changes: allow\n' });
     assert.deepEqual(run(['config', '--repo', allowed, '--commit', 'HEAD']), {
       code: 0,
-      stdout: `folder: docs/decisions\nshared-folder: core\nextra-keys: []\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: allow\napproval-covers: head\n${SETTINGS_PATH}: 0 problems\n`,
+      stdout: `folder: docs/decisions\nshared-folder: core\nextra-keys: []\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: allow\napproval-covers: head\nrevert: report\n${SETTINGS_PATH}: 0 problems\n`,
       stderr: '',
     });
     for (const [name, text, problem] of [['deny', 'shared-changes: deny\n', '1: [S-07]'], ['list', 'shared-changes: [allow]\n', '1: [S-06]'], ['twice', 'shared-changes: allow\nshared-changes: allow\n', '1: [S-04]']]) {
       const got = run(['config', '--repo', commit(`shared-changes-${name}`, { [SETTINGS_PATH]: text }), '--commit', 'HEAD']);
       assert.equal(got.code, 1, name);
-      assert.ok(got.stdout.endsWith('witnesses: []\nshared-changes: refuse\napproval-covers: head\n'), name);
+      assert.ok(got.stdout.endsWith('witnesses: []\nshared-changes: refuse\napproval-covers: head\nrevert: report\n'), name);
       assert.ok(got.stderr.includes(`${SETTINGS_PATH}:${problem}`), name);
     }
   });
 
-  test('prints approval-covers last, as the file says, and as head when the file has no good value for it', () => {
+  test('prints approval-covers as the file says, and as head when the file has no good value for it', () => {
     const covering = commit('covering', { [SETTINGS_PATH]: 'shared-changes: allow\napproval-covers: change\n' });
     assert.deepEqual(run(['config', '--repo', covering, '--commit', 'HEAD']), {
       code: 0,
-      stdout: `folder: docs/decisions\nshared-folder: shared\nextra-keys: []\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: allow\napproval-covers: change\n${SETTINGS_PATH}: 0 problems\n`,
+      stdout: `folder: docs/decisions\nshared-folder: shared\nextra-keys: []\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: allow\napproval-covers: change\nrevert: report\n${SETTINGS_PATH}: 0 problems\n`,
       stderr: '',
     });
     for (const [name, text, problem] of [['both', 'approval-covers: both\n', '1: [S-07]'], ['list', 'approval-covers: [change]\n', '1: [S-06]'], ['twice', 'approval-covers: change\napproval-covers: change\n', '1: [S-04]']]) {
       const got = run(['config', '--repo', commit(`approval-covers-${name}`, { [SETTINGS_PATH]: text }), '--commit', 'HEAD']);
       assert.equal(got.code, 1, name);
-      assert.ok(got.stdout.endsWith('shared-changes: refuse\napproval-covers: head\n'), name);
+      assert.ok(got.stdout.endsWith('shared-changes: refuse\napproval-covers: head\nrevert: report\n'), name);
       assert.ok(got.stderr.includes(`${SETTINGS_PATH}:${problem}`), name);
     }
+  });
+
+  test('prints revert last, after approval-covers, as the file says, and as report when the file has no good value for it', () => {
+    const asked = commit('revert-asked', { [SETTINGS_PATH]: 'approval-covers: change\nrevert: pull-request\n' });
+    assert.deepEqual(run(['config', '--repo', asked, '--commit', 'HEAD']), {
+      code: 0,
+      stdout: `folder: docs/decisions\nshared-folder: shared\nextra-keys: []\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: refuse\napproval-covers: change\nrevert: pull-request\n${SETTINGS_PATH}: 0 problems\n`,
+      stderr: '',
+    });
+    for (const [name, text, problem] of [['merge', 'revert: merge\n', '1: [S-07]'], ['capital', 'revert: Report\n', '1: [S-07]'], ['spaced', 'revert: "pull-request "\n', '1: [S-07]'], ['list', 'revert: [pull-request]\n', '1: [S-06]'], ['none', 'revert:\n', '1: [S-06]'], ['twice', 'revert: report\nrevert: pull-request\n', '1: [S-04]']]) {
+      const got = run(['config', '--repo', commit(`revert-${name}`, { [SETTINGS_PATH]: text }), '--commit', 'HEAD']);
+      assert.equal(got.code, 1, name);
+      assert.ok(got.stdout.endsWith('shared-changes: refuse\napproval-covers: head\nrevert: report\n'), name);
+      assert.ok(got.stderr.includes(`${SETTINGS_PATH}:${problem}`), name);
+    }
+  });
+
+  test('prints one line for each setting of the page, in the order of the page, and revert is the ninth', () => {
+    const keys = [...page.matchAll(/^\| `([a-z-]+)` \| (?:single|list) \|/gm)].map((m) => m[1]);
+    assert.equal(keys.length, 9);
+    assert.equal(keys.at(-1), 'revert');
+    assert.equal(keys.at(-2), 'approval-covers');
+    const got = run(['config', '--repo', commit('nine', {}), '--commit', 'HEAD']);
+    const lines = got.stdout.split('\n').slice(0, -2);
+    assert.deepEqual(lines.map((line) => line.split(':')[0]), keys);
+    assert.equal(lines.at(-1), 'revert: report');
   });
 
   test('prints the settings on stdout and the problems on stderr, and exits 1', () => {
     const dir = commit('bad', { [SETTINGS_PATH]: 'folder: docs/adr\nbranches: [a]\nextra-keys: [\'bad key\']\n  stray\n' });
     assert.deepEqual(run(['config', '--commit', 'HEAD', '--repo', dir]), {
       code: 1,
-      stdout: 'folder: docs/adr\nshared-folder: shared\nextra-keys: []\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: refuse\napproval-covers: head\n',
+      stdout: 'folder: docs/adr\nshared-folder: shared\nextra-keys: []\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: refuse\napproval-covers: head\nrevert: report\n',
       stderr: [
         `${SETTINGS_PATH}:2: [S-05] ${SETTINGS_RULES['S-05']} (branches)`,
         `${SETTINGS_PATH}:3: [S-07] ${SETTINGS_RULES['S-07']} (bad key)`,
@@ -287,7 +337,7 @@ describe('the config command', () => {
     git(dir, ['commit', '-q', '-m', 'link']);
     assert.deepEqual(run(['config', '--commit', 'HEAD', '--repo', dir]), {
       code: 1,
-      stdout: `folder: docs/decisions\nshared-folder: shared\nextra-keys: []\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: refuse\napproval-covers: head\n`,
+      stdout: `folder: docs/decisions\nshared-folder: shared\nextra-keys: []\nowners: []\napprovals: 2\nwitnesses: []\nshared-changes: refuse\napproval-covers: head\nrevert: report\n`,
       stderr: `${SETTINGS_PATH}: [S-01] ${SETTINGS_RULES['S-01']} (.github/record-keeper)\n${SETTINGS_PATH}: 1 problem\n`,
     });
   });
@@ -311,6 +361,43 @@ describe('the config command', () => {
       assert.equal(result.code, 2, JSON.stringify(argv));
       assert.ok(result.stderr.startsWith('Usage:\n'), JSON.stringify(argv));
     }
+  });
+});
+
+describe('a change of the setting revert (docs/settings.md, docs/revert.md)', () => {
+  const README = '# Decision records\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n';
+  /** A repository of two commits: the settings of the first, then the settings of the second. */
+  function change(name, before, after) {
+    const dir = path.join(scratch, `change-${name}`);
+    fs.rmSync(dir, { recursive: true, force: true });
+    git(scratch, ['init', '-q', '-b', 'main', dir]);
+    fs.mkdirSync(path.join(dir, '.github/record-keeper'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'docs/decisions'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'docs/decisions/README.md'), README);
+    fs.writeFileSync(path.join(dir, SETTINGS_PATH), before);
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-q', '-m', 'one']);
+    fs.writeFileSync(path.join(dir, SETTINGS_PATH), after);
+    git(dir, ['commit', '-q', '-am', 'two']);
+    return dir;
+  }
+  const OWNERS = 'owners: [alice/1001]\napprovals: 1\n';
+
+  test('switching it on or off is the act settings and no other: no problem, and the owners and the bar are not asked', () => {
+    for (const [name, before, after] of [['on', `${OWNERS}revert: report\n`, `${OWNERS}revert: pull-request\n`], ['off', `${OWNERS}revert: pull-request\n`, `${OWNERS}revert: report\n`], ['added', OWNERS, `${OWNERS}revert: pull-request\n`]]) {
+      const got = run(['check-pr', '--repo', change(name, before, after), '--base', 'HEAD~1', '--head', 'HEAD']);
+      assert.deepEqual(got, { code: 1, stdout: '', stderr: `${SETTINGS_PATH}: needs the owners' approval (settings)\ndocs/decisions: 0 problems, 1 act\n` }, name);
+    }
+  });
+
+  test('the owners change with it: both acts, so the line of revert does not hide a change of the owners', () => {
+    const got = run(['check-pr', '--repo', change('both', `${OWNERS}revert: report\n`, 'owners: [alice/1001, bob/1002]\napprovals: 1\nrevert: pull-request\n'), '--base', 'HEAD~1', '--head', 'HEAD']);
+    assert.deepEqual(got, { code: 1, stdout: '', stderr: `${SETTINGS_PATH}: needs the owners' approval (settings)\n${SETTINGS_PATH}: needs the amendment bar (owners): no reviews were given\ndocs/decisions: 0 problems, 2 acts\n` });
+  });
+
+  test('a value that is not one is S-07 at its line, and the key is no longer S-05, as it is for a kit that does not have it', () => {
+    const got = run(['check-pr', '--repo', change('bad', `${OWNERS}revert: report\n`, `${OWNERS}revert: merge\n`), '--base', 'HEAD~1', '--head', 'HEAD']);
+    assert.deepEqual(got, { code: 1, stdout: '', stderr: `${SETTINGS_PATH}:3: [S-07] ${SETTINGS_RULES['S-07']} (merge)\n${SETTINGS_PATH}: needs the owners' approval (settings)\ndocs/decisions: 1 problem, 1 act\n` });
   });
 });
 
