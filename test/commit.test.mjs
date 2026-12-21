@@ -21,8 +21,11 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'record-keeper-commit-'));
 after(() => fs.rmSync(scratch, { recursive: true, force: true }));
 
 const CLEAN = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
+// `git commit` starts `git maintenance run --auto --detach`, which forks and goes on, a moment after the command has returned, in the repository (it takes
+// objects/maintenance.lock): a test that reads or removes the folder at once can meet it. No command of these tests may start it.
+const NO_MAINTENANCE = ['-c', 'gc.auto=0', '-c', 'maintenance.auto=false'];
 const git = (cwd, args, input) => {
-  const result = spawnSync('git', args, { cwd, input, env: { ...CLEAN, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' } });
+  const result = spawnSync('git', [...NO_MAINTENANCE, ...args], { cwd, input, env: { ...CLEAN, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' } });
   assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`);
   return result.stdout;
 };
