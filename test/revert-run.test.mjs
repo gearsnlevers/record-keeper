@@ -2089,6 +2089,8 @@ describe('the token', () => {
       assert.notEqual(got.code, 0);
       assert.equal(elsewhere.requests.length, 0, 'the other address saw nothing');
       assertNoToken(got, S.state);
+      // an answer that is neither made nor refused (a redirect) is not a 5xx: the creation is asked once, with no wait and no second request
+      if (name.startsWith('the creation')) assert.equal(S.state.requests.filter((request) => request.method === 'POST').length, 1, 'the creation was asked once');
     });
   }
 
