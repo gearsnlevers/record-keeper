@@ -580,15 +580,15 @@ function readOptions(options) {
   try {
     if (!isObject(options)) throw new TypeError('not options');
     const given = Object.create(null);
-    for (const name of ['command', 'repo', 'dryRun', 'githubToken', 'writeToken', 'eventName', 'outputFile', 'api', 'cwd', 'fetch', 'sleep', 'timeout', 'write', 'gitEnv']) {
+    for (const name of ['command', 'repo', 'dryRun', 'githubToken', 'writeToken', 'eventName', 'outputFile', 'api', 'cwd', 'fetch', 'sleep', 'timeout', 'write', 'gitEnv', 'bodyLimit']) {
       const found = Object.getOwnPropertyDescriptor(options, name);
       if (found === undefined) continue;
       if (!Object.hasOwn(found, 'value')) throw new TypeError('an accessor');
       given[name] = found.value;
     }
-    const { command, repo, dryRun = false, githubToken, writeToken, eventName, outputFile, api = DEFAULT_API, cwd = '.', fetch = globalThis.fetch, sleep = wait, timeout = TIMEOUT_MS, write = () => {}, gitEnv = process.env } = given;
+    const { command, repo, dryRun = false, githubToken, writeToken, eventName, outputFile, api = DEFAULT_API, cwd = '.', fetch = globalThis.fetch, sleep = wait, timeout = TIMEOUT_MS, write = () => {}, gitEnv = process.env, bodyLimit = BODY_LIMIT } = given;
     if (!['plan', 'open'].includes(command) || typeof dryRun !== 'boolean' || typeof api !== 'string' || typeof cwd !== 'string' || cwd === '' || typeof fetch !== 'function' || typeof sleep !== 'function'
-      || typeof timeout !== 'number' || !(timeout > 0) || typeof write !== 'function' || !isObject(gitEnv)) throw new TypeError('not options');
+      || typeof timeout !== 'number' || !(timeout > 0) || typeof write !== 'function' || !isObject(gitEnv) || !Number.isSafeInteger(bodyLimit) || bodyLimit < 1) throw new TypeError('not options');
     for (const value of [repo, githubToken, writeToken, eventName, outputFile]) if (value !== undefined && typeof value !== 'string') throw new TypeError('not options');
     // the environment of git is copied as own data properties, so that the push reads nothing that a getter or a polluted prototype says
     const environment = {};
@@ -596,7 +596,7 @@ function readOptions(options) {
       const found = Object.getOwnPropertyDescriptor(gitEnv, name);
       if (found !== undefined && Object.hasOwn(found, 'value') && typeof found.value === 'string') environment[name] = found.value;
     }
-    return { command, repo, dryRun, githubToken, writeToken, eventName, outputFile, api, cwd: path.resolve(cwd), fetch, sleep, timeout, write, gitEnv: environment };
+    return { command, repo, dryRun, githubToken, writeToken, eventName, outputFile, api, cwd: path.resolve(cwd), fetch, sleep, timeout, write, gitEnv: environment, bodyLimit };
   } catch {
     throw new CannotRun(UNREADABLE_OPTIONS);
   }
@@ -606,7 +606,7 @@ const isToken = (value) => typeof value === 'string' && /^\S+$/.test(value);
 
 /** The run: prints with `say`, returns { code, wrote } and throws CannotRun or Failed for a run that cannot be made. */
 async function execute(input, say) {
-  const { command, repo, dryRun, githubToken, writeToken, eventName, outputFile, cwd, gitEnv } = input;
+  const { command, repo, dryRun, githubToken, writeToken, eventName, outputFile, cwd, gitEnv, bodyLimit } = input;
   // 1. where it is
   if (!isSource(repo)) throw new CannotRun('--repo must be owner/name');
   if (!isToken(githubToken)) throw new CannotRun('GITHUB_TOKEN is not set, or has white space in it');
@@ -701,7 +701,7 @@ async function execute(input, say) {
       say(`${id}: not written: ${stop.why}`);
       continue;
     }
-    const result = await writeOne({ item, entry, reads, writes, repo, defaultBranch, tip, cwd, gitEnv, address, writeToken, account, say, sleep: input.sleep, filter });
+    const result = await writeOne({ item, entry, reads, writes, repo, defaultBranch, tip, cwd, gitEnv, address, writeToken, account, say, sleep: input.sleep, filter, bodyLimit });
     if (result.opened) opened += 1;
     if (result.stop !== undefined) {
       stop = result.stop;
@@ -724,7 +724,7 @@ const REFUSED_COMMIT = { why: 'the run stopped', code: 1, last: (opened) => `the
 const REFUSED_WRITE = { why: 'the run stopped', code: 1, last: (opened) => `the run stopped at the first write that was refused: nothing more was written (${opened} opened)` };
 
 /** Writes one commit: the look at the tip, the look at the branch, the read-back, the push and the pull request. Returns { opened, stop }. */
-async function writeOne({ item, entry, reads, writes, repo, defaultBranch, tip, cwd, gitEnv, address, writeToken, account, say, sleep, filter }) {
+async function writeOne({ item, entry, reads, writes, repo, defaultBranch, tip, cwd, gitEnv, address, writeToken, account, say, sleep, filter, bodyLimit }) {
   const id = short(item.commit);
   const name = branchOf(item.commit);
   // 6.1 the tip, once more: the commits that the plan built are on the old tip
@@ -761,9 +761,9 @@ async function writeOne({ item, entry, reads, writes, repo, defaultBranch, tip, 
       return { opened: false, stop: REFUSED_COMMIT };
     }
   }
-  const body = renderBody({ entry, author: account.login, approvals });
+  const body = renderBody({ entry, author: account.login, approvals, limit: bodyLimit });
   if (body === null) {
-    say(`${id}: refused to push: the body of the pull request would be longer than ${BODY_LIMIT} characters`);
+    say(`${id}: refused to push: the body of the pull request would be longer than ${bodyLimit} characters`);
     return { opened: false, stop: REFUSED_COMMIT };
   }
   // 6.4 the push (row 7): the guarded one, that can only create the branch
@@ -836,9 +836,9 @@ async function createPull({ reads, writes, repo, defaultBranch, name, entry, bod
 
 /**
  * Runs the program for a command. Returns { code, stdout, stderr } like the other programs of the kit. The options are { command, repo, dryRun, githubToken, writeToken, eventName,
- * outputFile, api, cwd, fetch, sleep, timeout, write, gitEnv }: `fetch` is the one of Node, `timeout` the milliseconds for one request, `sleep` waits for some milliseconds (before a
- * read is asked again and before the look for a pull request), `write` is called with every line as it is printed and `gitEnv` is the environment that the push starts from; the
- * tests replace them. Both tokens are taken out of `process.env` first, so that nothing the program starts has them but the push.
+ * outputFile, api, cwd, fetch, sleep, timeout, write, gitEnv, bodyLimit }: `fetch` is the one of Node, `timeout` the milliseconds for one request, `sleep` waits for some milliseconds (before a
+ * read is asked again and before the look for a pull request), `write` is called with every line as it is printed, `gitEnv` is the environment that the push starts from and
+ * `bodyLimit` the most characters of a body (60,000: a test makes it small, because no history that a checkout can hold has a path that long); the tests replace them. Both tokens are taken out of `process.env` first, so that nothing the program starts has them but the push.
  */
 export async function runRevert(options) {
   const lines = [];
@@ -866,7 +866,7 @@ export async function runRevert(options) {
   }
 }
 
-/** The command line, without the process around it. Returns { code, stdout, stderr }. `options` replaces what a test must: `cwd`, `fetch`, `sleep`, `timeout`, `write` and `gitEnv`. */
+/** The command line, without the process around it. Returns { code, stdout, stderr }. `options` replaces what a test must: `cwd`, `fetch`, `sleep`, `timeout`, `write`, `gitEnv` and `bodyLimit`. */
 export async function runCli(argv, env, options = {}) {
   const opts = parseArgs(argv);
   if (opts === null) return { code: 2, stdout: '', stderr: USAGE };
@@ -878,7 +878,7 @@ export async function runCli(argv, env, options = {}) {
       return typeof value === 'string' ? value : undefined;
     };
     variables = { githubToken: read('GITHUB_TOKEN'), writeToken: read('RECORD_KEEPER_TOKEN'), eventName: read('GITHUB_EVENT_NAME'), outputFile: read('GITHUB_OUTPUT'), api: read('GITHUB_API_URL') || DEFAULT_API };
-    extra = Object.fromEntries(['cwd', 'fetch', 'sleep', 'timeout', 'write', 'gitEnv'].map((name) => [name, own(options, name)]).filter(([, value]) => value !== undefined));
+    extra = Object.fromEntries(['cwd', 'fetch', 'sleep', 'timeout', 'write', 'gitEnv', 'bodyLimit'].map((name) => [name, own(options, name)]).filter(([, value]) => value !== undefined));
   } catch {
     return { code: 2, stdout: '', stderr: `revert: cannot run: ${UNREADABLE_OPTIONS}\n` };
   }
