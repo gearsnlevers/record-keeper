@@ -173,9 +173,9 @@ const gitOf = (remote) => (...args) => git(remote, args);
  * The state of the server: the pull requests, the account of the token and a log of every request. Refs are read from the bare repository of the world, so that what the program
  * pushed is what the server says. `fault(entry)` may answer a request with a status of its own; `after(entry)` runs after a request has been answered and may change the world.
  */
-async function github(w, { pageSize = 100, account = { id: 1001, login: 'alice' }, ignoreHead = false } = {}) {
+async function github(w, { pageSize = 100, account = { id: 1001, login: 'alice' }, ignoreHead = false, defaultBranch = 'main' } = {}) {
   const state = {
-    pulls: [], nextPull: 41, requests: [], account, tipAt: null, fault: null, after: null, commitPulls: {}, pageSize, ignoreHead, refuse: null, createAnswer: null,
+    pulls: [], nextPull: 41, requests: [], account, defaultBranch, tipAt: null, fault: null, after: null, commitPulls: {}, pageSize, ignoreHead, refuse: null, createAnswer: null,
   };
   const remote = gitOf(w.remote);
   const refOf = (name) => {
@@ -212,12 +212,12 @@ async function github(w, { pageSize = 100, account = { id: 1001, login: 'alice' 
   let mainReads = 0;
   const route = (entry, origin) => {
     const { method, path: where } = entry;
-    if (method === 'GET' && where === `/repos/${REPO}`) return { body: { default_branch: 'main' } };
+    if (method === 'GET' && where === `/repos/${REPO}`) return { body: { default_branch: state.defaultBranch } };
     let found = /^\/repos\/o\/r\/git\/ref\/heads\/(.+)$/.exec(where);
     if (method === 'GET' && found) {
       const name = decodeURIComponent(found[1]);
       let sha = refOf(name);
-      if (name === 'main') {
+      if (name === state.defaultBranch) {
         mainReads += 1;
         const moved = state.tipAt?.(mainReads);
         if (moved !== undefined) sha = moved;
@@ -826,7 +826,7 @@ function checkMade(S) {
   for (const request of postsOf(S.state)) {
     assert.deepEqual(Object.keys(request.body).sort(), ['base', 'body', 'head', 'maintainer_can_modify', 'title']);
     assert.equal(request.body.maintainer_can_modify, false);
-    assert.equal(request.body.base, 'main');
+    assert.equal(request.body.base, S.state.defaultBranch);
     const marker = /^<!-- record-keeper:revert ([0-9a-f]{40}) -->$/.exec(request.body.body.split('\n')[0]);
     assert.ok(marker, 'the first line of a body is the marker');
     assert.equal(request.body.head, `record-keeper/revert-${marker[1].slice(0, 12)}`);
@@ -841,7 +841,7 @@ function checkMade(S) {
   }
   // nothing but a branch of the pattern is ever made on the remote, and no branch is ever moved: the branches that were there are there at the same ids
   for (const [name, id] of branchesOf(S.w)) {
-    if (name === 'main') assert.equal(id, S.w.tip);
+    if (name === S.state.defaultBranch) assert.equal(id, S.w.tip);
     else if (S.before.has(name)) assert.equal(id, S.before.get(name), `${name} was moved`);
     else assert.match(name, /^record-keeper\/revert-[0-9a-f]{12}$/);
   }
@@ -850,6 +850,12 @@ function checkMade(S) {
 /** A session. `spec` is for `world`, `fake` for `github`. */
 async function session(spec = {}, fake = {}) {
   const w = world(spec);
+  if (fake.defaultBranch !== undefined && fake.defaultBranch !== 'main') {
+    // the default branch of the repository is another name: the remote and the work directory have it
+    git(w.remote, ['branch', '-m', 'main', fake.defaultBranch]);
+    git(w.work, ['branch', '-m', 'main', fake.defaultBranch]);
+    git(w.work, ['fetch', '-q', 'origin']);
+  }
   const state = await github(w, fake);
   const wrap = wrapper();
   const E = planOf(w);
@@ -1988,6 +1994,20 @@ const program_ = (S, args, over = {}) => exec(args, {
   env: { ...CLEAN, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', PATH: `${S.wrap.dir}${path.delimiter}${process.env.PATH}`, ...envOf(S.state), ...over },
 });
 
+describe('a default branch that is not called main', () => {
+  test('the pull request is made against the default branch of the repository, and the pull requests of that base are the ones that count', async () => {
+    const S = await session({ commits: strays(3) }, { defaultBranch: 'trunk' });
+    const [e0, e1, e2] = S.O;
+    S.pull(e2, { number: 9, base: 'trunk' });
+    S.pull(e1, { number: 8, base: 'main' });
+    const got = await S.open();
+    assert.equal(got.code, 0);
+    assert.deepEqual(lines(got), [...top(S, { open: 1 }), SAYS.pushed(e0, 41), SAYS.pushed(e1, 42), SAYS.open(e2, 9), 'done: 2 opened']);
+    assert.deepEqual(postsOf(S.state).map((request) => request.body.base), ['trunk', 'trunk']);
+    assert.deepEqual(branchesOf(S.w).map(([name]) => name).filter((name) => !name.startsWith('record-keeper/')), ['trunk']);
+  });
+});
+
 describe('the token', () => {
   test('a run as a program: the token is in the environment of the push only, and as the header; nowhere else', async () => {
     const S = await session({ commits: strays(2) });
@@ -2024,6 +2044,17 @@ describe('the token', () => {
       for (const [name, value] of [['GITHUB_TOKEN', before.read], ['RECORD_KEEPER_TOKEN', before.write]]) if (value === undefined) delete process.env[name]; else process.env[name] = value;
     }
     assert.ok(S.wrap.calls().length > 5);
+  });
+
+  test('tokens in the environment that the caller gives to git are dropped for the push: it has the header and no variable of a token, and no other GIT_ variable', async () => {
+    const S = await session({ commits: strays(1) });
+    const gitEnv = { ...GIT_ENV, PATH: `${S.wrap.dir}${path.delimiter}${process.env.PATH}`, GITHUB_TOKEN: READ, RECORD_KEEPER_TOKEN: WRITE, GIT_DIR: '/nonexistent', GIT_WORK_TREE: '/nonexistent', GIT_ASKPASS: '/nonexistent' };
+    const got = await S.open({ options: { gitEnv } });
+    assert.equal(got.code, 0);
+    assert.equal(S.pushes().length, 1);
+    const [push] = S.pushes();
+    for (const name of ['GITHUB_TOKEN', 'RECORD_KEEPER_TOKEN', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_ASKPASS']) assert.ok(!(name in push.env), name);
+    assert.equal(push.env.GIT_CONFIG_NOSYSTEM, '1');
   });
 
   test('plan never uses the write token: no request with it, nothing asked of /user', async () => {
