@@ -841,7 +841,7 @@ A repository for a trial, with the secret set, two owners and a ruleset that req
 
 ## What is not specified here
 
-- The text of the file `records-revert.yml` and of the program: the steps, the permissions, the lines and the checks are specified, the file is stage B's.
+- The text of the file `records-revert.yml` and of the program: the steps, the permissions, the lines and the checks are specified; the program is written (`revert.mjs`, on the default branch and in no release), the file is stage B's.
 - The names of the second implementation, its builder, its fixtures and its fuzz harness (suggested only), and the words of the program's error messages beyond the lines listed.
 - How the incident text and the pages are reworded: another patch does it first, and this page does not depend on it.
 - The reference implementations and the fixtures of slices 2 and 3; their shape is named above.
