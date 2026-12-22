@@ -305,6 +305,10 @@ for a in "$@"; do
   esac
 done
 if [ "$sub" = push ] && [ -f '${dir}/before-push' ]; then . '${dir}/before-push'; fi
+if [ "$sub" = merge-base ] && [ -f '${dir}/merge-base-for' ] && case " $* " in *"$(cat '${dir}/merge-base-for')"*) true ;; *) false ;; esac; then
+  n=$(cat '${dir}/merge-base-count' 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > '${dir}/merge-base-count'
+  if [ "$n" -gt 1 ]; then exit 1; fi
+fi
 if [ "$sub" = cat-file ] && [ -f '${dir}/tamper.py' ] && case " $* " in *' cat-file commit '*) true ;; *) false ;; esac; then
   out=$('${REAL_GIT}' "$@"; echo "status=$?")
   status=\${out##*status=}
@@ -341,6 +345,8 @@ exec '${REAL_GIT}' "$@"
     tamper: (python) => fs.writeFileSync(path.join(dir, 'tamper.py'), `import sys\ntext = sys.stdin.read()\n${python}\nsys.stdout.write(text)\n`),
     cannotRead: () => { fs.writeFileSync(path.join(dir, 'tamper.py'), 'pass\n'); fs.writeFileSync(path.join(dir, 'cannot-read'), ''); },
     extraPaths: (names) => fs.writeFileSync(path.join(dir, 'extra-paths'), `${names.join('\n')}\n`),
+    /** `git merge-base` answers 1 (not an ancestor) for a commit from its second call on: the plan asks once, the check of the commit that is about to be pushed asks again. */
+    mergeBaseFailsForSecondCall: (commit) => fs.writeFileSync(path.join(dir, 'merge-base-for'), commit),
   };
 }
 
@@ -955,7 +961,7 @@ describe('the rows of step 5', () => {
     assert.deepEqual(lines(got), [...top(S, { open: 3 }), SAYS.open(e0, 7), SAYS.open(e1, 8), SAYS.open(e2, 9, ' (by account 4242, who is not an owner)'), 'done: 0 opened']);
     assert.equal(writesOf(S.state).length, 0);
     assert.equal(S.pushes().length, 0);
-    assert.ok(!S.state.requests.some((request) => request.path === '/user') === false, 'the account is asked once for a real run');
+    assert.equal(S.state.requests.filter((request) => request.path === '/user').length, 1, 'the account is asked once for a real run');
   });
 
   test('[row 1] its branch is not at the commit that the plan builds now: the line says so, and the pull request is not repaired', async () => {
@@ -1320,6 +1326,38 @@ text = text.replace('\\n\\nrevert: ', '\\n\\nrevert again: ')`);
     assert.equal(got.code, 1);
     assert.deepEqual(lines(got), [...top(S), `${short(e0.commit)}: refused to push: the commit cannot be read`, SAYS.stopped(e1), STOP_COMMIT(0)]);
     assert.equal(S.pushes().length, 0);
+  });
+
+  test('a body that cannot be made short enough: refused to push, nothing is pushed or opened for it, exit 1 (the limit is a seam: no history that a checkout can hold has a path of 60000 characters)', async () => {
+    const long = 'x'.repeat(240);
+    const S = await session({ commits: [stray(`${long}.txt`), ...strays(1)] });
+    assert.equal(S.O.length, 2);
+    const [e0, e1] = S.O;
+    const sizes = readEntries(S.O).map((entry) => [renderBody({ entry, author: 'alice', approvals: null, limit: Infinity }).length, [...Array(2000).keys()].find((limit) => renderBody({ entry, author: 'alice', approvals: null, limit: limit + 1 }) !== null) + 1]);
+    assert.ok(sizes[0][0] <= 750 && sizes[1][1] > 750, `the limit of 750 fits the short body and not the long one: ${JSON.stringify(sizes)}`);
+    const got = await S.open({ options: { bodyLimit: 750 } });
+    assert.equal(got.code, 1);
+    assert.deepEqual(lines(got), [...top(S), SAYS.pushed(e0, 41), `${short(e1.commit)}: refused to push: the body of the pull request would be longer than 750 characters`, STOP_COMMIT(1)]);
+    assert.equal(S.pushes().length, 1, 'only the commit with the short body was pushed');
+    assert.equal(postsOf(S.state).length, 1);
+    assert.ok(!branchesOf(S.w).some(([name]) => name === named(e1)), 'no branch for the commit that was refused');
+    // with the limit that the page gives, both fit
+    const again = await session({ commits: [stray(`${long}.txt`), ...strays(1)] });
+    const both = await again.open();
+    assert.equal(both.code, 0);
+    assert.equal(lines(both).at(-1), 'done: 2 opened');
+  });
+
+  test('the check says nothing of approvals for the commit that is about to be pushed (it has an act): refused to push, the run stops, exit 1', async () => {
+    const S = await session({ commits: [workflow()] });
+    const [e0] = S.O;
+    assert.equal(e0.built.acts.length, 1);
+    S.wrap.mergeBaseFailsForSecondCall(e0.built.commit);
+    const got = await S.open();
+    assert.equal(got.code, 1);
+    assert.deepEqual(lines(got), [...top(S), `${short(e0.commit)}: refused to push: the check gives no approvals line for the commit`, STOP_COMMIT(0)]);
+    assert.equal(S.pushes().length, 0);
+    assert.equal(postsOf(S.state).length, 0);
   });
 
   test('a commit that is refused after one was written: what was written stays, and the count says so', async () => {
@@ -2196,7 +2234,8 @@ describe('what a caller gives: options, seams, environment', () => {
 
   for (const [name, over] of [['a dry run that is not a boolean', { dryRun: 'yes' }], ['a timeout of 0', { timeout: 0 }], ['a negative timeout', { timeout: -5 }], ['a timeout that is not a number', { timeout: NaN }],
     ['a fetch that is no function', { fetch: 'fetch' }], ['a null sleep', { sleep: null }], ['an empty cwd', { cwd: '' }], ['a write that is no function', { write: 5 }], ['a list as the environment of git', { gitEnv: [] }],
-    ['a repo that is no string', { repo: 5 }], ['a token that is no string', { githubToken: 5 }], ['a command that is not one', { command: 'merge' }], ['an api that is no string', { api: 5 }]]) {
+    ['a repo that is no string', { repo: 5 }], ['a token that is no string', { githubToken: 5 }], ['a command that is not one', { command: 'merge' }], ['an api that is no string', { api: 5 }],
+    ['a body limit of 0', { bodyLimit: 0 }], ['a negative body limit', { bodyLimit: -1 }], ['a body limit that is not whole', { bodyLimit: 1.5 }], ['a body limit that is a string', { bodyLimit: '750' }], ['an infinite body limit', { bodyLimit: Infinity }]]) {
     test(`options with ${name} are not readable`, async () => {
       const w = world({ commits: strays(1) });
       const state = await github(w);
