@@ -2535,6 +2535,27 @@ describe('renderBody: the size, and the spans', () => {
     }
   });
 
+  test('the limit is 60000 characters: a body of exactly 60000 is kept whole, one of 60001 is no body (nothing can be dropped from it)', () => {
+    assert.equal(BODY_LIMIT, 60_000);
+    const withPath = (size) => slim(1, { restore: [`docs/decisions/${'p'.repeat(size)}`], violations: [] });
+    const base = renderBody({ entry: withPath(0), author: 'alice', approvals: null, limit: Infinity }).length;
+    const exact = withPath(60_000 - base);
+    const whole = renderBody({ entry: exact, author: 'alice', approvals: null, limit: Infinity });
+    assert.equal(whole.length, 60_000);
+    assert.equal(renderBody({ entry: exact, author: 'alice', approvals: null }), whole);
+    const over = withPath(60_001 - base);
+    assert.equal(renderBody({ entry: over, author: 'alice', approvals: null, limit: Infinity }).length, 60_001);
+    assert.equal(renderBody({ entry: over, author: 'alice', approvals: null }), null);
+  });
+
+  test('a violation line is dropped as soon as the body is one character over the limit, and not before', () => {
+    const entry = slim(1, { violations: [{ rule: 'V-05', file: 'f', detail: '', state: 'standing', paths: ['a'] }, { rule: 'V-05', file: 'f', detail: '', state: 'standing', paths: ['b'] }] });
+    const full = renderBody({ entry, author: 'alice', approvals: null, limit: Infinity });
+    assert.equal(renderBody({ entry, author: 'alice', approvals: null, limit: full.length }), full);
+    const less = renderBody({ entry, author: 'alice', approvals: null, limit: full.length - 1 });
+    assert.ok(less !== null && less.length <= full.length - 1 && less.includes('- and 1 more'));
+  });
+
   test('a body that cannot be made small enough is no body at all', () => {
     assert.equal(renderBody({ entry: big(1, 1, 300), author: 'alice', approvals: null, limit: 300 }), null);
     assert.equal(renderBody({ entry: slim(1), author: 'alice', approvals: null, limit: 10 }), null);
