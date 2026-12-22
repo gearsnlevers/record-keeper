@@ -5,14 +5,14 @@ sys.path.insert(0, os.path.dirname(__file__))
 import config_ref as ref
 from commit_lib import build_repo
 
-D = {'folder': 'docs/decisions', 'sharedFolder': 'shared', 'extraKeys': [], 'owners': [], 'approvals': 2, 'witnesses': [], 'sharedChanges': 'refuse', 'approvalCovers': 'head'}
+D = {'folder': 'docs/decisions', 'sharedFolder': 'shared', 'extraKeys': [], 'owners': [], 'approvals': 2, 'witnesses': [], 'sharedChanges': 'refuse', 'approvalCovers': 'head', 'revert': 'report'}
 SP = '.github/record-keeper/settings.yml'
 
 
-def S(folder=None, shared=None, keys=None, owners=None, approvals=2, witnesses=None, sharing='refuse', covers='head'):
+def S(folder=None, shared=None, keys=None, owners=None, approvals=2, witnesses=None, sharing='refuse', covers='head', revert='report'):
     return {'folder': folder or D['folder'], 'sharedFolder': shared or D['sharedFolder'], 'extraKeys': list(keys or []),
             'owners': [{'login': l, 'id': i} for l, i in (owners or [])], 'approvals': approvals,
-            'witnesses': [{'login': l, 'id': i} for l, i in (witnesses or [])], 'sharedChanges': sharing, 'approvalCovers': covers}
+            'witnesses': [{'login': l, 'id': i} for l, i in (witnesses or [])], 'sharedChanges': sharing, 'approvalCovers': covers, 'revert': revert}
 
 
 texts = []
@@ -212,7 +212,7 @@ T('ac05-comment-and-spaces', 'approval-covers:   change   # the owners agreed\n'
 T('ac06-crlf', 'approval-covers: change\r\nfolder: docs/adr\r\n', S('docs/adr', covers='change'), [], 'line ends')
 T('ac07-beside-shared-changes', 'shared-changes: allow\napproval-covers: change\n', S(sharing='allow', covers='change'), [], 'the two last settings are independent')
 T('ac08-all-eight', 'folder: docs/adr\nshared-folder: core\nextra-keys: [repos]\nowners: [alice/1001]\napprovals: 1\nwitnesses: [carol/1003]\nshared-changes: allow\napproval-covers: change\n',
-  S('docs/adr', 'core', ['repos'], [('alice', 1001)], 1, [('carol', 1003)], 'allow', 'change'), [], 'every setting')
+  S('docs/adr', 'core', ['repos'], [('alice', 1001)], 1, [('carol', 1003)], 'allow', 'change'), [], 'the eight settings that came before revert')
 T('ac09-other-word', 'approval-covers: earlier\n', S(), [P(1, 'S-07', 'earlier')], 'a word that is not one of the two values (it is the name of a result, not of a value)')
 T('ac10-capital', 'approval-covers: Change\n', S(), [P(1, 'S-07', 'Change')], 'the values are compared exactly')
 T('ac11-quoted-capital', 'approval-covers: "HEAD"\n', S(), [P(1, 'S-07', 'HEAD')], 'a quoted value is compared exactly too')
@@ -228,6 +228,36 @@ T('ac20-twice-the-same', 'approval-covers: change\napproval-covers: change\n', S
 T('ac21-bad-leaves-the-rest', 'shared-folder: core\napproval-covers: both\napprovals: 1\n', S(shared='core', approvals=1), [P(2, 'S-07', 'both')], 'a bad value leaves the default for this key and the rest is read')
 T('ac22-key-case', 'Approval-covers: change\napproval_covers: change\n', S(), [P(1, 'S-05', 'Approval-covers'), P(2, 'S-05', 'approval_covers')], 'the key is compared exactly: other spellings are not settings')
 T('ac23-broken-line-counts-as-the-key', 'approval-covers: change\napproval-covers: [a\n', S(), [P(1, 'S-04', 'approval-covers'), P(2, 'S-03', 'approval-covers: [a')], 'a line that is not in the subset still counts as a line of the key: the readable line is S-04, the broken one keeps its S-03, and the key has its default')
+
+# ---------------------------------------------------------------- revert
+T('rv01-pull-request', 'revert: pull-request\n', S(revert='pull-request'), [], 'the value that lets the revert writer open the pull requests that the plan offers')
+T('rv02-report-explicit', 'revert: report\n', S(), [], 'the default written out: the same settings as no line')
+T('rv03-quoted-values', "revert: \"pull-request\"\n", S(revert='pull-request'), [], 'a double-quoted value is the same string')
+T('rv04-single-quoted-report', "revert: 'report'\n", S(), [], 'a single-quoted value is the same string')
+T('rv05-comment-and-spaces', 'revert:   pull-request   # the owners agreed\n', S(revert='pull-request'), [], 'spaces around the value and a comment after it')
+T('rv06-crlf', 'revert: pull-request\r\nfolder: docs/adr\r\n', S('docs/adr', revert='pull-request'), [], 'line ends')
+T('rv07-beside-approval-covers', 'approval-covers: change\nrevert: pull-request\n', S(covers='change', revert='pull-request'), [], 'the two last settings are independent')
+T('rv08-all-nine', 'folder: docs/adr\nshared-folder: core\nextra-keys: [repos]\nowners: [alice/1001]\napprovals: 1\nwitnesses: [carol/1003]\nshared-changes: allow\napproval-covers: change\nrevert: pull-request\n',
+  S('docs/adr', 'core', ['repos'], [('alice', 1001)], 1, [('carol', 1003)], 'allow', 'change', 'pull-request'), [], 'every setting')
+T('rv09-other-word', 'revert: merge\n', S(), [P(1, 'S-07', 'merge')], 'a word that is not one of the two values (a revert pull request is never merged by the kit)')
+T('rv10-capital', 'revert: Report\n', S(), [P(1, 'S-07', 'Report')], 'the values are compared exactly')
+T('rv11-quoted-capital', 'revert: "PULL-REQUEST"\n', S(), [P(1, 'S-07', 'PULL-REQUEST')], 'a quoted value is compared exactly too')
+T('rv12-empty-string', "revert: ''\n", S(), [P(1, 'S-07', '')], 'an empty string is not a value')
+T('rv13-integer', 'revert: 1\n', S(), [P(1, 'S-07', '1')], 'a number is not a value')
+T('rv14-report-with-a-space', 'revert: "report "\n', S(), [P(1, 'S-07', 'report ')], 'a value with a space after it is not report')
+T('rv15-underscore', 'revert: pull_request\n', S(), [P(1, 'S-07', 'pull_request')], 'the value has a hyphen, and a word with an underscore is another value')
+T('rv16-two-words', 'revert: pull request\n', S(), [P(1, 'S-03', 'revert: pull request')], 'a plain scalar holds no space: the line is not in the subset, so S-03 and not S-07')
+T('rv17-yes-is-not-in-the-subset', 'revert: yes\n', S(), [P(1, 'S-03', 'revert: yes')], 'yes is a word that YAML reads as a boolean: not in the subset, so S-03 and not S-07')
+T('rv18-list', 'revert: [pull-request]\n', S(), [P(1, 'S-06', 'revert')], 'a list for a single value')
+T('rv19-empty-list', 'revert: []\n', S(), [P(1, 'S-06', 'revert')], 'the empty list too')
+T('rv20-no-value', 'revert:\n', S(), [P(1, 'S-06', 'revert')], 'no value is not a value')
+T('rv21-twice', 'revert: pull-request\nrevert: report\n', S(), [P(1, 'S-04', 'revert'), P(2, 'S-04', 'revert')], 'a key set twice takes its default, whichever values the lines have')
+T('rv22-twice-the-same', 'revert: pull-request\nrevert: pull-request\n', S(), [P(1, 'S-04', 'revert'), P(2, 'S-04', 'revert')], 'the same value twice is still twice: report, not pull-request')
+T('rv23-bad-leaves-the-rest', 'shared-folder: core\nrevert: merge\napprovals: 1\n', S(shared='core', approvals=1), [P(2, 'S-07', 'merge')], 'a bad value leaves the default for this key and the rest is read')
+T('rv24-key-case', 'Revert: pull-request\nrevert_x: pull-request\n', S(), [P(1, 'S-05', 'Revert'), P(2, 'S-05', 'revert_x')], 'the key is compared exactly: other spellings are not settings')
+T('rv25-broken-line-counts-as-the-key', 'revert: pull-request\nrevert: [a\n', S(), [P(1, 'S-04', 'revert'), P(2, 'S-03', 'revert: [a')], 'a line that is not in the subset still counts as a line of the key: the readable line is S-04, the broken one keeps its S-03, and the key has its default')
+T('rv26-name-of-a-property-of-objects', 'revert: toString\nrevert_: __proto__\n', S(), [P(1, 'S-07', 'toString'), P(2, 'S-05', 'revert_')], 'the words of an object are no values, and a key that is not revert is no setting')
+T('rv27-keys-of-objects', 'constructor: report\ntoString: pull-request\n__proto__: pull-request\n', S(), [P(1, 'S-05', 'constructor'), P(2, 'S-05', 'toString'), P(3, 'S-03', '__proto__: pull-request')], 'the keys of an object are not settings (the table is a map), and a key that starts with an underscore is not in the subset')
 
 T('s04e-extra-keys-twice', 'extra-keys: [a]\nextra-keys: [b]\n', S(), [P(1, 'S-04', 'extra-keys'), P(2, 'S-04', 'extra-keys')], 'a list set twice')
 T('s04f-others-unaffected', 'folder: a\nshared-folder: s\nfolder: b\nextra-keys: [k]\n', S(None, 's', ['k']), [P(1, 'S-04', 'folder'), P(3, 'S-04', 'folder')], 'the other keys are read')
@@ -414,6 +444,8 @@ TR('t21-shared-changes-in-a-tree', [{'path': SP, 'content': 'shared-folder: core
 TR('t22-shared-changes-bad-in-a-tree', [{'path': SP, 'content': 'shared-changes: deny\n'}], S(), [P(1, 'S-07', 'deny')], 'a bad value in a commit: S-07 with the settings path as the file, and the default')
 TR('t23-approval-covers-in-a-tree', [{'path': SP, 'content': 'approvals: 1\napproval-covers: change\n'}], S(approvals=1, covers='change'), [], 'the setting is read from a commit like the others')
 TR('t24-approval-covers-bad-in-a-tree', [{'path': SP, 'content': 'approval-covers: both\n'}], S(), [P(1, 'S-07', 'both')], 'a bad value in a commit: S-07 with the settings path as the file, and the default')
+TR('t25-revert-in-a-tree', [{'path': SP, 'content': 'approvals: 1\nrevert: pull-request\n'}], S(approvals=1, revert='pull-request'), [], 'the setting is read from a commit like the others')
+TR('t26-revert-bad-in-a-tree', [{'path': SP, 'content': 'revert: merge\n'}], S(), [P(1, 'S-07', 'merge')], 'a bad value in a commit: S-07 with the settings path as the file, and the default')
 TR('t19-bad-utf8-file', [{'path': SP, 'content': b'folder: \xff\n'}], S(), [P(None, 'S-02', 'not UTF-8')], 'bytes that are not UTF-8, read from a blob')
 
 # ---------------------------------------------------------------- check against the reference

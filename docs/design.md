@@ -288,6 +288,7 @@ folder: docs/decisions            # where the records live; any folder works, bu
 shared-folder: shared             # the subfolder of `folder` for records that bind several repositories
 shared-changes: refuse            # refuse (P-08) or allow: with allow the kit leaves changes in the shared folder to the repository's own check
 approval-covers: head             # head or change: with change an owner's approval of an earlier commit still counts when the files of the change are the same there (decided 2026-11-28; in the release v1.4.0)
+revert: report                    # report or pull-request: with pull-request a daily workflow opens the revert pull requests that the plan offers, at most three at a time, and never merges (decided 2026-12-20; on the default branch, in no release)
 owners: [alice/1001, bob/1002]    # accounts as login/id, matched by the numeric ID: they approve an erratum, an acceptance, a deviation entry and a change to the settings (M2.4 wrote it as one word; docs/settings.md says why)
 approvals: 2                      # how many owners must approve: 2 by default; 1 is the single-owner mode ("Single-owner mode"), which the setup check reports once, on the pull request that starts it
 witnesses: []                     # accounts that are told, by mention, of every announced act but cannot approve; worth having in the single-owner mode

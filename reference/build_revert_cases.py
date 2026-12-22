@@ -122,14 +122,14 @@ def E(commit_, parent, status, vs, **more):
 
 
 def OFFERED(c, p, vs, restore, left=(), acts=(), tree=None):
-    return E(c, p, 'offered', vs, restore=list(restore), leftAlone=list(left), built={'tree': tree, 'problems': 0, 'acts': acts_of(acts)})
+    return E(c, p, 'offered', vs, restore=list(restore), leftAlone=list(left), built={'tree': tree, 'problems': 0, 'acts': acts_of(acts), 'commit': None})
 
 
 def REFUSED(c, p, vs, restore, problems, first, left=(), acts=(), tree=None):
     """`problems` is the list of (file, rule, detail) that the check finds, the first in the order of the check; `first` is the first of them in the words of the check."""
     more = ' (and %d more)' % (len(problems) - 1) if len(problems) > 1 else ''
     got = [{'file': f, 'rule': r, 'detail': '' if r.startswith('V-') else d} for f, r, d in problems]
-    return E(c, p, 'not-possible', vs, restore=list(restore), leftAlone=list(left), built={'tree': tree, 'problems': len(problems), 'acts': acts_of(acts)},
+    return E(c, p, 'not-possible', vs, restore=list(restore), leftAlone=list(left), built={'tree': tree, 'problems': len(problems), 'acts': acts_of(acts), 'commit': None},
              reason={'code': 'refused', 'text': 'the check refuses it: ' + first + more, 'problems': got})
 
 
@@ -141,7 +141,7 @@ def LATER(c, p, vs, restore, paths, left=()):
 
 def BAR(c, p, vs, restore, acts, bar, left=(), tree=None):
     text = 'it would change the owners or the protocol, which needs every owner and seven days (the amendment bar)'
-    return E(c, p, 'not-possible', vs, restore=list(restore), leftAlone=list(left), built={'tree': tree, 'problems': 0, 'acts': acts_of(acts)},
+    return E(c, p, 'not-possible', vs, restore=list(restore), leftAlone=list(left), built={'tree': tree, 'problems': 0, 'acts': acts_of(acts), 'commit': None},
              reason={'code': 'needs-the-bar', 'text': text, 'acts': acts_of(bar)})
 
 
@@ -523,6 +523,20 @@ case('f02-the-protocol-table-changes', 'The table of generations of the index na
      reverts=[BAR('c1', 'c0', [V('A-03', None, f'amendment {README}: no pull request', [README])], [README], [('amendment', README)], [('amendment', README)], tree='=c0')])
 
 
+BOT = 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
+
+
+def by_hand(repo, tip, tree, commit):
+    """The id of the commit that the plan builds, written here as the bytes of the commit object that docs/revert.md describes ("What the program reads"), and hashed by
+    `git hash-object` (the tree need not be in this repository: the reference builds in a copy): one parent, the tip; the tree that the check judged; the author and the committer the
+    bot, at the committer time of the tip as its object writes it (seconds and time zone); the message `revert: <12 hex digits of the commit>`. It is what a case is written to show for `built.commit`; the reference makes
+    the id with `git commit-tree` and the generator stops when the two differ."""
+    header = subprocess.run(['git', '-C', repo, 'cat-file', 'commit', tip], capture_output=True, text=True, check=True, env=env).stdout.split('\n\n')[0]
+    when = re.search(r'^committer .*> ([0-9]+ [+-][0-9]{4})$', header, re.M).group(1)
+    body = f'tree {tree}\nparent {tip}\nauthor {BOT} {when}\ncommitter {BOT} {when}\n\nrevert: {commit[:12]}\n'
+    return subprocess.run(['git', '-C', repo, 'hash-object', '-t', 'commit', '--stdin'], input=body, capture_output=True, text=True, check=True, env=env).stdout.strip()
+
+
 def one(cid):
     """The record of a case for the fixture and the lines to print when what the reference says is not what was written. Runs in a process of its own."""
     c = next(x for x in CASES if x['id'] == cid)
@@ -547,6 +561,7 @@ def one(cid):
             tree = w['built']['tree']
             if tree is None: w['built']['tree'] = g['built']['tree'] if 'built' in g else None
             elif tree.startswith('='): w['built']['tree'] = subprocess.run(['git', '-C', repo, 'rev-parse', ids[tree[1:]] + '^{tree}'], capture_output=True, text=True, check=True, env=env).stdout.strip()
+            if w['built']['tree'] is not None: w['built']['commit'] = by_hand(repo, head, w['built']['tree'], ids[w['commit'].strip('@')])
         want_blocks = c['blocks'] if c['blocks'] is not None else blocks_of(want_entries)
         got_blocks = {}
         kind, plan = effects.plan(repo, head, c['adopted'], frm, since, evidence, [], '2026-11-10T03:00:00Z', TEXTS, blocks_out=got_blocks)
