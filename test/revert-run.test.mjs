@@ -2133,6 +2133,18 @@ describe('the token', () => {
     assert.ok(second.requests.every((request) => request.authorization === undefined), 'and sent no header');
   });
 
+  test('the header is for the address that the push goes to, which is not the address that fetch uses when the remote has a push address of its own', async () => {
+    const S = await session({ commits: strays(1) });
+    const pushTo = `file://${S.w.remote}`;
+    git(S.w.work, ['config', 'remote.origin.pushurl', pushTo]);
+    S.address = pushTo;
+    const got = await S.open();
+    assert.equal(got.code, 0, got.stdout);
+    assert.equal(S.pushes().length, 1);
+    assert.equal(S.pushes()[0].env.GIT_CONFIG_KEY_0, `http.${pushTo}/.extraheader`);
+    assert.notEqual(pushTo, S.w.remote);
+  });
+
   test('a redirect of the remote to another address does not carry the header there', async () => {
     const S = await session({ commits: strays(1) });
     const second = await recorder();
