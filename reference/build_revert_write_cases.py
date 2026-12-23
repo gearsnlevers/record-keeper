@@ -168,6 +168,7 @@ arg('a09-unknown-option', 'No option but these.', ['plan', '--repo', 'owner/name
 arg('a10-repo-without-value', '--repo needs its value.', ['plan', '--repo'], ['usage'])
 arg('a11-command-is-case-sensitive', 'The commands are `plan` and `open`.', ['Plan', '--repo', 'owner/name'], ['usage'])
 arg('a12-two-commands', 'One command.', ['plan', 'open', '--repo', 'owner/name'], ['usage'])
+arg('a14-merge-is-no-command', 'Two commands and no more: the program never merges, and a word for it is no command.', ['merge', '--repo', 'owner/name'], ['usage'])
 arg('a13-the-repo-is-not-checked-here', 'A `--repo` that is not `owner/name` is a refusal of the run (step 1, exit 2), not of the command line.', ['plan', '--repo', 'owner'], OK('plan', 'owner', False))
 
 # ================================================================================================================================ reverts
@@ -198,6 +199,8 @@ rv('r15-short-id', 'The marker holds a full id: twelve digits are not one.', pr(
 rv('r16-id-of-39-digits', 'The marker holds a full id of 40 or 64 digits.', pr(41, C[1], body='<!-- record-keeper:revert %s -->' % C[1][:39]), None)
 rv('r17-id-in-capitals', 'The digits are lower-case hex.', pr(41, C[1], body='<!-- record-keeper:revert %s -->' % C[1].upper()), None)
 rv('r18-branch-in-capitals', 'The branch has 12 lower-case hex digits.', pr(41, C[1], ref='record-keeper/revert-' + GOOD12.upper()), None)
+rv('r32-id-with-a-capital-after-the-twelfth-digit', 'The digits are lower-case hex, all of them: the twelve of the branch are the first twelve of the marker, and a capital letter further on is no digit of the pattern.',
+   pr(41, C[1], body='<!-- record-keeper:revert %s -->' % (C[1][:18] + C[1][18:19].upper() + C[1][19:])), None)
 rv('r19-branch-of-11-digits', 'The branch has 12 digits.', pr(41, C[1], ref='record-keeper/revert-' + GOOD12[:11]), None)
 rv('r20-branch-of-13-digits', 'The branch has 12 digits, no more.', pr(41, C[1], ref='record-keeper/revert-' + C[1][:13]), None)
 rv('r21-branch-with-a-suffix', 'The branch is the pattern and nothing after it.', pr(41, C[1], ref='record-keeper/revert-' + GOOD12 + '-2'), None)
@@ -498,6 +501,12 @@ huge['violations'][0]['detail'] = 'z' * 70000
 body_case('l06-a-line-is-dropped-whole', 'The body is cut by dropping violation lines from the end and never inside a code span: a first line that is too long by itself is dropped whole, the line before it too, and the body says `and 2 more`.',
           huge, ['and 2 more'],
           'This pull request puts `f00.txt` back as it was at %s, the first parent of commit %s.' % (huge['parent'][:12], huge['commit']), NOACT, CLOSE, tags=['and-more'])
+
+many = {**limit_entry(1, 3000), 'restore': ['t%02d.txt' % n for n in range(1, 11)]}
+many['violations'][0]['detail'] = 'z' * 70000
+body_case('l07-the-only-line-is-dropped-and-ten-paths-stay', 'Every violation line is dropped (the one line is too long by itself) and the body says `and 1 more`; the sentence still names the ten files that it puts back, with no `and N more`: only the violation lines are dropped.',
+          many, ['and 1 more'],
+          'This pull request puts %s back as they were at %s, the first parent of commit %s.' % (', '.join('`t%02d.txt`' % n for n in range(1, 11)), many['parent'][:12], many['commit']), NOACT, CLOSE, tags=['and-more'])
 
 # ================================================================================================================================ runs: the table of step 5
 def L(n, text): return '%s: %s' % (short(C[n]), text)
