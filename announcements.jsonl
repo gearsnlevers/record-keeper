@@ -29,3 +29,5 @@
 {"at":"2026-12-20T15:57:37Z","event":"announced","key":"7d2efeb54cf3982f7768741c2103139f0a2add70","acts":[{"kind":"code","path":"record-keeper.mjs"}],"told":[28791378,348527658]}
 {"at":"2026-12-21T19:23:32Z","event":"announced","key":"02e9f43307202cc35d55247faccb8e839cddc759","acts":[{"kind":"code","path":"check-pull-request.mjs"},{"kind":"code","path":"rerun.mjs"},{"kind":"code","path":"run-audit.mjs"}],"told":[28791378,348527658]}
 {"at":"2026-12-22T13:46:32Z","event":"announced","key":"11bbb9fece87b24818c9181fb344f4cfba789ceb","acts":[{"kind":"code","path":"record-keeper.mjs"},{"kind":"code","path":"run-audit.mjs"}],"told":[28791378,348527658]}
+{"at":"2026-12-23T04:23:57Z","event":"announced","key":"49b649dd7f17597d1a86c0b54540a6d9ea9431da","acts":[{"kind":"code","path":"revert.mjs"}],"told":[28791378,348527658]}
+{"at":"2026-12-23T04:23:57Z","event":"announced","key":"663f32d08fc72e1b45eaf4096e4a3418b6ffd055","acts":[{"kind":"code","path":"record-keeper.mjs"},{"kind":"code","path":"setup-check.mjs"}],"told":[28791378,348527658]}
