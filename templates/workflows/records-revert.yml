@@ -7,8 +7,8 @@ name: Records revert
 # It runs from the default branch only: on a schedule and by hand. A pull request never starts it. The job has no `if:`, so nothing can skip it unseen.
 #
 # The token of this workflow can read and nothing else, and every read is made with it. The writes (one branch and one pull request for each commit) are made with the
-# repository secret RECORD_KEEPER_TOKEN, a fine-grained token for this repository with Contents, Pull requests and Workflows write, and only by the last step: it runs
-# when the step before it says that there is a pull request to open, so a run that opens nothing never gives the secret to any process.
+# repository secret of the updater, a fine-grained token for this repository with Contents, Pull requests and Workflows write, and only by the last step: it runs when the
+# step before it says that there is a pull request to open, so a run that opens nothing never gives the secret to any process. The name of the secret is in that step and nowhere else.
 on:
   schedule:
     - cron: '23 4 * * *'

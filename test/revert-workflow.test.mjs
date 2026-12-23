@@ -141,8 +141,9 @@ function lint(text) {
   const secretLines = text.split('\n').filter((line) => line.includes('secrets.'));
   if (secretLines.length !== 1 || secretLines[0] !== SECRET_LINE) found.push(`secrets: ${secretLines.length}`);
   for (const [at, step] of steps.entries()) if (at !== 3 && (step.some((line) => line.includes('secrets.')) || step.some((line) => line.includes('RECORD_KEEPER_TOKEN')))) found.push(`the secret in step ${at + 1}`);
-  const codeSecretNames = code.filter((line) => line.includes('RECORD_KEEPER_TOKEN'));
-  if (codeSecretNames.length !== 1 || (open !== undefined && codeSecretNames.some((line) => !open.includes(line)))) found.push('the name of the secret is outside step 4');
+  // the name of the secret too: one line in the whole file, a comment included, and it is the line of step 4
+  const named = text.split('\n').filter((line) => line.includes('RECORD_KEEPER_TOKEN'));
+  if (named.length !== 1 || named[0] !== SECRET_LINE || (open !== undefined && !open.includes(named[0]))) found.push('the name of the secret is outside step 4');
   if (code.some((line) => /secrets\.(?!RECORD_KEEPER_TOKEN\b)/.test(line))) found.push('another secret');
   if (code.filter((line) => line.includes('github.token')).length !== 2) found.push('github.token');
   if (/secrets\./.test(text.split('\n').slice(0, text.split('\n').findIndex((l) => l === 'jobs:')).filter((line) => !line.trimStart().startsWith('#')).join('\n'))) found.push('a secret above the job');
@@ -226,7 +227,7 @@ describe('the workflow file of the revert writer', () => {
     const open = lines.findIndex((line) => line === '      - name: Open the revert pull requests');
     assert.ok(open > 0 && at > open, 'the secret comes after the start of step 4');
     assert.ok(lines.slice(at + 1).every((line) => !line.startsWith('      - ')), 'and no step follows it');
-    assert.equal(lines.slice(0, open).filter((line) => line.includes('RECORD_KEEPER_TOKEN')).every((line) => line.trimStart().startsWith('#')), true, 'before step 4 the name is in a comment at most');
+    assert.deepEqual(lines.filter((line) => line.includes('RECORD_KEEPER_TOKEN')), [SECRET_LINE], 'the name of the secret is on one line of the file, a comment included, and it is the line of step 4');
     assert.ok(!/node [^\n]*RECORD_KEEPER_TOKEN/.test(workflow), 'never on a command line');
     assert.deepEqual(codeOf(workflow).filter((line) => line.includes('RECORD_KEEPER_TOKEN')), [SECRET_LINE], 'the one line of step 4 that has the key and the expression');
   });
@@ -368,6 +369,7 @@ describe('the rules of the page, tried on damaged copies of the workflow of the 
     ['the secret at job level', damage('    timeout-minutes: 15\n', `    timeout-minutes: 15\n    env:\n${SECRET_LINE}\n`), /environment outside a step|secrets: 2|the name of the secret|an expression/],
     ['the secret at the top of the file', damage('\npermissions:\n', `\nenv:\n  T: \${{ secrets.RECORD_KEEPER_TOKEN }}\n\npermissions:\n`), /a secret above the job|secrets: 2|environment outside a step|an expression/],
     ['the secret in a comment', damage('# It runs from', '# secrets.RECORD_KEEPER_TOKEN is the secret.\n# It runs from'), /secrets: 2/],
+    ['the name of the secret in a comment', damage('# It runs from', '# The secret is RECORD_KEEPER_TOKEN.\n# It runs from'), /the name of the secret is outside step 4/],
     ['no secret in step 4', damage(`${SECRET_LINE}\n`, ''), /secrets: 0|environment of step 4/],
     ['the secret of step 4 under another name', damage('RECORD_KEEPER_TOKEN: ${{ secrets.RECORD_KEEPER_TOKEN }}', 'GH_TOKEN: ${{ secrets.RECORD_KEEPER_TOKEN }}'), /environment of step 4|secrets: |the name of the secret/],
     ['another secret in step 4', damage('RECORD_KEEPER_TOKEN: ${{ secrets.RECORD_KEEPER_TOKEN }}', 'RECORD_KEEPER_TOKEN: ${{ secrets.OTHER_TOKEN }}'), /another secret|secrets: |an expression/],
