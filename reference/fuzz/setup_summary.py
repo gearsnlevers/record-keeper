@@ -24,10 +24,10 @@ for path in sorted(glob.glob(os.path.join(dir_, 'cmp-*.txt'))):
 
 # What a run must have reached: every finding, every topic that is checked and every topic that is not, every state of every part of the input, both sides of every limit.
 CODES = ['audit-dead', 'check-not-required', 'check-not-strict', 'bypass-always', 'pull-request-target-blocked', 'codeowners-missing', 'codeowners-uncovered', 'owners-few', 'owner-mismatch', 'managed-differs', 'block-unusable', 'manifest-unreadable', 'pin-missing', 'pin-unusable',
-         'settings-missing', 'settings-unusable', 'secret-not-set', 'audit-workflow-missing', 'audit-record-unreadable', 'audit-record-future', 'single-owner', 'audit-not-yet', 'not-checked']
+         'settings-missing', 'settings-unusable', 'secret-not-set', 'revert-secret-not-set', 'revert-not-installed', 'audit-workflow-missing', 'audit-record-unreadable', 'audit-record-future', 'single-owner', 'audit-not-yet', 'not-checked']
 TOPICS = ['github', 'repository', 'rules', 'branch protection', 'strict', 'bypass', 'actions policy', 'accounts', 'codeowners', 'release', 'secret', 'audit', 'age']
-PASSED = ['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'actions-policy', 'pin', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit']
-PATHS = ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml']
+PASSED = ['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'actions-policy', 'pin', 'manifest', 'managed-files', 'secret', 'revert-secret', 'revert-installed', 'audit-workflow', 'audit']
+PATHS = ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml', '.github/workflows/records-revert.yml']
 REASONS = ['a pattern longer than 300 characters', 'a pattern that starts with !', 'a pattern with \\, [, ] or ?', 'a pattern with no name', 'a pattern with an empty part', 'a pattern with more than 12 parts', 'a pattern with ** inside a name',
            'an owner that is not @name, @org/team or an e-mail address']
 WANTED = ['finding ' + code for code in CODES] + ['not-checked ' + topic for topic in TOPICS] + ['passed ' + topic for topic in PASSED]
@@ -39,6 +39,12 @@ WANTED += ['release read', 'release not-checked', 'release unlisted', 'release n
 WANTED += ['file not in the tree', 'file absent', 'file not a file', 'file with no digest', 'file with another digest', 'file with another size', 'file as released', 'files differing 0', 'files differing 1', 'files differing 2 to 8', 'files differing more than 8']
 WANTED += ['block not in the tree', 'block file absent', 'block file other', 'block file large', 'block no markers', 'block with another digest', 'block with another size', 'block as released', 'release has a block', 'release has no block']
 WANTED += ['block refused ' + why for why in ['partial-line', 'begin-without-end', 'end-without-begin', 'reversed', 'doubled']]
+WANTED += ['revert setting left out', 'revert setting report', 'revert setting pull-request', 'revert setting other', 'revert on, local: silent about the secret', 'revert on, pull request: not looked at',
+           'revert on, revertFiles left out', 'revert on, files installed', 'revert on, files not installed']
+WANTED += ['revert on, secretSet %s: %s' % pair for pair in (('True', 'found fine'), ('False', 'not-set'), ('None', 'not checked'))]
+WANTED += ['revert on, %s %s' % (part, state) for part in ('workflow', 'program') for state in ('file', 'absent', 'other', 'left out')]
+# what must never be reached: the revert says something for a repository that did not switch it on
+FORBIDDEN = ['revert said while not on', 'revert on, local: said the secret', 'revert on, pull request: said the secret', 'revert on, pull request: no note']
 WANTED += ['auditWorkflow file', 'auditWorkflow absent', 'auditWorkflow other', 'repo ok', 'repo not ok', 'rules ok', 'rules not ok', 'rules requiring 0', 'rules requiring 1', 'rules requiring 2 or more', 'rules entries 0', 'rules entries some']
 WANTED += ['not looked at bypass', 'not looked at own', 'not looked at secret', 'not looked at actions policy', 'approvals 1, not a pull request: silent', 'approvals 1, pull request, base absent: said', 'approvals 1, pull request, base not-read: silent',
            'approvals 1, pull request, base other approvals: said', 'approvals 1, pull request, base same owners: silent', 'approvals 1, pull request, base other owners: said']
@@ -61,8 +67,10 @@ WANTED += ['codeowners unreadable: ' + reason for reason in REASONS]
 WANTED += ['pattern anchored', 'pattern not anchored', 'pattern folder', 'pattern wild last part', 'pattern with **', 'pattern ending in **', 'pattern starting with **', 'pattern with no owner', 'pattern with several owners', 'owner team', 'owner email',
            'owner user', 'path owned', 'path not owned']
 missing = [key for key in WANTED if hits.get(key, 0) == 0]
+reached = [key for key in FORBIDDEN if hits.get(key, 0) != 0]
 print(inputs, 'inputs generated,', compared, 'compared,', differences, 'differences')
 for key in sorted(hits):
     print('%8d  %s' % (hits[key], key))
 print('branches never hit:', 'none' if not missing else ', '.join(missing))
-sys.exit(1 if missing or differences or compared != inputs else 0)
+print('branches that must never be hit:', 'none hit' if not reached else ', '.join(reached))
+sys.exit(1 if missing or reached or differences or compared != inputs else 0)

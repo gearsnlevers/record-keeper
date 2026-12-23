@@ -18,16 +18,16 @@ import setup_ref as ref  # noqa: E402
 HOUR = 3600 * 1000
 NOW = calendar.timegm((2026, 11, 18, 12, 0, 0)) * 1000
 CHECK = 'Records integrity'
-SEGMENTS = ['.github', 'workflows', 'records-audit.yml', 'records-integrity.yml', 'records-updater.yml', 'records-setup-check.yml', 'records-review-signal.yml', 'records-rerun.yml', 'record-keeper', 'record-keeper.yml', 'settings.yml', 'docs', 'a', 'b', 'x.md']
+SEGMENTS = ['.github', 'workflows', 'records-audit.yml', 'records-integrity.yml', 'records-updater.yml', 'records-setup-check.yml', 'records-review-signal.yml', 'records-rerun.yml', 'records-revert.yml', 'record-keeper', 'record-keeper.yml', 'settings.yml', 'docs', 'a', 'b', 'x.md']
 GLOBS = ['*', '**', 'records-*.yml', '*.yml', '*.md', 'record-*', 'a*', '*b', '*a*b*', 'settings.*']
 OWNERS = ['@a', '@b', '@org/team', 'x@example.com', '@alice-1']
 BAD_OWNERS = ['alice', '@', '@-x', '@a/', 'a@b', '@' + 'a' * 40]
 BAD_PATTERNS = ['!x', '/a[b]', '/a?', 'a\\b', '/', '//', '/a//b', '/a**b', '**b', '/' + '/'.join(['a'] * 13), 'a' * 301, '/a[']
-PATHS = ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml']
+PATHS = ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml', '.github/workflows/records-revert.yml']
 LOGINS = ['alice', 'bob', 'carol', 'dave-1', 'eve', 'Frank', 'g', 'h-h']
 WHY = ['GET /x answered 403', 'GET /y answered 502: bad', 'the answer is not what the check needs', 'timeout', 'x\ny', '::error::z']
 HEX = '0123456789abcdef'
-WORKFLOWS = ['.github/workflows/records-audit.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml']
+WORKFLOWS = ['.github/workflows/records-audit.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml', '.github/workflows/records-revert.yml']
 TRIGGER_BASES = [
     'name: Records integrity\n\n# It runs on pull_request_target.\non:\n  pull_request_target:\n    types: [opened, synchronize, edited]\n\npermissions: {}\n\njobs:\n  check:\n    name: x\n    steps:\n      - run: echo "on: pull_request_target"\n',
     'name: Records setup check\n\n# (pull_request, never pull_request_target)\non:\n  schedule:\n    - cron: \'37 7 * * *\'\n  workflow_dispatch:\n  pull_request:\n    paths:\n      - \'.github/x\'\n\npermissions:\n  contents: read\n',
@@ -115,7 +115,17 @@ def gen_settings(r):
     if maybe(r, 0.25):
         for _ in range(r.choice([1, 1, 1, 2, 3])):
             problems.append({'rule': r.choice(['S-02', 'S-03', 'S-04', 'S-05', 'S-06', 'S-07']), 'line': None if maybe(r, 0.1) else r.randint(1, 20)})
-    return {'state': 'read', 'problems': problems, 'owners': owners, 'approvals': r.choices([1, 2, 3, 4, 99], [24, 56, 8, 6, 6])[0]}
+    found = {'state': 'read', 'problems': problems, 'owners': owners, 'approvals': r.choices([1, 2, 3, 4, 99], [24, 56, 8, 6, 6])[0]}
+    # the setting of the revert (docs/revert.md): the runner reads it from the file, so it is one of two words; a key that is left out says nothing about the revert, and so
+    # does a value that is not the word (a decision is made from what it is given: it must not read the word loosely)
+    roll = r.random()
+    if roll < 0.55:
+        found['revert'] = 'pull-request'
+    elif roll < 0.80:
+        found['revert'] = 'report'
+    elif roll < 0.85:
+        found['revert'] = r.choice(['Pull-Request', 'pull-request ', 'x', '', None])
+    return found
 
 
 def gen_codeowners(r, mode=None):
@@ -426,6 +436,11 @@ def gen_decision(r):
         'tree': gen_tree(r, release), 'auditWorkflow': r.choices(['file', 'absent', 'other'], [88, 8, 4])[0],
         'github': github,
     }
+    # what is at the two files of the revert, which the runner reads only to say it: left out when it was not asked for, and sometimes with one part missing
+    if maybe(r, 0.85):
+        decision['revertFiles'] = {'workflow': r.choices(['file', 'absent', 'other'], [70, 20, 10])[0], 'program': r.choices(['file', 'absent', 'other'], [70, 20, 10])[0]}
+        if maybe(r, 0.1):
+            del decision['revertFiles'][r.choice(['workflow', 'program'])]
     # what the workflows of the kit say of pull_request_target: left out when it was not asked for
     if maybe(r, 0.85):
         weights = r.choice([[1, 1, 1, 1, 10], [1, 1, 1, 1, 3], [1, 1, 2, 5, 3]])
@@ -437,7 +452,7 @@ def gen_decision(r):
 
 
 def ownership(r):
-    """A CODEOWNERS file and the paths to ask about: the six that the check asks about, and others made of the same parts."""
+    """A CODEOWNERS file and the paths to ask about: the nine that the check asks about, and others made of the same parts."""
     text = gen_codeowners_text(r, 'any', bad=0.10)
     paths = list(PATHS)
     for _ in range(r.choice([3, 6, 10])):
@@ -526,6 +541,27 @@ def classify(item, expect):
         hits.add('own repository')
     hits.add('event %s' % inp['event'])
     hits.add('secretSet %s' % inp['secretSet'])
+    codes = [f['code'] for f in answer['findings']]
+    if s['state'] == 'read':
+        hits.add('revert setting ' + ('left out' if 'revert' not in s else s['revert'] if s['revert'] in ('report', 'pull-request') else 'other'))
+    revert_said = any(code in ('revert-secret-not-set', 'revert-not-installed') for code in codes) or any(t in ('revert-secret', 'revert-installed') for t in answer['passed'])
+    if s['state'] == 'read' and s.get('revert') == 'pull-request':
+        said_secret = 'revert-secret-not-set' in codes or 'revert-secret' in answer['passed']
+        if inp['local']:
+            hits.add('revert on, local: ' + ('said the secret' if said_secret else 'silent about the secret'))
+        elif inp['event'] == 'pull_request':
+            hits.add('revert on, pull request: ' + ('said the secret' if said_secret else 'not looked at' if any(l['topic'] == 'secret' for l in answer['notLookedAt']) else 'no note'))
+        else:
+            hits.add('revert on, secretSet %s: %s' % (inp['secretSet'], 'found fine' if 'revert-secret' in answer['passed'] else 'not-set' if 'revert-secret-not-set' in codes
+                                                    else 'not checked' if any(f['code'] == 'not-checked' and f['detail'].startswith('secret: ') for f in answer['findings']) else 'silent'))
+        if 'revertFiles' not in inp:
+            hits.add('revert on, revertFiles left out')
+        else:
+            for part in ('workflow', 'program'):
+                hits.add('revert on, %s %s' % (part, inp['revertFiles'].get(part, 'left out')))
+            hits.add('revert on, files ' + ('not installed' if 'revert-not-installed' in codes else 'installed'))
+    elif revert_said:
+        hits.add('revert said while not on')
     c = inp['codeowners']
     hits.add('codeowners ' + c['state'])
     if c['state'] == 'read':
@@ -534,7 +570,7 @@ def classify(item, expect):
             hits.add('decision with unreadable codeowners')
         else:
             bare = [p for p in ref.COVERED if not ref.owners_of(parsed['rules'], p)]
-            hits.add('codeowners covers %s' % ('all' if not bare else 'some' if len(bare) < 6 else 'none'))
+            hits.add('codeowners covers %s' % ('all' if not bare else 'some' if len(bare) < len(ref.COVERED) - 2 else 'none'))
             for p in bare:
                 hits.add('codeowners uncovered ' + p)
     hits.add('pin ' + inp['pin']['state'])

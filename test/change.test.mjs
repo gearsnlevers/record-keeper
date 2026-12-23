@@ -516,16 +516,16 @@ describe('the files of the check', () => {
     for (const file of [...WORKFLOW_FILES, ...CODE_FILES]) assert.ok(filesPage.includes(`\`${file}\``), file);
     for (const file of ['.github/record-keeper/settings.yml', '.github/record-keeper.yml']) assert.ok(filesPage.includes(`\`${file}\``), file);
     // The kit keeps its programs at the root and two workflows of its own; the others are guarded before they exist (docs/protected-files.md).
-    for (const file of ['record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'rerun.mjs', '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml']) {
+    for (const file of ['record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'rerun.mjs', 'revert.mjs', '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml']) {
       assert.ok(fs.existsSync(path.join(root, file)), file);
       assert.ok([...WORKFLOW_FILES, ...CODE_FILES].includes(file), file);
     }
-    assert.equal(new Set([...WORKFLOW_FILES, ...CODE_FILES]).size, 18);
+    assert.equal(new Set([...WORKFLOW_FILES, ...CODE_FILES]).size, 21);
   });
 
-  test('the six workflows and the six programs, at the root and in .github/record-keeper, are the files of the check', () => {
-    assert.deepEqual([...WORKFLOW_FILES].sort(), ['.github/workflows/records-audit.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-rerun.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml']);
-    const programs = ['check-pull-request.mjs', 'record-keeper.mjs', 'rerun.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs'];
+  test('the seven workflows and the seven programs, at the root and in .github/record-keeper, are the files of the check', () => {
+    assert.deepEqual([...WORKFLOW_FILES].sort(), ['.github/workflows/records-audit.yml', '.github/workflows/records-integrity.yml', '.github/workflows/records-rerun.yml', '.github/workflows/records-revert.yml', '.github/workflows/records-review-signal.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml']);
+    const programs = ['check-pull-request.mjs', 'record-keeper.mjs', 'rerun.mjs', 'revert.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs'];
     assert.deepEqual([...CODE_FILES].sort(), [...programs.map((name) => `.github/record-keeper/${name}`), ...programs].sort());
     for (const file of [...WORKFLOW_FILES, ...CODE_FILES]) assert.equal(SETTINGS_PATH === file || PIN_PATH === file, false, `${file} is the settings or the pin`);
   });

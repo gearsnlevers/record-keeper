@@ -19,6 +19,8 @@ SECRET = 'RECORD_KEEPER_TOKEN'
 SETTINGS_PATH = '.github/record-keeper/settings.yml'
 PIN_PATH = '.github/record-keeper.yml'
 AUDIT_WORKFLOW = '.github/workflows/records-audit.yml'
+REVERT_WORKFLOW = '.github/workflows/records-revert.yml'
+REVERT_PROGRAM = '.github/record-keeper/revert.mjs'
 COVERED = [
     SETTINGS_PATH,
     PIN_PATH,
@@ -28,6 +30,7 @@ COVERED = [
     '.github/workflows/records-updater.yml',
     '.github/workflows/records-review-signal.yml',
     '.github/workflows/records-rerun.yml',
+    '.github/workflows/records-revert.yml',
 ]
 MAX_AGE_MS = 48 * 3600 * 1000
 SKEW_MS = 5 * 60 * 1000
@@ -54,6 +57,8 @@ SEVERITY = {
     'settings-missing': 'warning',
     'settings-unusable': 'warning',
     'secret-not-set': 'warning',
+    'revert-secret-not-set': 'warning',
+    'revert-not-installed': 'warning',
     'audit-workflow-missing': 'warning',
     'audit-record-unreadable': 'warning',
     'audit-record-future': 'warning',
@@ -488,6 +493,27 @@ def decide(input):
                         passed.append('secret')
                     else:
                         add('secret-not-set')
+
+    # The revert (docs/revert.md, "The setup check"): said only for a repository whose settings say `revert: pull-request`; for `report` nothing at all.
+    if known and settings.get('revert') == 'pull-request':
+        if not local and input['event'] == 'pull_request':
+            if not any(item['topic'] == 'secret' for item in not_looked_at):
+                not_looked_at.append({'topic': 'secret', 'why': 'a run for a pull request is not given the secrets'})
+        elif not local:
+            if input['secretSet'] is None:
+                if not any(item['code'] == 'not-checked' and item['detail'].startswith('secret: ') for item in found):
+                    unchecked('secret', 'the workflow did not say whether it is set')
+            elif input['secretSet']:
+                passed.append('revert-secret')
+            else:
+                add('revert-secret-not-set')
+        if 'revertFiles' in input:
+            here = input['revertFiles']
+            missing = [where for part, where in (('workflow', REVERT_WORKFLOW), ('program', REVERT_PROGRAM)) if here.get(part) != 'file']
+            if missing:
+                add('revert-not-installed', ', '.join(missing))
+            else:
+                passed.append('revert-installed')
 
     if not local and github['repo']['ok']:
         is_file = input['auditWorkflow'] == 'file'
