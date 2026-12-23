@@ -1037,6 +1037,8 @@ export const PIN_PATH = '.github/record-keeper.yml';
  */
 /** The workflow that runs the check again when an owner reviews (docs/rerun.md). */
 const RERUN_WORKFLOW = '.github/workflows/records-rerun.yml';
+/** The workflow that opens the revert pull requests (docs/revert.md). */
+const REVERT_WORKFLOW = '.github/workflows/records-revert.yml';
 export const WORKFLOW_FILES = [
   '.github/workflows/records-integrity.yml',
   '.github/workflows/records-audit.yml',
@@ -1044,8 +1046,9 @@ export const WORKFLOW_FILES = [
   '.github/workflows/records-updater.yml',
   '.github/workflows/records-review-signal.yml',
   RERUN_WORKFLOW,
+  REVERT_WORKFLOW,
 ];
-const PROGRAMS = ['record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs', 'rerun.mjs'];
+const PROGRAMS = ['record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs', 'rerun.mjs', 'revert.mjs'];
 export const CODE_FILES = [...PROGRAMS, ...PROGRAMS.map((name) => `.github/record-keeper/${name}`)];
 /**
  * The files that agents read (docs/agent-files.md): the skill, which is a managed file and guarded like a workflow file, and AGENTS.md, of which only the block between the
