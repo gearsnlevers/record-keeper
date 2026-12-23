@@ -140,6 +140,9 @@ describe('the workflows of a repository that installs the kit', () => {
     // The check of a change runs the code of the default branch, which refuses a new workflow whose text names the check (P-15), so the re-run says "the integrity workflow".
     assert.doesNotMatch(read('templates/workflows/records-rerun.yml'), /records[ _-]?integrity/i);
     assert.ok(WORKFLOW_FILES.includes('.github/workflows/records-rerun.yml'));
+    // The same for the revert (docs/revert.md): the first update that brings it is judged by the code that does not list it yet.
+    assert.doesNotMatch(read('templates/workflows/records-revert.yml'), /records[ _-]?integrity/i);
+    assert.ok(WORKFLOW_FILES.includes('.github/workflows/records-revert.yml'));
   });
 });
 
@@ -256,8 +259,36 @@ describe('the files that install.json installs, and the files that the check gua
 
   test('a program is installed next to the rules file, and the workflows that run the programs are installed with them', () => {
     const programs = managed.filter(({ path: destination }) => destination.startsWith('.github/record-keeper/')).map(({ path: destination }) => path.posix.basename(destination)).sort();
-    assert.deepEqual(programs, ['check-pull-request.mjs', 'record-keeper.mjs', 'rerun.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs']);
-    assert.deepEqual(managed.filter(({ path: destination }) => destination.startsWith('.github/workflows/')).map(({ path: destination }) => path.posix.basename(destination)).sort(), ['records-audit.yml', 'records-integrity.yml', 'records-review-signal.yml', 'records-rerun.yml', 'records-setup-check.yml', 'records-updater.yml'].sort());
+    assert.deepEqual(programs, ['check-pull-request.mjs', 'record-keeper.mjs', 'rerun.mjs', 'revert.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs']);
+    assert.deepEqual(managed.filter(({ path: destination }) => destination.startsWith('.github/workflows/')).map(({ path: destination }) => path.posix.basename(destination)).sort(), ['records-audit.yml', 'records-integrity.yml', 'records-review-signal.yml', 'records-rerun.yml', 'records-revert.yml', 'records-setup-check.yml', 'records-updater.yml'].sort());
+  });
+
+  // docs/revert.md, "The files and their guards": the program after rerun.mjs and the workflow after records-rerun.yml, both managed, guarded at both places that the guard lists, and the kit has no copy of the workflow.
+  test('the revert program and its workflow are managed files that follow the re-run in the order of install.json, guarded at both places, and the kit has no copy of the workflow of its own', () => {
+    const at = (source) => install.files.findIndex((entry) => entry.source === source);
+    assert.deepEqual(install.files[at('revert.mjs')], { source: 'revert.mjs', path: '.github/record-keeper/revert.mjs', kind: 'managed' });
+    assert.deepEqual(install.files[at('templates/workflows/records-revert.yml')], { source: 'templates/workflows/records-revert.yml', path: '.github/workflows/records-revert.yml', kind: 'managed' });
+    assert.equal(at('revert.mjs'), at('rerun.mjs') + 1, 'the program comes right after rerun.mjs');
+    assert.equal(at('templates/workflows/records-revert.yml'), at('templates/workflows/records-rerun.yml') + 1, 'the workflow comes right after records-rerun.yml');
+    assert.ok(CODE_FILES.includes('revert.mjs') && CODE_FILES.includes('.github/record-keeper/revert.mjs'));
+    assert.ok(WORKFLOW_FILES.includes('.github/workflows/records-revert.yml'));
+    assert.equal(kindOf('.github/record-keeper/revert.mjs'), 'code');
+    assert.equal(kindOf('.github/workflows/records-revert.yml'), 'workflow');
+    assert.equal(kindOf('revert.mjs'), 'code');
+    assert.ok(fs.existsSync(path.join(root, 'revert.mjs')));
+    assert.ok(!fs.existsSync(path.join(root, '.github/workflows/records-revert.yml')), 'the kit does not open revert pull requests on its own history');
+    assert.deepEqual(install.requires.secrets, ['RECORD_KEEPER_TOKEN'], 'no new secret');
+    assert.deepEqual(install.requires.settings, ['owners']);
+  });
+
+  test('install.json has twenty files, the eighteen of before and the two of the revert, and the managed ones are in the order of the page', () => {
+    assert.deepEqual(managed.map(({ path: destination }) => destination), [
+      '.github/record-keeper/record-keeper.mjs', '.github/record-keeper/check-pull-request.mjs', '.github/record-keeper/run-audit.mjs', '.github/record-keeper/setup-check.mjs', '.github/record-keeper/updater.mjs',
+      '.github/record-keeper/rerun.mjs', '.github/record-keeper/revert.mjs',
+      '.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-setup-check.yml', '.github/workflows/records-updater.yml',
+      '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml', '.github/workflows/records-revert.yml', SKILL_PATH,
+    ]);
+    assert.equal(install.files.length, 20);
   });
 
   test('the updater and its workflow are managed files, guarded at both places where the guard lists them, and the kit has no copy of the workflow of its own', () => {
@@ -307,7 +338,7 @@ describe('the files that install.json installs, and the files that the check gua
     git(dir, 'rm', '-q', '-r', '.github/record-keeper');
     git(dir, 'commit', '-q', '-m', 'Remove');
     const kinds = checkChange(dir, 'main', 'work').acts.map((act) => `${act.kind} ${act.path}`);
-    assert.deepEqual(kinds, ['settings .github/record-keeper/settings.yml', 'code .github/record-keeper/check-pull-request.mjs', 'code .github/record-keeper/record-keeper.mjs', 'code .github/record-keeper/rerun.mjs', 'code .github/record-keeper/run-audit.mjs', 'code .github/record-keeper/setup-check.mjs', 'code .github/record-keeper/updater.mjs']);
+    assert.deepEqual(kinds, ['settings .github/record-keeper/settings.yml', 'code .github/record-keeper/check-pull-request.mjs', 'code .github/record-keeper/record-keeper.mjs', 'code .github/record-keeper/rerun.mjs', 'code .github/record-keeper/revert.mjs', 'code .github/record-keeper/run-audit.mjs', 'code .github/record-keeper/setup-check.mjs', 'code .github/record-keeper/updater.mjs']);
   });
 });
 
@@ -363,7 +394,7 @@ describe('a repository with the layout of a consumer', () => {
 
   test('the programs are where install.json puts them, and are the files of the kit byte for byte', () => {
     const dir = adopted();
-    for (const name of ['record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs', 'rerun.mjs']) assert.ok(fs.readFileSync(path.join(dir, '.github/record-keeper', name)).equals(fs.readFileSync(path.join(root, name))), name);
+    for (const name of ['record-keeper.mjs', 'check-pull-request.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs', 'rerun.mjs', 'revert.mjs']) assert.ok(fs.readFileSync(path.join(dir, '.github/record-keeper', name)).equals(fs.readFileSync(path.join(root, name))), name);
     assert.ok(!fs.existsSync(path.join(dir, 'record-keeper.mjs')), 'nothing is installed at the root');
   });
 
@@ -414,6 +445,8 @@ describe('a repository with the layout of a consumer', () => {
       ['the program of the re-run', '.github/record-keeper/rerun.mjs', 'code'],
       ['the workflow that signals a review', '.github/workflows/records-review-signal.yml', 'workflow'],
       ['the workflow of the re-run, which names the workflow of the check', '.github/workflows/records-rerun.yml', 'workflow'],
+      ['the program of the revert', '.github/record-keeper/revert.mjs', 'code'],
+      ['the workflow of the revert', '.github/workflows/records-revert.yml', 'workflow'],
     ]) {
       test(`a change to ${name} needs the owners' approval, and an owner's review of the head meets it`, async () => {
         const dev = adopted();

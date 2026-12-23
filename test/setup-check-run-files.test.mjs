@@ -186,7 +186,7 @@ describe('CODEOWNERS', () => {
     assert.deepEqual(await located({ '.github/CODEOWNERS': COVERS, CODEOWNERS: NOT, 'docs/CODEOWNERS': NOT }), []);
     assert.deepEqual(await located({ CODEOWNERS: COVERS, 'docs/CODEOWNERS': NOT }), []);
     assert.deepEqual(await located({ 'docs/CODEOWNERS': COVERS }), []);
-    assert.deepEqual(await located({ '.github/CODEOWNERS': NOT, CODEOWNERS: COVERS, 'docs/CODEOWNERS': COVERS }), ['codeowners-uncovered .github/record-keeper/settings.yml, .github/record-keeper.yml, .github/workflows/records-integrity.yml, .github/workflows/records-audit.yml, .github/workflows/records-setup-check.yml, .github/workflows/records-updater.yml, .github/workflows/records-review-signal.yml, .github/workflows/records-rerun.yml']);
+    assert.deepEqual(await located({ '.github/CODEOWNERS': NOT, CODEOWNERS: COVERS, 'docs/CODEOWNERS': COVERS }), ['codeowners-uncovered .github/record-keeper/settings.yml, .github/record-keeper.yml, .github/workflows/records-integrity.yml, .github/workflows/records-audit.yml, .github/workflows/records-setup-check.yml, .github/workflows/records-updater.yml, .github/workflows/records-review-signal.yml, .github/workflows/records-rerun.yml, .github/workflows/records-revert.yml']);
   });
 
   test('no file in any of the three places', async () => {
@@ -483,7 +483,7 @@ describe('the environment that the workflow gives', () => {
 });
 
 describe('the workflows of the kit: what each state of each file says about pull_request_target', () => {
-  const WORKFLOWS = ['records-integrity.yml', 'records-audit.yml', 'records-setup-check.yml', 'records-updater.yml', 'records-review-signal.yml', 'records-rerun.yml'].map((name) => `.github/workflows/${name}`);
+  const WORKFLOWS = ['records-integrity.yml', 'records-audit.yml', 'records-setup-check.yml', 'records-updater.yml', 'records-review-signal.yml', 'records-rerun.yml', 'records-revert.yml'].map((name) => `.github/workflows/${name}`);
   const TARGET = 'name: x\non:\n  pull_request_target:\n    types: [opened]\n';
   const topics = (got) => got.report.notLookedAt.filter((item) => item.topic === 'actions policy');
   /** A repository that has no policy, with one of the workflows of the kit in the state that `content` says. */
@@ -557,6 +557,124 @@ describe('the workflows of the kit: what each state of each file says about pull
     const got = await check(state, dir, { argv: ['--local'] });
     assert.deepEqual(got.found, ['not-checked github: the command line says --local']);
     assert.deepEqual(got.report.notLookedAt, []);
+  });
+});
+
+describe('the revert: what the runner reads of the two files, and of the setting (docs/revert.md, "The setup check")', () => {
+  const WF = '.github/workflows/records-revert.yml';
+  const PROGRAM = '.github/record-keeper/revert.mjs';
+  const WF_TEXT = 'name: Records revert\non:\n  workflow_dispatch:\n';
+  const ON = 'owners: [alice/1001, bob/1002]\napprovals: 2\nrevert: pull-request\n';
+  const THERE = { [SETTINGS]: ON, [WF]: WF_TEXT, [PROGRAM]: '// the revert 1\n' };
+  const run = async (change, { env = {}, local = false, state = healthy() } = {}) => {
+    await serve(state);
+    const files = { ...installed(), ...change };
+    for (const [relative, content] of Object.entries(files)) if (content === null) delete files[relative];
+    const dir = tree(files);
+    const got = await check(state, dir, local ? { argv: ['--local'], env } : { env });
+    return { ...got, state, dir };
+  };
+  const revert = (found) => found.filter((line) => line.startsWith('revert-'));
+
+  test('switched on, with both files there and the secret set: both are found fine, after the secret and before the audit, and nothing is said', async () => {
+    const got = await run(THERE);
+    assert.deepEqual([got.code, got.found], [0, []]);
+    assert.deepEqual(got.report.passed.slice(-5), ['secret', 'revert-secret', 'revert-installed', 'audit-workflow', 'audit']);
+    assert.deepEqual(got.report.notLookedAt.filter((item) => item.topic === 'secret'), []);
+  });
+
+  test('switched on, and a file of the revert is a link, a folder or not there: revert-not-installed with the paths, and a link is not a file', async () => {
+    const real = tree({ 'real.mjs': '// elsewhere\n' });
+    const link = (dir, relative) => { fs.rmSync(path.join(dir, relative), { force: true }); fs.symlinkSync(path.join(real, 'real.mjs'), path.join(dir, relative)); };
+    assert.deepEqual(revert((await run({ ...THERE, [WF]: null })).found), [`revert-not-installed ${WF}`]);
+    assert.deepEqual(revert((await run({ ...THERE, [PROGRAM]: null })).found), [`revert-not-installed ${PROGRAM}`]);
+    assert.deepEqual(revert((await run({ ...THERE, [WF]: null, [PROGRAM]: null })).found), [`revert-not-installed ${WF}, ${PROGRAM}`]);
+    const asked = await run(THERE);
+    link(asked.dir, PROGRAM);
+    assert.deepEqual(revert((await check(asked.state, asked.dir)).found), [`revert-not-installed ${PROGRAM}`]);
+    fs.rmSync(path.join(asked.dir, WF), { force: true });
+    fs.mkdirSync(path.join(asked.dir, WF));
+    assert.deepEqual(revert((await check(asked.state, asked.dir)).found), [`revert-not-installed ${WF}, ${PROGRAM}`]);
+  });
+
+  test('switched on, and a file of the revert is a named pipe: it is not a file either', async (t) => {
+    const asked = await run(THERE);
+    const pipe = path.join(asked.dir, PROGRAM);
+    fs.rmSync(pipe, { force: true });
+    if (spawnSync('mkfifo', [pipe]).status !== 0) return t.skip('mkfifo is not here');
+    assert.deepEqual(revert((await check(asked.state, asked.dir)).found), [`revert-not-installed ${PROGRAM}`]);
+  });
+
+  test('switched on, and the secret is not set: revert-secret-not-set, after secret-not-set and not instead of it', async () => {
+    const got = await run(THERE, { env: { HAS_RECORD_KEEPER_TOKEN: 'false' } });
+    assert.deepEqual(got.found.filter((line) => line.includes('secret-not-set')), ['secret-not-set', 'revert-secret-not-set']);
+    assert.equal(got.code, 0, 'a warning fails nothing');
+    assert.ok(got.report.findings.every((finding) => finding.severity === 'warning'));
+    assert.ok(got.report.findings.find((finding) => finding.code === 'revert-secret-not-set').text.includes('RECORD_KEEPER_TOKEN'));
+  });
+
+  test('switched on, and the release does not ask for the secret: the revert asks for it all the same', async () => {
+    const state = healthy();
+    state.releases = [releaseOf('v1.0.0', FILES, { requires: { ...REQUIRES, secrets: [] } })];
+    const got = await run(THERE, { env: { HAS_RECORD_KEEPER_TOKEN: 'false' }, state });
+    assert.deepEqual(got.found, ['revert-secret-not-set']);
+  });
+
+  test('switched on, and the workflow does not say whether the secret is set: one notice, not a finding, and the files are looked at', async () => {
+    const got = await run(THERE, { env: { HAS_RECORD_KEEPER_TOKEN: '' } });
+    assert.deepEqual(got.found, ['not-checked secret: the workflow did not say whether it is set']);
+    assert.ok(got.report.passed.includes('revert-installed'));
+    assert.ok(!got.report.passed.includes('revert-secret'));
+  });
+
+  test('a run for a pull request does not look at the secret and says so once; it looks at the files', async () => {
+    const got = await run({ ...THERE, [PROGRAM]: null }, { env: { GITHUB_EVENT_NAME: 'pull_request', HAS_RECORD_KEEPER_TOKEN: 'false' } });
+    assert.deepEqual(got.found, [`revert-not-installed ${PROGRAM}`]);
+    assert.deepEqual(got.report.notLookedAt.filter((item) => item.topic === 'secret').map((item) => item.why), ['a run for a pull request is not given the secrets']);
+  });
+
+  test('for report, with the key left out, or with a value that is not the word: nothing is said of the revert, with no file there and the secret not set', async () => {
+    for (const text of ['owners: [alice/1001, bob/1002]\napprovals: 2\nrevert: report\n', 'owners: [alice/1001, bob/1002]\napprovals: 2\n']) {
+      const got = await run({ [SETTINGS]: text }, { env: { HAS_RECORD_KEEPER_TOKEN: 'false' } });
+      assert.deepEqual(got.found, ['secret-not-set'], text);
+      assert.ok(got.report.passed.every((topic) => !topic.startsWith('revert-')));
+      assert.deepEqual(got.report.notLookedAt.filter((item) => item.why.includes('revert')), []);
+    }
+    // a value that is not one of the two words is a problem of the settings, read as the default: the revert is quiet, and the problem is said
+    const got = await run({ [SETTINGS]: 'owners: [alice/1001, bob/1002]\napprovals: 2\nrevert: Pull-Request\n' });
+    assert.deepEqual(got.found, ['settings-unusable S-07 at line 3']);
+    assert.ok(got.report.passed.every((topic) => !topic.startsWith('revert-')));
+  });
+
+  test('a file of the revert that is there and is not the release\'s is managed-differs and not a new code; one that is not there is both', async () => {
+    const state = healthy();
+    const mine = { [WF]: WF_TEXT, [PROGRAM]: '// the revert 1\n' };
+    state.releases = [releaseOf('v1.0.0', { ...FILES, ...mine })];
+    assert.deepEqual((await run(THERE, { state })).found, []);
+    assert.deepEqual((await run({ ...THERE, [PROGRAM]: '// edited\n' }, { state: healthy_with(mine) })).found, [`managed-differs ${PROGRAM} (differs)`]);
+    assert.deepEqual((await run({ ...THERE, [WF]: null }, { state: healthy_with(mine) })).found, [`managed-differs ${WF} (missing)`, `revert-not-installed ${WF}`]);
+    const quiet = await run({ [SETTINGS]: 'owners: [alice/1001, bob/1002]\napprovals: 2\n', [WF]: null }, { state: healthy_with(mine) });
+    assert.deepEqual(quiet.found.filter((line) => line.startsWith('revert-')), [], 'for report the manifest says it and the revert does not');
+    function healthy_with(files) {
+      const world = healthy();
+      world.releases = [releaseOf('v1.0.0', { ...FILES, ...files })];
+      return world;
+    }
+  });
+
+  test('with --local the files are looked at and the secret is not (no request is made)', async () => {
+    const got = await run({ ...THERE, [WF]: null }, { local: true, env: { HAS_RECORD_KEEPER_TOKEN: 'false' } });
+    assert.deepEqual(got.found, [`revert-not-installed ${WF}`, 'not-checked github: the command line says --local']);
+    assert.deepEqual(got.asked, []);
+    const fine = await run(THERE, { local: true, env: { HAS_RECORD_KEEPER_TOKEN: 'false' } });
+    assert.deepEqual(fine.found, ['not-checked github: the command line says --local']);
+    assert.deepEqual(fine.report.passed, ['settings', 'owners', 'codeowners', 'pin', 'revert-installed']);
+  });
+
+  test('the findings of the revert come in the order of the kit, after the secret and before the audit, and the files are read from the working tree and not from GitHub', async () => {
+    const got = await run({ ...THERE, [PROGRAM]: null }, { env: { HAS_RECORD_KEEPER_TOKEN: 'false' } });
+    assert.deepEqual(got.found, ['secret-not-set', 'revert-secret-not-set', `revert-not-installed ${PROGRAM}`]);
+    assert.ok(got.asked.every((line) => !line.includes('revert')), got.asked.join('|'));
   });
 });
 

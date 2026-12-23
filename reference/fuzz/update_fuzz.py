@@ -20,9 +20,9 @@ COMMITS = ['a1' * 20, 'b2' * 20, 'c3' * 32, 'd4' * 20]
 TAGS = ['v1.0.0-1', 'v1.0.0-2', 'v1.0.0', 'v1.0.1', 'v1.1.0-rc.1', 'v1.1.0-rc.2', 'v1.1.0', 'v1.2.0', 'v2.0.0-1', 'v2.0.0', 'v10.0.0', 'v1.0.0-alpha', 'v1.0.0-alpha.1', 'v1.0.0-beta']
 ODD_TAGS = ['nightly', 'v1.0', '1.0.0', 'v01.0.0', 'v1.0.0+build', 'v1.0.0-', 'latest', 'V1.0.0', 'v1.0.0-01', '', 'v' + '1' * 100 + '.0.0', 'v1.0.0 ', 'v1.0.0\n']
 PROGRAMS = ['.github/record-keeper/record-keeper.mjs', '.github/record-keeper/check-pull-request.mjs', '.github/record-keeper/run-audit.mjs', '.github/record-keeper/updater.mjs',
-            '.github/record-keeper/setup-check.mjs', '.github/record-keeper/rerun.mjs', '.github/record-keeper/x-1.mjs']
+            '.github/record-keeper/setup-check.mjs', '.github/record-keeper/rerun.mjs', '.github/record-keeper/revert.mjs', '.github/record-keeper/x-1.mjs']
 WORKFLOWS = ['.github/workflows/records-integrity.yml', '.github/workflows/records-audit.yml', '.github/workflows/records-updater.yml', '.github/workflows/records-setup-check.yml',
-             '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml']
+             '.github/workflows/records-review-signal.yml', '.github/workflows/records-rerun.yml', '.github/workflows/records-revert.yml']
 SKILL = '.claude/skills/record-a-decision/SKILL.md'
 AGENTS = 'AGENTS.md'
 MANAGED = PROGRAMS + WORKFLOWS + [SKILL]

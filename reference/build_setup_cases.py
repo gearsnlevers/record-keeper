@@ -23,6 +23,8 @@ SETUP = '.github/workflows/records-setup-check.yml'
 UPDATER = '.github/workflows/records-updater.yml'
 REVIEW = '.github/workflows/records-review-signal.yml'
 RERUN = '.github/workflows/records-rerun.yml'
+REVERT = '.github/workflows/records-revert.yml'
+REVERT_PROGRAM = '.github/record-keeper/revert.mjs'
 SETTINGS = '.github/record-keeper/settings.yml'
 PIN = '.github/record-keeper.yml'
 CHECK = 'Records integrity'
@@ -30,11 +32,12 @@ SEVERITY = {  # written out again on purpose: the reference and the fixture must
     'audit-dead': 'error', 'check-not-required': 'error',
     'check-not-strict': 'warning', 'bypass-always': 'warning', 'pull-request-target-blocked': 'warning', 'codeowners-missing': 'warning', 'codeowners-uncovered': 'warning', 'owners-few': 'warning', 'owner-mismatch': 'warning',
     'managed-differs': 'warning', 'block-unusable': 'warning', 'manifest-unreadable': 'warning', 'pin-missing': 'warning', 'pin-unusable': 'warning', 'settings-missing': 'warning', 'settings-unusable': 'warning',
-    'secret-not-set': 'warning', 'audit-workflow-missing': 'warning', 'audit-record-unreadable': 'warning', 'audit-record-future': 'warning',
+    'secret-not-set': 'warning', 'revert-secret-not-set': 'warning', 'revert-not-installed': 'warning', 'audit-workflow-missing': 'warning', 'audit-record-unreadable': 'warning', 'audit-record-future': 'warning',
     'single-owner': 'notice', 'audit-not-yet': 'notice', 'not-checked': 'notice',
 }
 ALL = ['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'pin', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit']
 ALLP = ALL[:ALL.index('pin')] + ['actions-policy'] + ALL[ALL.index('pin'):]   # what is found fine when the policy of the workflow was looked at too
+ALLV = ALL[:ALL.index('audit-workflow')] + ['revert-secret', 'revert-installed'] + ALL[ALL.index('audit-workflow'):]   # what is found fine when the revert was looked at too
 
 decisions, codeowners, times, patterns, triggers = [], [], [], [], []
 
@@ -252,7 +255,7 @@ case('c-7', 'an owner that is not a name: the line is not read', lambda s: s['co
      [('not-checked', 'codeowners: .github/CODEOWNERS line 1: an owner that is not @name, @org/team or an e-mail address')], without('codeowners'))
 case('c-8', 'teams and e-mail addresses are owners', lambda s: s['codeowners'].update({'text': '/.github/ @example/maintainers dev@example.com # the kit\n'}))
 case('c-9', 'nothing is owned', lambda s: s['codeowners'].update({'text': '# empty\n\n'}),
-     [('codeowners-uncovered', '.github/record-keeper/settings.yml, .github/record-keeper.yml, .github/workflows/records-integrity.yml, .github/workflows/records-audit.yml, .github/workflows/records-setup-check.yml, .github/workflows/records-updater.yml, .github/workflows/records-review-signal.yml, .github/workflows/records-rerun.yml')],
+     [('codeowners-uncovered', '.github/record-keeper/settings.yml, .github/record-keeper.yml, .github/workflows/records-integrity.yml, .github/workflows/records-audit.yml, .github/workflows/records-setup-check.yml, .github/workflows/records-updater.yml, .github/workflows/records-review-signal.yml, .github/workflows/records-rerun.yml, .github/workflows/records-revert.yml')],
      without('codeowners'))
 case('c-10', 'CODEOWNERS at the root is read', lambda s: s['codeowners'].update({'path': 'CODEOWNERS', 'text': '/.github/ @alice\n'}))
 case('c-11', 'the first unreadable line is the one that is said', lambda s: s['codeowners'].update({'text': '\n!x @a\n/y[ @a\n'}),
@@ -477,7 +480,7 @@ def policy(id, enforcement='active'):
 def publicly(state):
     """A public repository whose integrity workflow starts on pull_request_target, and one active policy (what was read on GitHub: a policy of two workflows)."""
     g(state)['repo']['public'] = True
-    state['triggers'] = {AUDIT: 'none', INTEGRITY: 'target', SETUP: 'none', UPDATER: 'none', REVIEW: 'none', RERUN: 'none'}
+    state['triggers'] = {AUDIT: 'none', INTEGRITY: 'target', SETUP: 'none', UPDATER: 'none', REVIEW: 'none', RERUN: 'none', REVERT: 'none'}
     g(state)['policies'] = {'ok': True, 'list': [policy(21201)]}
 
 
@@ -497,9 +500,9 @@ def policies(*items):
 
 def triggered(**states):
     def edit(state):
-        state['triggers'] = {AUDIT: 'none', INTEGRITY: 'target', SETUP: 'none', UPDATER: 'none', REVIEW: 'none', RERUN: 'none'}
+        state['triggers'] = {AUDIT: 'none', INTEGRITY: 'target', SETUP: 'none', UPDATER: 'none', REVIEW: 'none', RERUN: 'none', REVERT: 'none'}
         for key, value in states.items():
-            state['triggers'][{'audit': AUDIT, 'integrity': INTEGRITY, 'setup': SETUP, 'updater': UPDATER, 'review': REVIEW, 'rerun': RERUN}[key]] = value
+            state['triggers'][{'audit': AUDIT, 'integrity': INTEGRITY, 'setup': SETUP, 'updater': UPDATER, 'review': REVIEW, 'rerun': RERUN, 'revert': REVERT}[key]] = value
     return edit
 
 
@@ -571,6 +574,78 @@ case('z-1', 'everything is wrong on a pull request that starts the single-owner 
 case('z-2', 'everything is wrong in a public repository whose integrity workflow is blocked: the finding comes among the warnings, in the order of the checks', lambda s: (publicly(s), policies()(s), all_wrong(s)),
      [('check-not-required', 'main'), ('audit-dead', 'the last run was at %s, more than two days ago' % ago(100 * HOUR)), ('owner-mismatch', 'alice/1001: GitHub says zed'), ('codeowners-missing', ''),
       ('pull-request-target-blocked', INTEGRITY), ('pin-missing', ''), ('audit-workflow-missing', '')], ['settings', 'owners'])
+
+# ---- the revert (docs/revert.md, "The setup check"): two findings for `revert: pull-request`, and nothing for `report` -------------------------------------------------
+RV_WF, RV_PROG = REVERT, REVERT_PROGRAM
+FILES_THERE = {'workflow': 'file', 'program': 'file'}
+
+
+def revert_on(**files):
+    """The settings say `revert: pull-request`, and what is at the two files is what the runner read (both are files unless said)."""
+    def edit(state):
+        state['settings']['revert'] = 'pull-request'
+        state['revertFiles'] = dict(FILES_THERE, **files)
+    return edit
+
+
+def revert_with(edit_more, **files):
+    return chain(revert_on(**files), edit_more)
+
+
+SECRET_RV = ('secret', 'a run for a pull request is not given the secrets')
+case('v-0', 'a repository that switched the revert on, with both files there and the secret set: both are found fine, after the secret and before the audit', revert_on(), [], ALLV)
+case('v-1', 'the setting is report: the files are not there and the secret is not set, and the revert says nothing, not even a pass (the release does not name the secret, so nothing else says it)',
+     lambda s: (s['settings'].update({'revert': 'report'}), s.update({'revertFiles': {'workflow': 'absent', 'program': 'absent'}, 'secretSet': False}), s['release'].update({'secrets': []})), [], without('secret'))
+case('v-2', 'the settings say nothing about the revert (the key is left out of what the runner read): nothing at all', lambda s: s.update({'revertFiles': {'workflow': 'absent', 'program': 'other'}}))
+case('v-3', 'the secret is not set, and the release names it: the secret of the updater and the secret of the revert are both said, the revert after', revert_with(lambda s: s.update({'secretSet': False})),
+     [('secret-not-set', ''), ('revert-secret-not-set', '')], [topic for topic in ALLV if topic not in ('secret', 'revert-secret')])
+case('v-4', 'the secret is not set, and the release does not name it: only the revert says so, because the revert is switched on', revert_with(lambda s: (s.update({'secretSet': False}), s['release'].update({'secrets': []}))),
+     [('revert-secret-not-set', '')], [topic for topic in ALLV if topic not in ('secret', 'revert-secret')])
+case('v-5', 'the workflow did not say whether the secret is set: one notice of the topic secret, whether the release names the secret or not', revert_with(lambda s: s.update({'secretSet': None})),
+     [('not-checked', 'secret: the workflow did not say whether it is set')], [topic for topic in ALLV if topic not in ('secret', 'revert-secret')])
+case('v-6', 'the workflow did not say, and the release does not name the secret: the notice is the revert\'s own', revert_with(lambda s: (s.update({'secretSet': None}), s['release'].update({'secrets': []}))),
+     [('not-checked', 'secret: the workflow did not say whether it is set')], [topic for topic in ALLV if topic not in ('secret', 'revert-secret')])
+case('v-7', 'a run for a pull request is not given the secrets and does not look: one note, and the files are looked at', revert_with(lambda s: s.update({'event': 'pull_request', 'secretSet': False})),
+     [], [topic for topic in ALLV if topic not in ('secret', 'revert-secret')], [SECRET_RV])
+case('v-8', 'a run for a pull request, and the release does not name the secret: the revert is what has not looked, so the note is there', revert_with(lambda s: (s.update({'event': 'pull_request', 'secretSet': False}), s['release'].update({'secrets': []}))),
+     [], [topic for topic in ALLV if topic not in ('secret', 'revert-secret')], [SECRET_RV])
+case('v-9', 'a manual run is a run that looks at the secret', revert_with(lambda s: s.update({'event': 'workflow_dispatch', 'secretSet': False})),
+     [('secret-not-set', ''), ('revert-secret-not-set', '')], [topic for topic in ALLV if topic not in ('secret', 'revert-secret')])
+case('v-10', 'no event is known: the secret is judged all the same', revert_with(lambda s: s.update({'event': None, 'secretSet': False})),
+     [('secret-not-set', ''), ('revert-secret-not-set', '')], [topic for topic in ALLV if topic not in ('secret', 'revert-secret')])
+case('v-11', 'the workflow of the revert is not in the working tree', revert_on(workflow='absent'), [('revert-not-installed', RV_WF)], [topic for topic in ALLV if topic != 'revert-installed'])
+case('v-12', 'the program of the revert is not in the working tree', revert_on(program='absent'), [('revert-not-installed', RV_PROG)], [topic for topic in ALLV if topic != 'revert-installed'])
+case('v-13', 'both are not there: both paths, the workflow first', revert_on(workflow='absent', program='absent'), [('revert-not-installed', RV_WF + ', ' + RV_PROG)], [topic for topic in ALLV if topic != 'revert-installed'])
+case('v-14', 'a folder or a link at the path of the program is not a file', revert_on(program='other'), [('revert-not-installed', RV_PROG)], [topic for topic in ALLV if topic != 'revert-installed'])
+case('v-15', 'a folder or a link at the path of the workflow is not a file', revert_on(workflow='other'), [('revert-not-installed', RV_WF)], [topic for topic in ALLV if topic != 'revert-installed'])
+case('v-16', 'a file of the revert that is not there and that the release lists: managed-differs says it, and the revert says it in its own words',
+     revert_with(lambda s: (s['release']['files'].append({'path': RV_WF, 'sha256': H1, 'size': 10}), s['release']['files'].append({'path': RV_PROG, 'sha256': H2, 'size': 20}),
+                            s['tree'].update({RV_PROG: {'kind': 'file', 'sha256': H2, 'size': 20}}), s['revertFiles'].update({'workflow': 'absent'}))),
+     [('managed-differs', RV_WF + ' (missing)'), ('revert-not-installed', RV_WF)], [topic for topic in ALLV if topic not in ('managed-files', 'revert-installed')])
+case('v-17', 'a file of the revert that is there and differs from the release: managed-differs, and no word of the revert (it is a file of the working tree)',
+     revert_with(lambda s: (s['release']['files'].append({'path': RV_WF, 'sha256': H1, 'size': 10}), s['release']['files'].append({'path': RV_PROG, 'sha256': H2, 'size': 20}),
+                            s['tree'].update({RV_WF: {'kind': 'file', 'sha256': H3, 'size': 10}, RV_PROG: {'kind': 'file', 'sha256': H2, 'size': 21}}))),
+     [('managed-differs', RV_PROG + ' (differs), ' + RV_WF + ' (differs)')], [topic for topic in ALLV if topic != 'managed-files'])
+case('v-18', 'a problem in another line of the settings does not hide the revert', revert_with(lambda s: s['settings'].update({'problems': [{'rule': 'S-05', 'line': 4}]}), program='absent'),
+     [('settings-unusable', 'S-05 at line 4'), ('revert-not-installed', RV_PROG)], [topic for topic in ALLV if topic not in ('settings', 'revert-installed')])
+case('v-19', 'no settings file: nothing is said of the revert', lambda s: (s['settings'].clear(), s['settings'].update({'state': 'absent'}), s.update({'revertFiles': {'workflow': 'absent', 'program': 'absent'}, 'secretSet': False})),
+     [('settings-missing', ''), ('secret-not-set', '')], without('settings', 'owners', 'owner-accounts', 'secret'))
+case('v-20', 'with --local the files are looked at and the secret is not: the working tree is all there is', lambda s: (revert_on(workflow='absent')(s), local(s), s.update({'secretSet': False})),
+     [('revert-not-installed', RV_WF), ('not-checked', 'github: the command line says --local')], ['settings', 'owners', 'codeowners', 'pin'])
+case('v-21', 'with --local and both files there: found fine, and nothing is said of the secret', lambda s: (revert_on()(s), local(s), s.update({'secretSet': False})),
+     [('not-checked', 'github: the command line says --local')], ['settings', 'owners', 'codeowners', 'pin', 'revert-installed'])
+case('v-22', 'the repository of the kit is not exempt: the revert is judged where its settings say pull-request', lambda s: (revert_on(workflow='absent')(s), s.update({'own': True})),
+     [('revert-not-installed', RV_WF)], [topic for topic in ['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'revert-secret', 'audit-workflow', 'audit']],
+     [('own', 'this is the repository of the kit: install.json is at its root')])
+case('v-23', 'the runner did not read the files (the key is left out): the secret is judged and the files are not', lambda s: (s['settings'].update({'revert': 'pull-request'}), s.update({'secretSet': False})),
+     [('secret-not-set', ''), ('revert-secret-not-set', '')], [topic for topic in ALL if topic != 'secret'])
+case('v-24', 'a part of the files that the runner did not read is not a file', lambda s: (s['settings'].update({'revert': 'pull-request'}), s.update({'revertFiles': {'workflow': 'file'}})),
+     [('revert-not-installed', RV_PROG)], [topic for topic in ALLV if topic != 'revert-installed'])
+case('v-25', 'a value that is not the word pull-request says nothing, whatever the files', lambda s: (s['settings'].update({'revert': 'Pull-Request'}), s.update({'revertFiles': {'workflow': 'absent', 'program': 'absent'}, 'secretSet': False})),
+     [('secret-not-set', '')], without('secret'))
+case('v-26', 'every finding of the revert and of the other warnings, in the order of the checks: the revert after the secret and before the audit', lambda s: (all_wrong(s), revert_on(workflow='absent', program='absent')(s)),
+     [('check-not-required', 'main'), ('audit-dead', 'the last run was at %s, more than two days ago' % ago(100 * HOUR)), ('owner-mismatch', 'alice/1001: GitHub says zed'), ('codeowners-missing', ''),
+      ('pin-missing', ''), ('revert-secret-not-set', ''), ('revert-not-installed', RV_WF + ', ' + RV_PROG), ('audit-workflow-missing', '')], ['settings', 'owners'])
 
 # ---- the patterns of CODEOWNERS ---------------------------------------------------------------------------------------------------------------------------
 

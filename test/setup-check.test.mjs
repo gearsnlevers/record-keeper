@@ -34,6 +34,8 @@ const GOLDEN = [
   ["settings-missing", "<DETAIL>", "there is no settings file (.github/record-keeper/settings.yml), so no owner is known and no act can be approved. Create it with the owners (docs/settings.md of the kit)."],
   ["settings-unusable", "<DETAIL>", "the settings file cannot be used (<DETAIL>), and the kit reads the default for what it cannot read. Fix .github/record-keeper/settings.yml (docs/settings.md of the kit)."],
   ["secret-not-set", "<DETAIL>", "the secret RECORD_KEEPER_TOKEN is not set, so the updater cannot open pull requests. Create it as docs/updater.md of the kit says."],
+  ["revert-secret-not-set", "<DETAIL>", "the settings say revert: pull-request, and the secret RECORD_KEEPER_TOKEN is not set, so the revert workflow can read what to revert and cannot open a pull request. Create the secret as docs/updater.md of the kit says (the revert uses the one that the updater does), or put revert back to report (docs/revert.md of the kit)."],
+  ["revert-not-installed", "<DETAIL>", "the settings say revert: pull-request, and the revert is not installed: <DETAIL> is not a file of this checkout, so no revert pull request is opened. Restore it with the updater, which puts back the files of the pinned release, or put revert back to report (docs/revert.md of the kit)."],
   ["audit-workflow-missing", "<DETAIL>", "the audit workflow .github/workflows/records-audit.yml is not a file, so nothing runs the nightly audit. Restore it with the updater."],
   ["audit-record-unreadable", "<DETAIL>", "last-run.json on the branch record-keeper/log cannot be read (<DETAIL>), so the age of the last audit run is not known. Run the workflow \"Records audit\" by hand: it replaces the file."],
   ["audit-record-future", "<DETAIL>", "last-run.json on the branch record-keeper/log says the audit ran at <DETAIL>, which is in the future. Look at the file and at the clock of the runner."],
@@ -105,7 +107,7 @@ describe('the fixtures of the decision', () => {
 
   test('every topic that can be checked is found fine by a case, and every topic that can be not checked is shown not checked', () => {
     const fine = new Set(decisions.flatMap((c) => c.expect.passed));
-    assert.deepEqual(['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'actions-policy', 'pin', 'manifest', 'managed-files', 'secret', 'audit-workflow', 'audit'].filter((topic) => !fine.has(topic)), []);
+    assert.deepEqual(['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'actions-policy', 'pin', 'manifest', 'managed-files', 'secret', 'revert-secret', 'revert-installed', 'audit-workflow', 'audit'].filter((topic) => !fine.has(topic)), []);
     const not = new Set(decisions.flatMap((c) => c.expect.findings).filter((f) => f.code === 'not-checked').map((f) => f.detail.split(': ')[0]));
     assert.deepEqual(Object.keys(TOPICS).filter((topic) => !not.has(topic)), []);
     for (const topic of not) assert.ok(Object.hasOwn(TOPICS, topic), topic);
@@ -152,9 +154,11 @@ describe('what the decision does with its limits', () => {
     assert.equal(BOUNDS.list, 8);
   });
 
-  test('the files that CODEOWNERS must give an owner are the settings, the pin and the six workflows of the kit', () => {
+  test('the files that CODEOWNERS must give an owner are the settings, the pin and the seven workflows of the kit: nine files', () => {
     assert.deepEqual(COVERED, ['.github/record-keeper/settings.yml', '.github/record-keeper.yml', ...WORKFLOW_FILES]);
-    assert.equal(WORKFLOW_FILES.length, 6);
+    assert.equal(WORKFLOW_FILES.length, 7);
+    assert.equal(COVERED.length, 9);
+    assert.ok(COVERED.includes('.github/workflows/records-revert.yml'));
     assert.ok(COVERED.includes(AUDIT_WORKFLOW));
     assert.deepEqual(CODEOWNERS_PLACES, ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS']);
     assert.equal(CHECK, 'Records integrity');
@@ -171,6 +175,183 @@ describe('what the decision does with its limits', () => {
     delete state.github.accounts['1001'];
     delete state.github.bypass['11'];
     assert.deepEqual(decide(state).findings.map((f) => f.detail), ['accounts: alice/1001: not read', 'bypass: ruleset 11: not read', 'age: not read']);
+  });
+});
+
+describe('the revert (docs/revert.md, "The setup check")', () => {
+  const WORKFLOW = '.github/workflows/records-revert.yml';
+  const PROGRAM = '.github/record-keeper/revert.mjs';
+  const base = () => structuredClone(decisions.find((c) => c.id === 'h-0').input);
+  /** The healthy repository with the setting on, and the two files of the revert there (the secret is set). */
+  const on = (change = (state) => state) => {
+    const state = base();
+    state.settings.revert = 'pull-request';
+    state.revertFiles = { workflow: 'file', program: 'file' };
+    return change(state) ?? state;
+  };
+  const codes = (state) => decide(state).findings.map((finding) => `${finding.code}${finding.detail === '' ? '' : ` ${finding.detail}`}`);
+  const FINE = ['settings', 'owners', 'owner-accounts', 'codeowners', 'check-required', 'check-strict', 'bypass', 'pin', 'manifest', 'managed-files', 'secret'];
+
+  test('with the setting at pull-request and everything there, both are found fine, after the secret of the updater and before the audit', () => {
+    assert.deepEqual(decide(on()), { findings: [], passed: [...FINE, 'revert-secret', 'revert-installed', 'audit-workflow', 'audit'], notLookedAt: [] });
+  });
+
+  test('for report the setup check says nothing about the revert: not a finding, not a pass, not a note, whatever the files and the secret are', () => {
+    for (const secretSet of [true, false, null]) {
+      const plain = base();
+      plain.secretSet = secretSet;
+      const report = structuredClone(plain);
+      report.settings.revert = 'report';
+      report.revertFiles = { workflow: 'absent', program: 'other' };
+      assert.deepEqual(decide(report), decide(plain), String(secretSet));
+      assert.ok(decide(report).findings.every((finding) => !finding.code.startsWith('revert-')));
+      assert.ok(decide(report).passed.every((topic) => !topic.startsWith('revert-')));
+    }
+  });
+
+  test('a setting that is not there is report: the key is read as an own property only, so a polluted prototype says nothing', () => {
+    const state = base();
+    state.revertFiles = { workflow: 'absent', program: 'absent' };
+    assert.deepEqual(decide(state), decide(base()));
+    Object.defineProperty(Object.prototype, 'revert', { value: 'pull-request', configurable: true, writable: true });
+    try {
+      assert.equal(Object.hasOwn(state.settings, 'revert'), false);
+      assert.deepEqual(decide(state), decide(base()));
+    } finally {
+      delete Object.prototype.revert;
+    }
+  });
+
+  test('a value that is not pull-request says nothing: the decision does not read the word loosely', () => {
+    for (const value of ['Pull-Request', 'pull-request ', 'pull_request', '', null, true, 1, ['pull-request']]) {
+      const state = on((item) => {
+        item.settings.revert = value;
+        item.revertFiles = { workflow: 'absent', program: 'absent' };
+        item.secretSet = false;
+      });
+      assert.ok(codes(state).every((code) => !code.startsWith('revert-')), JSON.stringify(value));
+    }
+  });
+
+  test('the secret is not set: revert-secret-not-set, next to secret-not-set and not instead of it', () => {
+    const state = on((item) => { item.secretSet = false; });
+    assert.deepEqual(decide(state).findings.map((finding) => finding.code), ['secret-not-set', 'revert-secret-not-set']);
+    assert.deepEqual(decide(state).findings.map((finding) => finding.severity), ['warning', 'warning']);
+    assert.deepEqual(decide(state).passed, [...FINE.filter((topic) => topic !== 'secret'), 'revert-installed', 'audit-workflow', 'audit']);
+  });
+
+  test('the secret is set, or the workflow does not say: found fine, or the notice that it is not checked, once', () => {
+    const unknown = on((item) => { item.secretSet = null; });
+    assert.deepEqual(decide(unknown).findings, [{ code: 'not-checked', severity: 'notice', detail: 'secret: the workflow did not say whether it is set' }]);
+    // the pinned release could not be read, so the secret of the updater is not looked at: the revert says it itself, and the same words
+    const blind = on((item) => { item.secretSet = null; item.release = { state: 'not-checked', why: 'GET answered 502' }; });
+    assert.deepEqual(decide(blind).findings.filter((finding) => finding.detail.startsWith('secret:')), [{ code: 'not-checked', severity: 'notice', detail: 'secret: the workflow did not say whether it is set' }]);
+    assert.equal(decide(blind).findings.filter((finding) => finding.code === 'revert-secret-not-set').length, 0);
+  });
+
+  test('a run for a pull request is not given the secret and does not look at it: the one note, whether the release asks for the secret or not', () => {
+    for (const secrets of [['RECORD_KEEPER_TOKEN'], []]) {
+      const state = on((item) => { item.event = 'pull_request'; item.secretSet = false; item.release.secrets = secrets; });
+      const got = decide(state);
+      assert.deepEqual(got.findings.filter((finding) => finding.code.endsWith('secret-not-set') || finding.detail.startsWith('secret:')), []);
+      assert.deepEqual(got.notLookedAt, [{ topic: 'secret', why: 'a run for a pull request is not given the secrets' }]);
+      assert.ok(!got.passed.includes('revert-secret'));
+      assert.ok(got.passed.includes('revert-installed'), 'the files are looked at all the same');
+    }
+  });
+
+  test('--local reads the working tree and not GitHub: the files are said, the secret is not', () => {
+    const state = on((item) => {
+      item.local = true;
+      item.github = null;
+      item.release = { state: 'not-checked', why: '--local' };
+      item.secretSet = false;
+      item.revertFiles = { workflow: 'absent', program: 'file' };
+    });
+    assert.deepEqual(codes(state), [`revert-not-installed ${WORKFLOW}`, 'not-checked github: the command line says --local'], 'a warning comes before a notice');
+    assert.equal(decide(state).findings.filter((finding) => finding.code === 'revert-secret-not-set').length, 0);
+  });
+
+  test('a file of the revert that is not a file of the working tree: revert-not-installed, with the path of each, the workflow first', () => {
+    for (const [files, detail] of [
+      [{ workflow: 'absent', program: 'file' }, WORKFLOW],
+      [{ workflow: 'file', program: 'absent' }, PROGRAM],
+      [{ workflow: 'other', program: 'file' }, WORKFLOW],
+      [{ workflow: 'file', program: 'other' }, PROGRAM],
+      [{ workflow: 'absent', program: 'absent' }, `${WORKFLOW}, ${PROGRAM}`],
+      [{ workflow: 'other', program: 'other' }, `${WORKFLOW}, ${PROGRAM}`],
+    ]) {
+      const got = decide(on((item) => { item.revertFiles = files; }));
+      assert.deepEqual(got.findings, [{ code: 'revert-not-installed', severity: 'warning', detail }], JSON.stringify(files));
+      assert.ok(!got.passed.includes('revert-installed'));
+      assert.ok(got.passed.includes('revert-secret'));
+    }
+  });
+
+  test('the two files are read as own properties of what the runner read: a polluted prototype and a thing that is not a state do not make a file', () => {
+    Object.defineProperty(Object.prototype, 'workflow', { value: 'file', configurable: true, writable: true });
+    Object.defineProperty(Object.prototype, 'program', { value: 'file', configurable: true, writable: true });
+    try {
+      for (const revertFiles of [{}, { workflow: 'file' }, { program: 'file' }, { workflow: 'File', program: 'file' }, { workflow: true, program: true }]) {
+        const got = decide(on((item) => { item.revertFiles = revertFiles; }));
+        assert.deepEqual(got.findings.map((finding) => finding.code), ['revert-not-installed'], JSON.stringify(revertFiles));
+      }
+    } finally {
+      delete Object.prototype.workflow;
+      delete Object.prototype.program;
+    }
+  });
+
+  test('files that the runner was not asked about say nothing about the revert (a decision made from a reading that has no such part)', () => {
+    const state = on((item) => { delete item.revertFiles; });
+    assert.deepEqual(decide(state).findings, []);
+    assert.ok(!decide(state).passed.includes('revert-installed'));
+  });
+
+  test('settings that cannot be read, or that have another problem, are no reason to say anything about the revert; a problem on another line does not hide it', () => {
+    for (const settings of [{ state: 'absent' }, { state: 'unreadable' }]) {
+      const state = on((item) => { item.settings = settings; item.revertFiles = { workflow: 'absent', program: 'absent' }; item.secretSet = false; });
+      assert.ok(codes(state).every((code) => !code.startsWith('revert-')), settings.state);
+    }
+    const flawed = on((item) => { item.settings.problems = [{ rule: 'S-05', line: 7 }]; item.revertFiles = { workflow: 'absent', program: 'file' }; });
+    assert.deepEqual(codes(flawed), ['settings-unusable S-05 at line 7', `revert-not-installed ${WORKFLOW}`]);
+  });
+
+  test('a file that is there and differs from the manifest is managed-differs and not a new code; a file that is missing is both, each in its own words', () => {
+    const hash = { workflow: 'a'.repeat(64), program: 'b'.repeat(64) };
+    const listed = (state) => {
+      state.release.files.push({ path: WORKFLOW, sha256: hash.workflow, size: 10 }, { path: PROGRAM, sha256: hash.program, size: 20 });
+      state.tree[WORKFLOW] = { kind: 'file', sha256: hash.workflow, size: 10 };
+      state.tree[PROGRAM] = { kind: 'file', sha256: hash.program, size: 20 };
+      return state;
+    };
+    assert.deepEqual(decide(on(listed)).findings, []);
+    const differs = decide(on((item) => { listed(item); item.tree[WORKFLOW] = { kind: 'file', sha256: 'c'.repeat(64), size: 10 }; item.tree[PROGRAM] = { kind: 'file', sha256: hash.program, size: 21 }; }));
+    assert.deepEqual(differs.findings.map((finding) => `${finding.code} ${finding.detail}`), [`managed-differs ${PROGRAM} (differs), ${WORKFLOW} (differs)`]);
+    assert.ok(differs.passed.includes('revert-installed'), 'both are files of the working tree');
+    const missing = decide(on((item) => { listed(item); delete item.tree[WORKFLOW]; item.revertFiles.workflow = 'absent'; }));
+    assert.deepEqual(missing.findings.map((finding) => `${finding.code} ${finding.detail}`), [`managed-differs ${WORKFLOW} (missing)`, `revert-not-installed ${WORKFLOW}`]);
+    const notFile = decide(on((item) => { listed(item); item.tree[PROGRAM] = { kind: 'other' }; item.revertFiles.program = 'other'; }));
+    assert.deepEqual(notFile.findings.map((finding) => `${finding.code} ${finding.detail}`), [`managed-differs ${PROGRAM} (not a file)`, `revert-not-installed ${PROGRAM}`]);
+    const report = decide((() => { const state = on(listed); state.settings.revert = 'report'; state.tree[WORKFLOW] = { kind: 'file', sha256: 'c'.repeat(64), size: 10 }; return state; })());
+    assert.deepEqual(report.findings.map((finding) => finding.code), ['managed-differs'], 'the manifest says it for every setting, the revert says nothing for report');
+  });
+
+  test('CODEOWNERS is asked to cover nine files, the seventh workflow among them: a file that names the other eight one by one gets codeowners-uncovered for the new one', () => {
+    const state = base();
+    state.codeowners = { state: 'read', path: '.github/CODEOWNERS', text: `${COVERED.filter((file) => file !== WORKFLOW).map((file) => `/${file} @alice`).join('\n')}\n` };
+    assert.deepEqual(decide(state).findings, [{ code: 'codeowners-uncovered', severity: 'warning', detail: WORKFLOW }]);
+    for (const text of ['/.github/ @alice\n', '* @alice\n', `${COVERED.map((file) => `/${file} @alice`).join('\n')}\n`]) {
+      state.codeowners.text = text;
+      assert.deepEqual(decide(state).findings, [], text);
+    }
+  });
+
+  test('the findings of the revert are in the page, with the severity that the page gives them, and in the page of the revert with the same severity', () => {
+    for (const code of ['revert-secret-not-set', 'revert-not-installed']) {
+      assert.match(page, new RegExp(`^\\| \`${code}\` \\| warning \\|`, 'm'), code);
+      assert.match(fs.readFileSync(path.join(root, 'docs/revert.md'), 'utf8'), new RegExp(`^\\| \`${code}\` \\| warning \\|`, 'm'), code);
+    }
   });
 });
 
@@ -236,7 +417,7 @@ describe('the triggers of a workflow', () => {
   test('the fixtures show all three answers, and the real workflows of the kit are read as they should be', () => {
     assert.deepEqual([...new Set(triggers.map((c) => c.expect))].sort(), ['none', 'target', 'unreadable']);
     // the files that this repository installs, as they are: only the integrity workflow starts on the event (the setup check says in a comment that it never does)
-    const files = { 'records-integrity.yml': 'target', 'records-audit.yml': 'none', 'records-setup-check.yml': 'none', 'records-updater.yml': 'none', 'records-review-signal.yml': 'none', 'records-rerun.yml': 'none' };
+    const files = { 'records-integrity.yml': 'target', 'records-audit.yml': 'none', 'records-setup-check.yml': 'none', 'records-updater.yml': 'none', 'records-review-signal.yml': 'none', 'records-rerun.yml': 'none', 'records-revert.yml': 'none' };
     for (const [name, expect] of Object.entries(files)) {
       assert.equal(usesPullRequestTarget(fs.readFileSync(path.join(root, 'templates/workflows', name), 'utf8')), expect, `templates/${name}`);
       if (fs.existsSync(path.join(root, '.github/workflows', name))) assert.equal(usesPullRequestTarget(fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8')), expect, `.github/${name}`);

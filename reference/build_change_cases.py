@@ -110,10 +110,10 @@ def case(cid, note, changes=(), *, base='world', parent='child', problems=(), ac
 def p(file, rule, detail=''): return (file, rule, detail)
 def a(kind, path): return (kind, path)
 def acc(n): return a('accept', f'{D}/{name(n)}')
-# The files of the check (docs/protected-files.md), as acts, in the order of their paths: the six workflows, and the six programs where a repository
+# The files of the check (docs/protected-files.md), as acts, in the order of their paths: the seven workflows, and the seven programs where a repository
 # that installs the kit keeps them. The programs are written out here and not built from a list.
-ALL_WORKFLOWS = [a('workflow', f'.github/workflows/records-{n}.yml') for n in ('audit', 'integrity', 'rerun', 'review-signal', 'setup-check', 'updater')]
-INSTALLED_CODE = [a('code', f'.github/record-keeper/{n}') for n in ('check-pull-request.mjs', 'record-keeper.mjs', 'rerun.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs')]
+ALL_WORKFLOWS = [a('workflow', f'.github/workflows/records-{n}.yml') for n in ('audit', 'integrity', 'rerun', 'revert', 'review-signal', 'setup-check', 'updater')]
+INSTALLED_CODE = [a('code', f'.github/record-keeper/{n}') for n in ('check-pull-request.mjs', 'record-keeper.mjs', 'rerun.mjs', 'revert.mjs', 'run-audit.mjs', 'setup-check.mjs', 'updater.mjs')]
 ER2 = a('erratum', f'{D}/{name(2)}')
 DV2 = a('deviation', f'{D}/{name(2)}')
 
@@ -843,6 +843,28 @@ case('y56-the-rerun-and-a-lookalike-together', 'The workflow of the re-run is ed
      changes=[put(RR, RERUN_TEXT + '# changed\n'), put('.github/workflows/other-rerun.yml', RERUN_TEXT)], problems=[P15('.github/workflows/other-rerun.yml')], acts=[a('workflow', RR)])
 case('y57-a-workflow-that-names-the-check-with-the-name-of-the-rerun', 'A workflow of a repository that is named like the re-run workflow but sits in another folder is not a workflow: no problem; and one that says the name of the check in the folder is P-15.', base='kit-rerun',
      changes=[put('.github/workflows/sub/records-rerun.yml', RERUN_TEXT), put('docs/records-rerun.yml', RERUN_TEXT), put('.github/workflows/x.yml', 'name: x\n# records-integrity.yml\n')], problems=[P15('.github/workflows/x.yml')])
+
+# ---- the revert writer: docs/revert.md, "The files and their guards" ----------------------------------------------------------------------------------------
+# The workflow and the program that open the revert pull requests are the seventh workflow and the seventh program: guarded where the kit keeps them and where a repository that installs it keeps them.
+RV = '.github/workflows/records-revert.yml'
+RVI = IK + 'revert.mjs'
+REVERT_TEXT = 'name: Records revert\n# it opens a pull request that puts the paths of a violation back\n'
+TREES['kit-revert'] = {**TREES['kit-rerun'], RV: REVERT_TEXT, RVI: '// the revert\n'}
+case('y58-the-workflow-and-the-program-of-the-revert-are-acts', 'The workflow and the program of the revert are added where a repository that installs the kit keeps them, beside the re-run: one act each, the workflow first.', base='kit-rerun',
+     changes=[put(RV, REVERT_TEXT), put(RVI, '// the revert\n')], acts=[a('workflow', RV), CI(RVI)])
+case('y59-the-program-of-the-revert-is-guarded-in-both-places', 'The program of the revert is added where the kit keeps it and where a repository that installs the kit keeps it: two acts, the folder first.', base='kit-installed',
+     changes=[put(RVI, '// the revert\n'), put('revert.mjs', '// the revert\n')], acts=[CI(RVI), a('code', 'revert.mjs')])
+case('y60-the-workflow-and-the-program-of-the-revert-edited-and-deleted', 'The workflow of the revert is edited and its program is deleted: an act each.', base='kit-revert',
+     changes=[put(RV, REVERT_TEXT + '# changed\n'), drop(RVI)], acts=[a('workflow', RV), CI(RVI)])
+case('y61-the-workflow-of-the-revert-edited-with-the-two-of-the-rerun', 'The workflow of the revert, the two of the re-run and the two programs change together: one act for each, the workflows first and each kind by path.', base='kit-revert',
+     changes=[put(RV, REVERT_TEXT + '# 1\n'), put(RR, RERUN_TEXT + '# 2\n'), put(RS, 'name: Records review signal\n# 3\n'), put(RVI, '// 4\n'), put(RRI, '// 5\n')],
+     acts=[a('workflow', RR), a('workflow', RV), a('workflow', RS), CI(RRI), CI(RVI)])
+case('y62-lookalikes-of-the-workflow-of-the-revert-are-refused', 'Copies of the workflow of the revert with another name or another extension are not the kit\'s: each says the name of the check and is P-15; the kit\'s own file in the base stays and is no act.', base='kit-revert',
+     changes=[put('.github/workflows/records-revert-2.yml', RERUN_TEXT), put('.github/workflows/records-revert.yaml', RERUN_TEXT), put('.github/workflows/revert.yml', RERUN_TEXT), put('.github/workflows/records-revert.yml.yml', RERUN_TEXT),
+              put('.github/workflows/records-revert.yml.bak', 'x\n')],
+     problems=[P15('.github/workflows/records-revert-2.yml'), P15('.github/workflows/records-revert.yaml'), P15('.github/workflows/records-revert.yml.yml'), P15('.github/workflows/revert.yml')])
+case('y63-a-folder-stands-where-the-program-of-the-revert-was', 'A folder stands where the program of the revert was, and the workflow of the revert becomes a link: an act each.', base='kit-revert',
+     changes=[drop(RVI), put(RVI + '/x', 'x\n'), {'symlink': RV, 'target': RR}], acts=[a('workflow', RV), CI(RVI)])
 
 # ---- the bar for an amendment (M2.7b): docs/amendments.md -----------------------------------------------------------------------------
 def readme_gens(rows, gens, prose='Some words about the records.', eol='\n', extra=()):
