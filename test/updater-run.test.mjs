@@ -1742,7 +1742,9 @@ describe('the first adoption, with --local', () => {
     const got = await call(['--local', '--source', 'gearsnlevers/record-keeper'], state, work, { token: null });
     assert.equal(got.code, 0, got.stderr);
     assert.match(got.stdout, /  change \.github\/record-keeper\/record-keeper\.mjs\n/);
-    assert.match(got.stdout, /\n12 files to add, 1 to change, 0 to remove, 4 templates to install, the block of AGENTS\.md to create\nwrote /);
+    // every managed file of the install set but the one that is there already: the count is the one of install.json, so that a file that a release adds does not move it by hand
+    const managed = install.files.filter((file) => file.kind === 'managed').length;
+    assert.match(got.stdout, new RegExp(`\\n${managed - 1} files to add, 1 to change, 0 to remove, 4 templates to install, the block of AGENTS\\.md to create\\nwrote `));
     assert.doesNotMatch(got.stdout, /local change/, 'neither a line of its own nor a count');
     assert.ok(fs.readFileSync(path.join(work, '.github/record-keeper/record-keeper.mjs')).equals(fs.readFileSync(path.join(root, 'record-keeper.mjs'))));
   });
