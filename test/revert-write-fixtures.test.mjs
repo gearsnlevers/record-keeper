@@ -62,9 +62,14 @@ describe('what stops a run before it asks anything: the usage and the preconditi
   for (const c of starts) {
     test(c.id, async () => {
       let asked = 0;
-      const got = await runCli([...c.argv], { ...c.env }, { cwd: root, fetch: async () => { asked += 1; throw new Error('no request is expected'); } });
+      const fetch = async () => {
+        asked += 1;
+        if (c.read === undefined) throw new Error('no request is expected');
+        return new Response(c.read.body, { status: c.read.status });
+      };
+      const got = await runCli([...c.argv], { ...c.env }, { cwd: root, fetch, sleep: async () => {} });
       assert.deepEqual({ exit: got.code, stdout: got.stdout, stderr: got.stderr }, c.expect, c.note);
-      assert.equal(asked, 0, 'a run that cannot start asks GitHub for nothing');
+      assert.equal(asked, c.read === undefined ? 0 : 1, c.read === undefined ? 'a run that cannot start asks GitHub for nothing' : 'a run that is refused by its first read asks GitHub once');
     });
   }
 });

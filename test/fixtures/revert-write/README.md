@@ -28,7 +28,8 @@ Commit ids in the cases are made-up hexadecimal strings (the first one of the pa
 | ----- | ------- |
 | `id`, `note` | As above. |
 | `argv`, `env` | The arguments, and the variables of the environment that the program reads (`GITHUB_TOKEN`, `RECORD_KEEPER_TOKEN`, `GITHUB_EVENT_NAME`; a name that is left out is not set). |
-| `expect` | `exit` (2), `stdout` (empty) and `stderr`: the usage, or `revert: cannot run: ` and the words of the refusal. The test gives the case to `runCli` with a `fetch` that fails at once, and asserts that GitHub was asked for nothing. |
+| `read` | Only for a run that starts: what GitHub answers to the first read, `{ "status", "body" }`. The test asserts that GitHub was asked once. |
+| `expect` | `exit` (2), `stdout` (empty) and `stderr`: the usage, or `revert: cannot run: ` and the words of the refusal. The test gives the case to `runCli` with a `fetch` that fails at once (or, with `read`, that answers it), and asserts that GitHub was asked for nothing (or once). |
 
 ## `reverts`: what counts as a revert pull request
 

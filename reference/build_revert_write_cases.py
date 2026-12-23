@@ -263,6 +263,21 @@ assert ref.USAGE == USAGE_TEXT
 start('x01-usage', 'A command line that is none of the two forms prints the usage on the error output, nothing on the output, and exits with 2.', [], TOKENS, None)
 start('x02-usage-for-an-unknown-option', 'The same for an option that is none of the two.', ['plan', '--repo', 'owner/name', '--verbose'], TOKENS, None)
 start('x25-a-token-of-one-space-is-taken-out-of-the-line', 'Every line has both tokens taken out of it: the text of a token is written `***` wherever it occurs in the line. A token that is one space is not a token that the run can use, and its refusal says so in words with every space written `***`.', ['plan', '--repo', 'owner'], without('GITHUB_TOKEN', GITHUB_TOKEN=' '), '--repo must be owner/name')
+for n, (token, what) in enumerate([('owner/nameQ', 'ten characters of the token'), ('wner/nameQ', 'nine characters'), ('ner/nameQ', 'eight characters'), ('er/nameQ', 'seven characters')], 26):
+    start('x%d-the-start-of-a-token-at-the-end-of-a-line-%s' % (n, what.split()[0]), 'A cut can leave the start of a token at the end of a line: of eight characters or more, it is written `***`; of fewer, it stays (here %s are at the end of the line).' % what,
+          ['plan', '--repo', 'owner'], without('GITHUB_TOKEN', GITHUB_TOKEN=token), '--repo must be owner/name')
+
+def start_read(id, note, repo, status, body):
+    """A run that starts and is refused by the first read: GitHub answers the read of the repository with `status` and `body`. The run says `GET /repos/<repo> answered <status>: <the first 200 characters of the body>`,
+    and the whole reason is cut to 300 characters."""
+    reason = 'GET /repos/%s answered %d: %s' % (repo, status, ref.said(body, ref.ANSWER_MAX))
+    cases['starts'].append({'id': id, 'note': note, 'argv': ['plan', '--repo', repo], 'env': TOKENS, 'read': {'status': status, 'body': body},
+                            'expect': {'exit': 2, 'stdout': '', 'stderr': ref.cannot_run(reason, [], ref.secrets_of(TOKENS))['stderr']}})
+
+
+LONG_REPO = 'o' * 100 + '/' + 'r' * 100
+start_read('x30-a-refused-read-is-cut-at-300-characters', 'The reason of a run that cannot go on is cut to 300 characters: a repository of the longest name, and a read that GitHub answers with 404 and 400 characters.', LONG_REPO, 404, 'Not Found ' * 40)
+start_read('x31-a-refused-read-says-the-path-and-the-status', 'A read that GitHub answers with something else than 200: `GET <the path> answered <the status>: <the answer>`, on one line.', 'o/r', 404, '{\n  "message": "Not Found",\n  "documentation_url": "https://docs.github.com/rest"\n}')
 start('x03-repo-without-slash', 'The repository is `owner/name`: a name with no slash is refused before anything is asked, with the exit status 2 and the words after `revert: cannot run: `.', ['plan', '--repo', 'owner'], TOKENS, '--repo must be owner/name')
 start('x04-repo-with-three-parts', 'Three names are not `owner/name`.', ['plan', '--repo', 'a/b/c'], TOKENS, '--repo must be owner/name')
 start('x05-repo-with-a-space', 'The names have letters, digits, dots, hyphens and underscores.', ['plan', '--repo', 'a/b c'], TOKENS, '--repo must be owner/name')
@@ -1086,6 +1101,11 @@ LATER_LONG = 'later commits changed ' + ', '.join('`docs/decisions/%s`' % n for 
 REFUSED_LONG = REFUSED + ' (and 11 more)'
 assert len(LATER_LONG) > 400 and len(REFUSED_LONG) < 400
 HIST_C = [[{'write': 'docs/decisions/' + n, 'content': 'one\n'} for n in W12], [{'write': 'docs/decisions/' + n, 'content': 'two\n'} for n in W12]]
+D1x, D2x = fid('d3d3d3d3d3d3', 'h'), fid('d4d4d4d4d4d4', 'h')
+HIST_E = [[{'write': 'docs/decisions/two  spaces.txt', 'content': 'one\n'}], [{'write': 'docs/decisions/two  spaces.txt', 'content': 'two\n'}]]
+run_case('y24-the-words-of-the-plan-are-on-one-line', 'What the plan says of the commit is on one line: the white space of the words is collapsed (a file name with two spaces in it is named with one).',
+         world([other_entry(D2x, 'not-possible', REFUSED), other_entry(D1x, 'not-possible', 'later commits changed `docs/decisions/two  spaces.txt`')], {}, [pr(72, D1x)], history=HIST_E),
+         HEAD(C[1], 0, (2, 0, 0), K=1) + [NAMED(72, D1x, 'later commits changed `docs/decisions/two spaces.txt`'), 'done: 0 opened'], 0, None, [], [])
 run_case('y04-the-words-of-the-plan-are-cut-at-400-characters', 'What the plan says of the commit is taken from the words of the plan, on one line, and cut to 400 characters: the reason of a commit that later commits changed names ten paths and is longer.',
          world([other_entry(C2h, 'not-possible', REFUSED_LONG), other_entry(C1h, 'not-possible', LATER_LONG)], {}, [pr(70, C1h), pr(71, C2h, user=1002)], history=HIST_C),
          HEAD(C[1], 0, (2, 0, 0), K=2) + [NAMED(70, C1h, LATER_LONG[:400]), NAMED(71, C2h, REFUSED_LONG), 'done: 0 opened'], 0, None, [], [])

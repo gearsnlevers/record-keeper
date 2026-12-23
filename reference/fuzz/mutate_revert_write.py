@@ -1,15 +1,17 @@
 """Mutation test of the pure part of revert.mjs (decide, wordsOf, renderBody, differences, revertOf, parseArgs, the names) against test/revert-write-fixtures.test.mjs only.
-Usage: mutate_revert_write.py <repo_dir> <workers> [--full]
-Every mutant is a one-line change of a copy of the program (old text, new text, which occurrence). The first stage runs the tests of the pure functions of the file; with --full a
-mutant that survives it also runs the replays of the runs (minutes). A mutant is killed when the file fails. A survivor is a case that is missing, or a mutant that cannot change
-the answer (the note says why). At most three runs at a time."""
+Usage: mutate_revert_write.py <repo_dir> <workers> [--full] [--only <regex of the names of the mutants>]
+Every mutant is a one-line change of a copy of the program (old text, new text, which occurrence, a note, and for a change in the runner the pattern of the names of the cases that
+must kill it). The first stage runs the tests of the pure functions of the file and the starts (`runCli` with a `fetch` that fails at once); with --full a mutant that survives it also
+runs the replays of the runs: the cases of its pattern, or all of them (minutes) when it has none. A mutant is killed when the file fails. A survivor is a case that is missing, or
+a mutant that cannot change the answer (the note says why). The page follows the program: a mutant that changes a word, a number or an order of the program is a place where a case
+is missing. At most three runs at a time."""
 import concurrent.futures, os, re, shutil, subprocess, sys, tempfile
 
 repo, workers = os.path.abspath(sys.argv[1]), min(int(sys.argv[2]), 3)
 full = '--full' in sys.argv
 FILE = 'revert.mjs'
 TEST = 'test/revert-write-fixtures.test.mjs'
-PURE = '^(the names|the command line|what counts|the read-back|the body|what a run decides|the cases)'
+PURE = '^(the names|the command line|what stops a run|what counts|the read-back|the body|what a run decides|the cases)'
 source = open(os.path.join(repo, FILE)).read()
 
 # (name, old, new, occurrence (1-based), note for a mutant that cannot change an answer)
@@ -34,16 +36,16 @@ M = [
     ('decide: closed is not looked for', "else if (closed !== undefined) items.push", "else if (false) items.push", 1, ''),
     ('decide: closed and merged swapped', "const merged = pick((pull) => !pull.open && pull.merged);", "const merged = pick((pull) => !pull.open && !pull.merged);", 1, ''),
     ('decide: a closed pull request is a merged one', "const closed = pick((pull) => !pull.open && !pull.merged);", "const closed = pick((pull) => !pull.open && pull.merged);", 1, ''),
-    ('decide: the lowest number is not the one that counts', 'const mine = [...here.pulls].sort((a, b) => a.number - b.number);', 'const mine = [...here.pulls].sort((a, b) => b.number - a.number);', 1, 'page silent: it says that a pull request of the commit is open, not which one is named when there are several (the report lists the question)'),
+    ('decide: the lowest number is not the one that counts', 'const mine = [...here.pulls].sort((a, b) => a.number - b.number);', 'const mine = [...here.pulls].sort((a, b) => b.number - a.number);', 1, ''),
     ('decide: more than 50, one too many', 'more: Math.max(0, candidates.length - looked)', 'more: Math.max(0, candidates.length - looked + 1)', 1, ''),
     ('decide: more than 50 are not told', 'more: Math.max(0, candidates.length - looked)', 'more: 0', 1, ''),
     ('decide: the open pull requests that are no candidates are in the other order', '.sort((a, b) => a.number - b.number)\n    .map((pull) => ({ pull, says: planSays(byCommit.get(pull.commit)) }));', '.sort((a, b) => b.number - a.number)\n    .map((pull) => ({ pull, says: planSays(byCommit.get(pull.commit)) }));', 1, ''),
     ('decide: the open pull requests that are no candidates are not named', '!shown.has(pull.commit)', 'false', 1, ''),
     ('decide: every open pull request is named, shown or not', '!shown.has(pull.commit)', 'true', 1, ''),
     ('decide: the count of the open ones', 'open: open.length,', 'open: open.length + 1,', 1, ''),
-    ('decide: the words for a commit with no entry', "'there is no entry for the commit'", "'the commit is not in the plan'", 1, 'page silent: it words only the open pull request of a commit that the plan calls later-change; the words for no entry, undone and excused are not given (the report lists them)'),
-    ('decide: the words for an undone commit', "'the violations are undone'", "'the violations are not there'", 1, 'page silent: see the words for a commit with no entry'),
-    ('decide: the words for an excused commit', "'the violations are excused'", "'the violations are noted'", 1, 'page silent: see the words for a commit with no entry'),
+    ('decide: the words for a commit with no entry', "'there is no entry for the commit'", "'the commit is not in the plan'", 1, ''),
+    ('decide: the words for an undone commit', "'the violations are undone'", "'the violations are not there'", 1, ''),
+    ('decide: the words for an excused commit', "'the violations are excused'", "'the violations are noted'", 1, ''),
     # wordsOf: each line
     ('wordsOf: the account of a stranger is not named', '${stale}${byWho(item.user, owners)}`;', '${stale}`;', 1, ''),
     ('wordsOf: an owner is named as a stranger', "owners.some((owner) => owner.id === user) ? '' :", "owners.some((owner) => owner.id === user) ? ' (by account 0, who is not an owner)' :", 1, ''),
@@ -66,7 +68,7 @@ M = [
     ('renderBody: the text is not printable', 'const safe = (text) => printable(text).replaceAll', 'const safe = (text) => String(text).replaceAll', 1, ''),
     ('renderBody: the limit counted with one more character (violation lines)', 'if (body.length <= limit) return body;', 'if (body.length <= limit + 1) return body;', 1, ''),
     ('renderBody: the limit counted with one less character (violation lines)', 'if (body.length <= limit) return body;', 'if (body.length < limit) return body;', 1, ''),
-    ('renderBody: the limit counted with one more character (paths)', 'if (body.length <= limit) return body;', 'if (body.length <= limit + 1) return body;', 2, 'the loop of the paths is beyond what the page says: the page gives no body there'),
+    ('renderBody: the limit counted with one more character (paths)', 'if (body.length <= limit) return body;', 'if (body.length <= limit + 1) return body;', 2, ''),
     ('renderBody: the violation lines are not all dropped', 'violations >= 0; violations--', 'violations > 0; violations--', 1, ''),
     ('renderBody: the ten violations are eleven', 'const NAMED = 10;', 'const NAMED = 11;', 1, ''),
     ('renderBody: the ten violations are nine', 'const NAMED = 10;', 'const NAMED = 9;', 1, ''),
@@ -81,7 +83,7 @@ M = [
     ('renderBody: the parent is the commit', 'at ${short(entry.parent)}, the first parent of commit ${entry.commit}', 'at ${short(entry.commit)}, the first parent of commit ${entry.commit}', 1, ''),
     ('renderBody: one path was "they were"', "entry.restore.length === 1 ? 'it was' : 'they were'", "entry.restore.length > 1 ? 'it was' : 'they were'", 1, ''),
     ('renderBody: nothing is left alone is said', 'if (entry.leftAlone.length > 0) puts +=', 'if (entry.leftAlone.length >= 0) puts +=', 1, ''),
-    ('renderBody: several acts are "the act"', "acts.length === 1 ? '' : 's'", "''", 1, 'the page gives the plural only by its worked bodies'),
+    ('renderBody: several acts are "the act"', "acts.length === 1 ? '' : 's'", "''", 1, ''),
     ('renderBody: an act is not named when there is none', 'acts.length === 0 ?', 'acts.length < 0 ?', 1, ''),
     ('renderBody: the author is not the account of the token', 'with ${author} as its author', 'with someone as its author', 1, ''),
     ('renderBody: a note excuses with no standing violation', 'standing.length > 0 && standing.every', 'standing.every', 1, 'an offered entry has at least one standing violation, so `standing.length > 0` is always true for a body the page describes'),
@@ -126,8 +128,8 @@ M = [
     # parseArgs
     ('parseArgs: a third command', "!['plan', 'open'].includes(words[0])", "!['plan', 'open', 'merge'].includes(words[0])", 1, ''),
     ('parseArgs: no repository is fine', 'return opts.repo === null ? null : opts;', 'return opts;', 1, ''),
-    ('parseArgs: a repeated dry run is fine', "words[at] === '--dry-run' && !opts.dryRun", "words[at] === '--dry-run'", 1, 'page silent: the form is `[--dry-run]`, and the page does not say what a repeated option is (the report lists the question)'),
-    ('parseArgs: a repeated repository is fine', "words[at] === '--repo' && opts.repo === null && at + 1 < words.length", "words[at] === '--repo' && at + 1 < words.length", 1, 'page silent: see the repeated dry run'),
+    ('parseArgs: a repeated dry run is fine', "words[at] === '--dry-run' && !opts.dryRun", "words[at] === '--dry-run'", 1, ''),
+    ('parseArgs: a repeated repository is fine', "words[at] === '--repo' && opts.repo === null && at + 1 < words.length", "words[at] === '--repo' && at + 1 < words.length", 1, ''),
     ('parseArgs: an unknown word is fine', '    else return null;\n  }\n  return opts.repo', '    else continue;\n  }\n  return opts.repo', 1, ''),
     ('parseArgs: no command is fine', 'words.length === 0 || ', '', 1, 'the guard is redundant: with no word, `words[0]` is undefined and is no command'),
     ('parseArgs: a word that is no text is fine', '!words.every(isText) || ', '', 1, 'a list of texts is the only list that the page has: the case would need a number in the list'),
@@ -139,10 +141,72 @@ M = [
     ('markerOf: the marker has the short id', "export const markerOf = (commit) => `<!-- record-keeper:revert ${commit} -->`;", "export const markerOf = (commit) => `<!-- record-keeper:revert ${short(commit)} -->`;", 1, ''),
     ('markerOf: the marker words', "export const markerOf = (commit) => `<!-- record-keeper:revert ${commit} -->`;", "export const markerOf = (commit) => `<!-- record-keeper:revert: ${commit} -->`;", 1, ''),
 ]
+# the runner mutants (name, old, new, nth, note, pattern of the cases that must kill it)
+R = [
+    ('decide: the line of the limit says how many are open, not the cap', "row: 'limit', count: cap", "row: 'limit', count: open.length", 1, '', None),
+    ('decide: a pull request is stale when its branch is not at the planned commit', 'stale: opened.sha !== entry.built.commit', 'stale: (here.branch ?? opened.sha) !== entry.built.commit', 1, '', None),
+    ('decide: what the plan says is cut at 399', 'const PLAN_WORDS = 400;', 'const PLAN_WORDS = 399;', 1, '', None),
+    ('decide: what the plan says is cut at 401', 'const PLAN_WORDS = 400;', 'const PLAN_WORDS = 401;', 1, '', None),
+    ('decide: what the plan says is not put on one line', 'return said(entry.reason, PLAN_WORDS);', 'return printable(entry.reason).slice(0, PLAN_WORDS);', 1, '', None),
+    ('decide: what the plan says of an offered commit', "return 'a revert pull request can be made';", "return 'a revert pull request can be opened';", 1, '', None),
+    ('said: the white space is not collapsed', "String(text).replace(/\\s+/g, ' ').trim()", 'String(text).trim()', 1, '', None),
+    ('said: the white space at the ends is kept', "String(text).replace(/\\s+/g, ' ').trim()", "String(text).replace(/\\s+/g, ' ')", 1, '', None),
+    ('said: cut before printable', "printable(String(text).replace(/\\s+/g, ' ').trim()).slice(0, limit)", "printable(String(text).replace(/\\s+/g, ' ').trim().slice(0, limit))", 1, '', None),
+    ('said: not printable', "printable(String(text).replace(/\\s+/g, ' ').trim()).slice(0, limit)", "String(text).replace(/\\s+/g, ' ').trim().slice(0, limit)", 1, '', None),
+    ('said: the answer is cut at 199', 'const SAID = 200;', 'const SAID = 199;', 1, '', None),
+    ('said: the answer is cut at 201', 'const SAID = 200;', 'const SAID = 201;', 1, '', None),
+    ('step 1: a dry run of `open` needs no event', "if (command === 'open' && !EVENTS.includes(eventName))", 'if (writing && !EVENTS.includes(eventName))', 1, '', None),
+    ('step 1: a dry run needs the secret', 'if (writing && !isToken(writeToken))', "if (command === 'open' && !isToken(writeToken))", 1, '', '^(y21)'),
+    ('step 1: an empty token is a token', "const isToken = (value) => typeof value === 'string' && /^\\S+$/.test(value);", "const isToken = (value) => typeof value === 'string' && /^\\S*$/.test(value);", 1, '', None),
+    ('step 1: a token may have white space in it', "const isToken = (value) => typeof value === 'string' && /^\\S+$/.test(value);", "const isToken = (value) => typeof value === 'string' && value !== '';", 1, '', None),
+    ('step 1: the checkout may have files that git does not track', "'--untracked-files=all'", "'--untracked-files=no'", 1, '', '^(y10)'),
+    ('step 1: the checkout words', "'the checkout has changes that are not committed'", "'the checkout has changes'", 1, '', '^(y10)'),
+    ('step 1: the line feed of the address stays', ".toString('utf8').replace(/\\n$/, '');", ".toString('utf8');", 1, '', '^(y1[3-9]|s03|t15)'),
+    ('step 1: the slashes at the end of the address stay', "return address.replace(/\\/+$/, '');", 'return address;', 1, '', '^(y1[3-9]|s03|t15)'),
+    ('step 1: an address with a line feed is fine', "/[\\n\\0]/.test(address)", "/[\\0]/.test(address)", 1, '', '^(y1[3-9])'),
+    ('step 1: an empty address is fine', "address === '' || /[\\n\\0]/.test(address)", "/[\\n\\0]/.test(address)", 1, 'git never prints an empty line for the address of a push: for a remote with an empty address it prints the name of the remote (tried), so no case can make one', '^(y1[3-9])'),
+    ('the push: no file system monitor option', "'-c', 'core.fsmonitor=false']", "]", 1, '', '^(t15|s15)'),
+    ('the push: no hooks option', "'-c', 'core.hooksPath=/dev/null', ", '', 1, '', '^(t15|s15)'),
+    ('the push: a lease with an expectation', '`--force-with-lease=refs/heads/${name}:`', '`--force-with-lease=refs/heads/${name}`', 1, '', '^(t15|s15)'),
+    ('the push: the remote is not origin', "export const REMOTE = 'origin';", "export const REMOTE = 'upstream';", 1, '', '^(t15|s15)'),
+    ('the pull request: a 4xx is not an answer', 'ok: [201, ...REFUSALS]', 'ok: [201]', 1, '', '^(w0[4-9]|w2|w3)'),
+    ('the pull request: the highest number found is used', '.sort((a, b) => a.number - b.number);\n    } catch (lookup)', '.sort((a, b) => b.number - a.number);\n    } catch (lookup)', 1, '', '^(w32|w01)'),
+    ('the pull request: the look that failed is not said', ', and the look for the pull request that GitHub may have made all the same failed too: ${lookup.message}', '', 1, '', '^(w31)'),
+    ('the pull request: the answer that is no pull request', "'the answer is not a pull request'", "'no pull request'", 1, '', '^(w30)'),
+    ('the pull request: the second answer is not read', 'answer = await ask1();\n    } catch (second) {\n      return { number: null, said: answerOf(second.message) };', 'answer = await ask1();\n    } catch (second) {\n      return { number: null, said: answerOf(first.message) };', 1, '', '^(w03|w2)'),
+    ('the pull request: a 4xx says its words uncollapsed', "return { number: null, said: answerOf(answer.bytes.toString('utf8')) };", "return { number: null, said: answer.bytes.toString('utf8').slice(0, 200) };", 1, '', '^(w04|w09|w2)'),
+    ('the run: the lines of the pull requests that no line shows come before the line of the commits not looked at', "if (decided.more > 0) say(`and ${decided.more} more offered commits are not looked at in this run`);\n  for (const { pull, says } of decided.others) say(`pull request #${pull.number} is open for ${short(pull.commit)}, for which the plan says: ${says}: left alone${byWho(pull.user, owners)}`);", "for (const { pull, says } of decided.others) say(`pull request #${pull.number} is open for ${short(pull.commit)}, for which the plan says: ${says}: left alone${byWho(pull.user, owners)}`);\n  if (decided.more > 0) say(`and ${decided.more} more offered commits are not looked at in this run`);", 1, '', '^(y05|u0)'),
+    ('the run: the account that is not an owner is not named for a pull request that no line shows', "for which the plan says: ${says}: left alone${byWho(pull.user, owners)}`", 'for which the plan says: ${says}: left alone`', 1, '', '^(y0|t1)'),
+    ('the run: the words for a pull request that no line shows', 'for which the plan says: ${says}: left alone', 'for which the plan says ${says}: left alone', 1, '', '^(y0|t1)'),
+    ('the run: a dry run of row 4 says what row 7 says', "`${id}: branch ${name} is at the planned commit and has no pull request: would open a pull request`", "`${id}: would push ${name} (${short(item.built)}) and open a pull request`", 1, '', '^(t11)'),
+    ('the run: a dry run of row 7', '`${id}: would push ${name} (${short(item.built)}) and open a pull request`', '`${id}: would push ${name} and open a pull request`', 1, '', '^(s03)'),
+    ('the run: `plan` with --dry-run says yes', "output(!dryRun && wants.length > 0 ? 'yes' : 'no');", "output(wants.length > 0 ? 'yes' : 'no');", 1, '', '^(s0[3-6])'),
+    ('the run: `plan` says yes for nothing to open', "output(!dryRun && wants.length > 0 ? 'yes' : 'no');", "output(!dryRun ? 'yes' : 'no');", 1, '', '^(s0[3-6])'),
+    ('the run: `plan` without --dry-run does not end with the line of a dry run', "say('dry run: nothing was written');", "if (dryRun) say('dry run: nothing was written');", 1, '', '^(s04|s06)'),
+    ('the run: the body that is too long', "refused to push: the body of the pull request would be longer than ${bodyLimit} characters", "refused to push: the body would be longer than ${bodyLimit} characters", 1, '', '^(y08|y09)'),
+    ('the run: no approvals line', 'refused to push: the check gives no approvals line for the commit', 'refused to push: the check gives no approvals', 1, '', '^(y07)'),
+    ('the run: a commit that cannot be read', "reasons = ['the commit cannot be read'];", "reasons = ['the commit cannot be read back'];", 1, '', '^(y23)'),
+    ('the read-back: a field that the plan has not is not counted', 'else fields.other += 1;', 'else fields.other += 0;', 1, '', '^(s17)'),
+    ('the read-back: the line feed of the message is dropped', "message: cut < 0 ? '' : raw.slice(cut + 2)", "message: cut < 0 ? '' : raw.slice(cut + 2).trimEnd()", 1, '', '^(s15|t15)'),
+    ('the read-back: the last author counts', "else if (key === 'author' && fields.author === null) fields.author = value;", "else if (key === 'author') fields.author = value;", 1, 'git writes one author, and the case would need a commit with two: not made by git, so no replay can make one', None),
+    ('hide: a start of seven characters is a start', 'for (let length = Math.min(secret.length - 1, out.length); length >= 8; length--) {', 'for (let length = Math.min(secret.length - 1, out.length); length >= 7; length--) {', 1, '', '^(x2)'),
+    ('hide: a start of nine characters is a start', 'for (let length = Math.min(secret.length - 1, out.length); length >= 8; length--) {', 'for (let length = Math.min(secret.length - 1, out.length); length >= 9; length--) {', 1, '', '^(x2)'),
+    ('hide: the secret is not taken out of the line', 'let out = redact(text, secrets);', 'let out = text;', 1, '', '^(x2)'),
+    ('the refusal is cut at 299', 'said(error.message, 300)', 'said(error.message, 299)', 1, '', None),
+    ('the refusal is cut at 301', 'said(error.message, 300)', 'said(error.message, 301)', 1, '', None),
+    ('the usage: the words', "const USAGE = 'Usage:\\n  revert.mjs plan", "const USAGE = 'Use:\\n  revert.mjs plan", 1, '', None),
+    ('revertOf: the repository is compared as it is written', 'full.toLowerCase() !== repo.toLowerCase()', 'full !== repo', 1, '', None),
+    ('revertOf: the first line ends at a carriage return as well', "MARKER_FORM.exec(body.split('\\n')[0])", "MARKER_FORM.exec(body.split(/\\r?\\n/)[0])", 1, '', None),
+    ('renderBody: the names are cut to eight at the most when the body is too long', 'for (let paths = NAMED - 1; paths >= 1; paths--)', 'for (let paths = NAMED - 2; paths >= 1; paths--)', 1, '', None),
+    ('renderBody: not even one name is tried', 'for (let paths = NAMED - 1; paths >= 1; paths--)', 'for (let paths = NAMED - 1; paths >= 2; paths--)', 1, '', None),
+    ('renderBody: the names are not cut when the body is too long', 'const body = make(0, paths);', 'const body = make(0, NAMED);', 1, '', None),
+]
+M += R
 
 
 def one(copy, index):
-    name, old, new, nth, note = M[index]
+    name, old, new, nth, note, *rest = M[index]
+    cases = rest[0] if rest else None
     path = os.path.join(copy, FILE)
     positions = [m.start() for m in re.finditer(re.escape(old), source)]
     if len(positions) < nth: return index, 'NOT FOUND', '', ''
@@ -152,12 +216,12 @@ def one(copy, index):
         result = subprocess.run(['node', '--test', '--test-name-pattern', PURE, TEST], cwd=copy, capture_output=True, text=True)
         stage = 'pure'
         if result.returncode == 0 and full:
-            result = subprocess.run(['node', '--test', TEST], cwd=copy, capture_output=True, text=True)
+            result = subprocess.run(['node', '--test'] + (['--test-name-pattern', cases] if cases else []) + [TEST], cwd=copy, capture_output=True, text=True)
             stage = 'full'
     finally:
         open(path, 'w').write(source)
     failing = [m.group(1) for m in re.finditer(r'^\s*✖ (\S.*?) \(', result.stdout, re.M)]
-    leaves = [f for f in failing if not f.startswith(('what a run decides', 'the body of', 'the names', 'the command line', 'what counts', 'the read-back', 'the runs of', 'the cases'))]
+    leaves = [f for f in failing if not f.startswith(('what a run decides', 'the body of', 'the names', 'the command line', 'what stops a run', 'what counts', 'the read-back', 'the runs of', 'the cases'))]
     count = re.search(r'^ℹ fail (\d+)', result.stdout, re.M)
     status = 'killed' if result.returncode != 0 else ('SURVIVED' + (' (equivalent: %s)' % note if note else ''))
     return index, status, '%s: %s' % (stage, count.group(1) if count else '?'), ', '.join(leaves[:3])
@@ -172,7 +236,8 @@ def main():
             src = os.path.join(repo, item)
             (shutil.copytree if os.path.isdir(src) else shutil.copy2)(src, os.path.join(copy, item), **({'symlinks': True} if os.path.isdir(src) else {}))
         copies.append(copy)
-    todo = list(range(len(M)))
+    only = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None
+    todo = [i for i in range(len(M)) if only is None or re.search(only, M[i][0])]
     results = {}
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         def worker(n):

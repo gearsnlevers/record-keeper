@@ -1,16 +1,16 @@
 // Runs the pure functions of revert.mjs on every scenario of a revert_write_fuzz.py directory and compares them with the answers of the Python reference
 // (revert_write_ref_run.py). Every difference is listed (the first ones in full), and the coverage is counted: each row of the table of step 5, each reason of the read-back, each
-// limit of the body. Usage: node revert_write_compare.mjs <dir> <ref.json>...
+// limit of the body, the words for the open pull requests of commits that no line shows. Usage: node revert_write_compare.mjs <dir> <ref.json>...
 // REVERT_MJS=<path> compares another file than revert.mjs (a copy with a changed line, to show that a difference is found).
-// Two places where the page has two readings are compared in the narrowest way and counted on their own: `row 4 at the limit` (the page says `the first row that applies` and that
-// row 4 counts against the cap) and the bullet of `and N more` (the program writes `- and N more`).
+// Every comparison is exact: there is no place where the page leaves a choice. The runs that start (`kind: start`) are made with `runCli`, with a `fetch` that fails at once.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const [dir, ...refs] = process.argv.slice(2);
+const ROOT = new URL('../../', import.meta.url).pathname;
 const target = process.env.REVERT_MJS === undefined ? new URL('../../revert.mjs', import.meta.url) : pathToFileURL(path.resolve(process.env.REVERT_MJS));
-const { BODY_LIMIT, branchOf, decide, differences, markerOf, parseArgs, readEntries, readPull, renderBody, revertOf, titleOf, wordsOf } = await import(target);
+const { BODY_LIMIT, branchOf, decide, differences, markerOf, parseArgs, readEntries, readPull, renderBody, revertOf, runCli, titleOf, wordsOf } = await import(target);
 
 const scenarios = JSON.parse(fs.readFileSync(path.join(dir, 'scenarios.json'), 'utf8'));
 const expected = Object.assign({}, ...refs.map((file) => JSON.parse(fs.readFileSync(file, 'utf8'))));
@@ -29,7 +29,7 @@ const itemOf = (pr) => {
 };
 const readOf = (prs, filter) => prs.map((pr) => ({ pr, found: revertOf(itemOf(pr), filter) })).filter(({ found }) => found !== null).map(({ pr, found }) => ({ ...readPull(itemOf(pr)), commit: found.commit }));
 
-function programAnswer(s) {
+async function programAnswer(s) {
   if (s.kind === 'names') return { branch: branchOf(s.commit), title: titleOf(s.commit), marker: markerOf(s.commit) };
   if (s.kind === 'args') {
     const got = parseArgs([...s.argv]);
@@ -42,13 +42,20 @@ function programAnswer(s) {
   if (s.kind === 'differences') {
     const { read, expected: want } = s;
     return differences({
-      fields: { parents: [...read.parents], tree: read.tree, author: read.author, committer: read.committer, message: `${read.message}\n`, other: 0 }, paths: [...read.changed],
+      fields: { parents: [...read.parents], tree: read.tree, author: read.author, committer: read.committer, message: read.message, other: read.other }, paths: [...read.changed],
       entry: { commit: want.commit, built: { tree: want.tree }, restore: [...want.restore] }, tip: want.tip, date: want.date,
     });
   }
   if (s.kind === 'body') {
-    const got = renderBody({ entry: structuredClone(s.entry), author: s.approvals === null ? 'alice' : s.approvals.login, approvals: s.approvals === null ? null : s.approvals.line, limit: s.limit });
-    return got;
+    return renderBody({ entry: structuredClone(s.entry), author: s.approvals === null ? 'alice' : s.approvals.login, approvals: s.approvals === null ? null : s.approvals.line, limit: s.limit });
+  }
+  if (s.kind === 'start') {
+    const env = Object.fromEntries(Object.entries(s.env).filter(([, value]) => value !== null));
+    let asked = false;
+    const got = await runCli([...s.argv], env, { cwd: ROOT, fetch: async () => { asked = true; throw new Error('the probe answers nothing'); } });
+    if (asked) return { starts: true };
+    if (got.stdout !== '' || got.code !== 2) return { code: got.code, stdout: got.stdout, stderr: got.stderr };
+    return got.stderr.startsWith('Usage:\n') ? { usage: got.stderr } : { stderr: got.stderr };
   }
   const filter = { repo: s.repo, defaultBranch: s.default_branch };
   const open = readOf(s.open_prs, filter).filter((pull) => pull.open);
@@ -58,14 +65,13 @@ function programAnswer(s) {
   return {
     counts: `plan: ${counts.offered} offered, ${counts['not-possible']} not possible, ${counts.undone} undone, ${counts.excused} excused`, open: decided.open, more: decided.more,
     rows: decided.items.map((item) => [item.commit, ROW[item.row]]), lines: decided.items.map((item) => wordsOf(item, s.owners)),
-    named: decided.others.map(({ pull, says }) => ({ number: pull.number, commit: pull.commit, says })),
+    named: decided.others.map(({ pull, says }) => ({ number: pull.number, commit: pull.commit, says, user: pull.user })),
   };
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let compared = 0;
 let different = 0;
-let silent = 0;
 let errors = 0;
 const shown = [];
 const fail = (s, why, ref, got) => {
@@ -80,7 +86,7 @@ for (const s of scenarios) {
   if (want.error !== undefined) { errors += 1; continue; }
   let got;
   try {
-    got = programAnswer(s);
+    got = await programAnswer(s);
   } catch (error) {
     fail(s, `the program threw ${error.message}`, want.answer, null);
     continue;
@@ -89,18 +95,16 @@ for (const s of scenarios) {
   bump(`kind:${s.kind}`);
   const ref = want.answer;
   if (s.kind === 'body') {
-    if (ref.plain === null) { silent += 1; bump('body:the page gives no body (too long with no violation left)'); continue; }
-    // the page has two readings of the line `and N more` of the violation lines: a line of its own, or a bullet before it; the program is either, whole
-    // and, where the body of the other reading is over the limit with no violation line left (the page says nothing then), the program names fewer paths and acts
-    if (ref.bullet === null && got !== ref.plain && got !== null && got.length <= s.limit) bump('ambiguous:the program names fewer paths (the bullet makes the body too long)');
-    else if (got !== ref.plain && got !== ref.bullet) fail(s, `limit ${s.limit}`, ref.plain, got);
-    else if (got === ref.bullet && got !== ref.plain) bump('ambiguous:the bullet of `and N more`');
+    if (got !== ref) fail(s, `limit ${s.limit}`, ref, got);
+    if (ref === null) bump('body:no body (too long with no violation line and no path left)');
     if (got !== null) {
       if (got.length === s.limit) bump('body:exactly the limit');
       if (got.length === s.limit - 1) bump('body:one under the limit');
-      if (/\n(?:- )?and [1-9][0-9]* more\n/.test(got)) bump('body:violation lines dropped');
+      if (/\n- and [1-9][0-9]* more\n/.test(got)) bump('body:violation lines dropped');
+      if (/ and [1-9][0-9]* more[.,]/.test(got) && s.limit < BODY_LIMIT) bump('body:fewer names');
+      if (/: \n|: $/m.test(got)) bump('body:a violation with no path');
       if (got.length > s.limit) bump('body:OVER THE LIMIT');
-      if (s.entry.built.acts.length > 0) bump('body:with acts');
+      if (s.entry.built.acts.length > 0) bump(s.entry.built.acts.length === 1 ? 'body:with one act' : 'body:with acts');
       if (s.limit < BODY_LIMIT) bump('body:a small limit');
       if (s.entry.parent === null) bump('body:no first parent');
     }
@@ -114,41 +118,49 @@ for (const s of scenarios) {
   }
   if (s.kind !== 'decide') {
     if (!same(ref, got)) fail(s, '', ref, got);
-    if (s.kind === 'revert') bump(ref === null ? 'revert:no' : 'revert:yes');
+    if (s.kind === 'revert') {
+      bump(ref === null ? 'revert:no' : 'revert:yes');
+      if (ref !== null && s.pr.head_repo !== s.repo) bump('revert:the repository in other capitals');
+      if (/\r|\u2028/.test(s.pr.body ?? '')) bump('revert:a body with a carriage return or U+2028 after the marker');
+    }
     if (s.kind === 'args') bump(got[0] === 'usage' ? 'args:usage' : 'args:ok');
+    if (s.kind === 'start') bump(ref.usage ? 'start:usage' : ref.starts ? 'start:starts' : `start:${/^revert: cannot run: (--repo|GITHUB_TOKEN|open runs|RECORD_KEEPER_TOKEN)/.exec(ref.stderr)?.[1] ?? 'a line with a token taken out'}`);
     continue;
   }
-  // decide: the rows (a place where the program keeps a pull request back at the limit is counted on its own), the lines, the counts and the named pull requests
-  let place = Math.max(0, s.cap - ref.open);
-  let ambiguous = 0;
+  // decide: the rows, the lines (the rows 4 and 7 have no line here), the counts and the open pull requests that no line shows, with what the plan says of their commits
   let rowsOk = ref.rows.length === got.rows.length;
   const lineOk = [];
   ref.rows.forEach(([commit, row], index) => {
     const [gotCommit, gotRow] = got.rows[index] ?? [];
-    if (gotCommit !== commit) rowsOk = false;
-    if (row === 4 && place <= 0 && gotRow === 6) {
-      ambiguous += 1;
-      bump('ambiguous:row 4 at the limit (the program keeps the pull request back)');
-      lineOk.push(true);
-    } else {
-      if (gotRow !== row) rowsOk = false;
-      lineOk.push(ref.lines[index] === null || ref.lines[index] === got.lines[index]);
-    }
-    if (row === 4 || row === 7) place -= 1;
+    if (gotCommit !== commit || gotRow !== row) rowsOk = false;
+    lineOk.push(ref.lines[index] === null || ref.lines[index] === got.lines[index]);
     bump(`row:${row}`);
+    const entry = s.entries.find((e) => e.commit === commit);
+    if (row === 6 && s.looked[commit]?.branch === entry.built.commit) bump('decide:row 4 held back at the limit (row 6)');
+    if (row === 6) bump('decide:the line of the limit');
   });
-  // the order of the lines of the open pull requests that are no candidates is not on the page: both are sorted by number (the program does it)
-  const refNamed = [...ref.named].sort((a, b) => a.number - b.number);
-  const namedOk = same(refNamed.map((n) => [n.number, n.commit]), got.named.map((n) => [n.number, n.commit]))
-    && refNamed.every((n, index) => n.line === null || n.line === `pull request #${n.number} is open for ${short(n.commit)}, for which the plan says: ${got.named[index].says}: left alone`);
+  const owned = (id) => s.owners.some((owner) => owner.id === id);
+  const userOf = (number) => [...s.open_prs, ...Object.values(s.looked).flatMap((held) => held.prs)].find((pr) => pr.number === number)?.user;
+  const lineOf = (n) => `pull request #${n.number} is open for ${short(n.commit)}, for which the plan says: ${n.says}: left alone${owned(userOf(n.number)) ? '' : ` (by account ${userOf(n.number)}, who is not an owner)`}`;
+  const namedOk = same(ref.named.map((n) => [n.number, n.commit, n.says]), got.named.map((n) => [n.number, n.commit, n.says])) && ref.named.every((n, index) => n.line === lineOf(got.named[index]));
   if (!rowsOk || !lineOk.every(Boolean) || ref.counts !== got.counts || ref.open !== got.open || ref.more !== got.more || !namedOk) fail(s, `rows ${rowsOk} lines ${lineOk.every(Boolean)} named ${namedOk}`, ref, got);
   if (ref.more > 0) bump('decide:more than 50 candidates');
   if (ref.named.length > 0) bump('decide:open pull requests of commits that are no candidates');
+  for (const n of ref.named) {
+    if (n.says === 'there is no entry for the commit') bump('named:no entry');
+    else if (n.says === 'the violations are undone') bump('named:undone');
+    else if (n.says === 'the violations are excused') bump('named:excused');
+    else if (n.says === 'a revert pull request can be made') bump(s.entries.filter((e) => e.status === 'offered').slice(50).some((e) => e.commit === n.commit) ? 'named:the 51st candidate or later' : 'named:offered');
+    else bump(n.says.length === 400 ? 'named:a reason cut at 400' : 'named:a reason');
+    if (n.line.endsWith('who is not an owner)')) bump('named:by an account that is not an owner');
+  }
+  if (ref.open > s.cap) bump('decide:more open pull requests than the limit');
   if (ref.open >= s.cap) bump('decide:the limit is used');
-  if (ambiguous > 0) bump('decide:with a row 4 at the limit');
+  const several = Object.values(s.looked).some((held) => ['open', 'merged', 'closed'].some((state) => held.prs.filter((p) => p.state === state && revertOf(itemOf(p), { repo: s.repo, defaultBranch: s.default_branch })).length > 1));
+  if (several) bump('decide:several pull requests of a commit in one state');
 }
 
 for (const text of shown) console.log(text);
-console.log(`${scenarios.length} scenarios, ${compared} compared, ${different} differences, ${silent} left to the program by the page, ${errors} reference errors`);
+console.log(`${scenarios.length} scenarios, ${compared} compared, ${different} differences, ${errors} reference errors`);
 console.log(`coverage ${JSON.stringify(Object.fromEntries(Object.entries(count).sort(([a], [b]) => a.localeCompare(b))), null, 1)}`);
 process.exit(different ? 1 : 0);

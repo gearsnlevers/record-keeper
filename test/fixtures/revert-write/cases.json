@@ -443,6 +443,128 @@
    }
   },
   {
+   "id": "x26-the-start-of-a-token-at-the-end-of-a-line-ten",
+   "note": "A cut can leave the start of a token at the end of a line: of eight characters or more, it is written `***`; of fewer, it stays (here ten characters of the token are at the end of the line).",
+   "argv": [
+    "plan",
+    "--repo",
+    "owner"
+   ],
+   "env": {
+    "RECORD_KEEPER_TOKEN": "ghp_WriteTokenForTheTests0123456789abcdef",
+    "GITHUB_EVENT_NAME": "schedule",
+    "GITHUB_TOKEN": "owner/nameQ"
+   },
+   "expect": {
+    "exit": 2,
+    "stdout": "",
+    "stderr": "revert: cannot run: --repo must be ***\n"
+   }
+  },
+  {
+   "id": "x27-the-start-of-a-token-at-the-end-of-a-line-nine",
+   "note": "A cut can leave the start of a token at the end of a line: of eight characters or more, it is written `***`; of fewer, it stays (here nine characters are at the end of the line).",
+   "argv": [
+    "plan",
+    "--repo",
+    "owner"
+   ],
+   "env": {
+    "RECORD_KEEPER_TOKEN": "ghp_WriteTokenForTheTests0123456789abcdef",
+    "GITHUB_EVENT_NAME": "schedule",
+    "GITHUB_TOKEN": "wner/nameQ"
+   },
+   "expect": {
+    "exit": 2,
+    "stdout": "",
+    "stderr": "revert: cannot run: --repo must be o***\n"
+   }
+  },
+  {
+   "id": "x28-the-start-of-a-token-at-the-end-of-a-line-eight",
+   "note": "A cut can leave the start of a token at the end of a line: of eight characters or more, it is written `***`; of fewer, it stays (here eight characters are at the end of the line).",
+   "argv": [
+    "plan",
+    "--repo",
+    "owner"
+   ],
+   "env": {
+    "RECORD_KEEPER_TOKEN": "ghp_WriteTokenForTheTests0123456789abcdef",
+    "GITHUB_EVENT_NAME": "schedule",
+    "GITHUB_TOKEN": "ner/nameQ"
+   },
+   "expect": {
+    "exit": 2,
+    "stdout": "",
+    "stderr": "revert: cannot run: --repo must be ow***\n"
+   }
+  },
+  {
+   "id": "x29-the-start-of-a-token-at-the-end-of-a-line-seven",
+   "note": "A cut can leave the start of a token at the end of a line: of eight characters or more, it is written `***`; of fewer, it stays (here seven characters are at the end of the line).",
+   "argv": [
+    "plan",
+    "--repo",
+    "owner"
+   ],
+   "env": {
+    "RECORD_KEEPER_TOKEN": "ghp_WriteTokenForTheTests0123456789abcdef",
+    "GITHUB_EVENT_NAME": "schedule",
+    "GITHUB_TOKEN": "er/nameQ"
+   },
+   "expect": {
+    "exit": 2,
+    "stdout": "",
+    "stderr": "revert: cannot run: --repo must be owner/name\n"
+   }
+  },
+  {
+   "id": "x30-a-refused-read-is-cut-at-300-characters",
+   "note": "The reason of a run that cannot go on is cut to 300 characters: a repository of the longest name, and a read that GitHub answers with 404 and 400 characters.",
+   "argv": [
+    "plan",
+    "--repo",
+    "oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+   ],
+   "env": {
+    "GITHUB_TOKEN": "ghs_ReadTokenForTheTests0123456789abcdef",
+    "RECORD_KEEPER_TOKEN": "ghp_WriteTokenForTheTests0123456789abcdef",
+    "GITHUB_EVENT_NAME": "schedule"
+   },
+   "read": {
+    "status": 404,
+    "body": "Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not Found "
+   },
+   "expect": {
+    "exit": 2,
+    "stdout": "",
+    "stderr": "revert: cannot run: GET /repos/oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr answered 404: Not Found Not Found Not Found Not Found Not Found Not Found Not Found Not\n"
+   }
+  },
+  {
+   "id": "x31-a-refused-read-says-the-path-and-the-status",
+   "note": "A read that GitHub answers with something else than 200: `GET <the path> answered <the status>: <the answer>`, on one line.",
+   "argv": [
+    "plan",
+    "--repo",
+    "o/r"
+   ],
+   "env": {
+    "GITHUB_TOKEN": "ghs_ReadTokenForTheTests0123456789abcdef",
+    "RECORD_KEEPER_TOKEN": "ghp_WriteTokenForTheTests0123456789abcdef",
+    "GITHUB_EVENT_NAME": "schedule"
+   },
+   "read": {
+    "status": 404,
+    "body": "{\n  \"message\": \"Not Found\",\n  \"documentation_url\": \"https://docs.github.com/rest\"\n}"
+   },
+   "expect": {
+    "exit": 2,
+    "stdout": "",
+    "stderr": "revert: cannot run: GET /repos/o/r answered 404: { \"message\": \"Not Found\", \"documentation_url\": \"https://docs.github.com/rest\" }\n"
+   }
+  },
+  {
    "id": "x03-repo-without-slash",
    "note": "The repository is `owner/name`: a name with no slash is refused before anything is asked, with the exit status 2 and the words after `revert: cannot run: `.",
    "argv": [
@@ -33725,6 +33847,124 @@
        "number": 61,
        "commit": "e1e1e1e1e1e1b12f4a2aa8e0cafe9dd7cd20034d",
        "says": "the violations are excused"
+      }
+     ]
+    }
+   },
+   "replay": true,
+   "tags": []
+  },
+  {
+   "id": "y24-the-words-of-the-plan-are-on-one-line",
+   "note": "What the plan says of the commit is on one line: the white space of the words is collapsed (a file name with two spaces in it is named with one).",
+   "world": {
+    "setting": "pull-request",
+    "command": "open",
+    "dry_run": false,
+    "repo": "o/r",
+    "default_branch": "main",
+    "tip": "ead0bc620bedd42227f31862f01260db7e2bad40",
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001
+     },
+     {
+      "login": "bob",
+      "id": 1002
+     }
+    ],
+    "entries": [
+     {
+      "commit": "d4d4d4d4d4d4de924e3f5cdcc3da020d5267e8b1",
+      "parent": "d3d3d3d3d3d36953f5ee0bcaa5f0d131ede7c092",
+      "status": "not-possible",
+      "violations": [],
+      "reason": {
+       "code": "later-change",
+       "text": "the check refuses it: [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens"
+      }
+     },
+     {
+      "commit": "d3d3d3d3d3d36953f5ee0bcaa5f0d131ede7c092",
+      "parent": "f9776b130cb8ef09bfe0707adb157a96ad647b8c",
+      "status": "not-possible",
+      "violations": [],
+      "reason": {
+       "code": "later-change",
+       "text": "later commits changed `docs/decisions/two  spaces.txt`"
+      }
+     }
+    ],
+    "open_prs": [
+     {
+      "number": 72,
+      "state": "open",
+      "user": 1001,
+      "head_repo": "o/r",
+      "head_ref": "record-keeper/revert-d3d3d3d3d3d3",
+      "base_ref": "main",
+      "body": "<!-- record-keeper:revert d3d3d3d3d3d36953f5ee0bcaa5f0d131ede7c092 -->\n\nThis pull request puts a file back.\n",
+      "head": "0d0d0d0d0d0df3e0b9b855699f2535a2b2dc1fce"
+     }
+    ],
+    "looked": {},
+    "cap": 3,
+    "remote": "origin",
+    "push_url": "@remote@",
+    "has_origin": true,
+    "checkout": {
+     "state": "clean"
+    },
+    "output_ok": true,
+    "body_limit": 60000,
+    "token": "ghp_WriteTokenForTheTests0123456789abcdef",
+    "texts": {
+     "V-05": "is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens",
+     "A-03": "is an act that was not approved as the protocol asks"
+    },
+    "approvals": {},
+    "script": [],
+    "history": [
+     [
+      {
+       "write": "docs/decisions/two  spaces.txt",
+       "content": "one\n"
+      }
+     ],
+     [
+      {
+       "write": "docs/decisions/two  spaces.txt",
+       "content": "two\n"
+      }
+     ]
+    ]
+   },
+   "expect": {
+    "lines": [
+     "revert: pull-request (the settings of the default branch at ead0bc620bed)",
+     "plan: 0 offered, 2 not possible, 0 undone, 0 excused",
+     "open revert pull requests: 1 (the limit is 3)",
+     "pull request #72 is open for d3d3d3d3d3d3, for which the plan says: later commits changed `docs/decisions/two spaces.txt`: left alone",
+     "done: 0 opened"
+    ],
+    "exit": 0,
+    "stderr": "",
+    "output": null,
+    "rows": [],
+    "steps": [],
+    "writes": [],
+    "row_commits": [],
+    "decided": {
+     "open": 1,
+     "limit": 3,
+     "more": 0,
+     "counts": "plan: 0 offered, 2 not possible, 0 undone, 0 excused",
+     "named": [
+      {
+       "number": 72,
+       "commit": "d3d3d3d3d3d36953f5ee0bcaa5f0d131ede7c092",
+       "says": "later commits changed `docs/decisions/two spaces.txt`"
       }
      ]
     }
