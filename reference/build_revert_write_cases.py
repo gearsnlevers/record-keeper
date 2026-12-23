@@ -7,12 +7,12 @@ The kinds of cases:
   names       the branch, the title and the marker of a commit
   args        the command line
   reverts     what counts as a revert pull request
-  differences the five differences that the commit read back can have (step 6.3)
+  differences the reasons that the commit read back is not the commit of the plan (step 6.3)
   bodies      the body of a pull request, word for word, for an entry of the plan
-  pushes      the arguments and the environment of the push
-  runs        a whole run: the decisions of step 5 (the row of each candidate), the lines, the exit status, the word for $GITHUB_OUTPUT and the writes, for a script of
-              events (the tip moves, a branch appears, the read-back differs, the push is refused, the creation answers 5xx or 4xx). `replay` says that the test makes
-              the history of the case and runs the program on it.
+  starts      a command line and an environment that stop a run before it asks anything: the output, the error output and the exit status
+  runs        a whole run: the decisions of step 5 (the row of each candidate), the lines, the error output, the exit status, the word for $GITHUB_OUTPUT and the writes, for
+              a script of events (the tip moves, a branch appears, the read-back differs, the push is refused, the creation answers 5xx or 4xx). `replay` says that the test
+              makes the history of the case and runs the program on it.
 The ids of the commits are made up (`fid`): a run lists, in `labels`, which id is which commit of the history that a replay makes."""
 import hashlib, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -25,7 +25,7 @@ V05 = 'is not README.md, template.md or a record file named NNNN-short-title.md 
 A03 = 'is an act that was not approved as the protocol asks'
 assert TEXTS['V-05'] == V05 and TEXTS['A-03'] == A03
 
-REPO, MAIN = 'owner/name', 'main'
+REPO, MAIN = 'o/r', 'main'   # the repository of the fake that the replays run against
 ALICE, BOB = {'login': 'alice', 'id': 1001}, {'login': 'bob', 'id': 1002}
 OWNERS = [ALICE, BOB]
 WRITE_TOKEN = 'ghp_WriteTokenForTheTests0123456789abcdef'   # a made-up string
@@ -36,7 +36,7 @@ MEANT = ('If the change was meant, do not merge this pull request: add a note th
 CLOSE = 'If you do not want this revert, close this pull request. No other pull request is opened for this commit.'
 FOUND = 'What the audit of the default branch found at that commit:'
 
-cases = {'names': [], 'args': [], 'reverts': [], 'differences': [], 'bodies': [], 'runs': []}
+cases = {'names': [], 'args': [], 'starts': [], 'reverts': [], 'differences': [], 'bodies': [], 'runs': []}
 
 
 def fid(prefix, seed='', size=40):
@@ -99,7 +99,8 @@ def world(entries, looked=None, open_prs=(), setting='pull-request', command='op
     for k, e in enumerate(entries):   # the history of a run: each commit is the parent of the one before it in the plan, and the oldest one has the base
         e['parent'] = entries[k + 1]['commit'] if k + 1 < len(entries) else BASE
     w = {'setting': setting, 'command': command, 'dry_run': dry, 'repo': REPO, 'default_branch': MAIN, 'tip': tip or C[1], 'owners': owners, 'entries': entries,
-         'open_prs': list(open_prs), 'looked': looked or {}, 'cap': cap, 'remote': 'origin', 'address': '@address@', 'token': WRITE_TOKEN, 'texts': {'V-05': V05, 'A-03': A03}, 'approvals': approvals or {}, 'script': script or []}
+         'open_prs': list(open_prs), 'looked': looked or {}, 'cap': cap, 'remote': 'origin', 'push_url': '@remote@', 'has_origin': True, 'checkout': {'state': 'clean'}, 'output_ok': True, 'body_limit': ref.BODY_MAX, 'token': WRITE_TOKEN,
+         'texts': {'V-05': V05, 'A-03': A03}, 'approvals': approvals or {}, 'script': script or []}
     w.update(more)
     return w
 
@@ -115,7 +116,7 @@ HEAD = lambda tip, offered, other=(0, 0, 0), K=0: [
 
 def replayable(w):
     """Whether the program can be run on the case, against a real history and a fake GitHub: the commits are strays (V-05, one file each, no act) and the settings are the ones of the fake."""
-    if w['setting'] not in ('pull-request', 'report') or w['cap'] != 3 or not w['entries'] or len(w['entries']) > 8 or w['owners'] != OWNERS: return False
+    if w['setting'] not in ('pull-request', 'report') or w['cap'] != 3 or not w['entries'] or len(w['entries']) > (60 if w.get('big') else 8) or w['owners'] != OWNERS or w.get('history'): return False
     for e in w['entries']:
         v = e['violations']
         if (e['status'] != 'offered' or e['built']['acts'] or len(e['commit']) != 40 or len(v) != 1 or v[0]['rule'] != 'V-05' or v[0]['state'] != 'standing' or v[0]['detail'] != ''
@@ -123,10 +124,10 @@ def replayable(w):
     return True
 
 
-def run_case(id, note, w, lines, exit_=0, output=None, rows=None, steps=None, replay=None, labels=None, tags=()):
+def run_case(id, note, w, lines, exit_=0, output=None, rows=None, steps=None, replay=None, labels=None, tags=(), stderr=''):
     """rows: ['<n>:<row>', ...] the row of each looked-at candidate, written by hand. steps: the writes by hand, as 'push <n>', 'post <n>', 'wait', 'look <n>'."""
-    if replay is None or replay: replay = replayable(w)
-    cases['runs'].append({'id': id, 'note': note, 'world': w, 'expect': {'lines': lines, 'exit': exit_, 'output': output, 'rows': rows or [], 'steps': steps or []},
+    if replay is None or replay: replay = replayable(w) or bool(w.get('history')) or bool(w.get('fixture'))
+    cases['runs'].append({'id': id, 'note': note, 'world': w, 'expect': {'lines': lines, 'exit': exit_, 'stderr': stderr, 'output': output, 'rows': rows or [], 'steps': steps or []},
                           'replay': replay, 'tags': list(tags)})
 
 
@@ -170,6 +171,17 @@ arg('a11-command-is-case-sensitive', 'The commands are `plan` and `open`.', ['Pl
 arg('a12-two-commands', 'One command.', ['plan', 'open', '--repo', 'owner/name'], ['usage'])
 arg('a14-merge-is-no-command', 'Two commands and no more: the program never merges, and a word for it is no command.', ['merge', '--repo', 'owner/name'], ['usage'])
 arg('a13-the-repo-is-not-checked-here', 'A `--repo` that is not `owner/name` is a refusal of the run (step 1, exit 2), not of the command line.', ['plan', '--repo', 'owner'], OK('plan', 'owner', False))
+arg('a15-dry-run-twice', 'Each option is given once: a second `--dry-run` is the usage.', ['plan', '--repo', 'owner/name', '--dry-run', '--dry-run'], ['usage'])
+arg('a16-repo-twice', 'Each option is given once: a second `--repo` is the usage.', ['plan', '--repo', 'a/b', '--repo', 'c/d'], ['usage'])
+arg('a17-repo-with-an-equals-sign', 'The option and its value are two words: `--repo=owner/name` is no option.', ['plan', '--repo=owner/name'], ['usage'])
+arg('a18-dry-run-before-repo', 'The options come in either order.', ['open', '--dry-run', '--repo', 'owner/name'], OK('open', 'owner/name', True))
+arg('a19-repo-takes-the-next-word', '`--repo` takes the next word, whatever it is, `--dry-run` too.', ['plan', '--repo', '--dry-run'], OK('plan', '--dry-run', False))
+arg('a20-repo-takes-dry-run-and-dry-run-follows', 'The next word after `--repo` is its value; the word after that is an option again.', ['plan', '--repo', '--dry-run', '--dry-run'], OK('plan', '--dry-run', True))
+arg('a21-repo-takes-repo', 'The value of `--repo` may be the word `--repo`.', ['plan', '--dry-run', '--repo', '--repo'], OK('plan', '--repo', True))
+arg('a22-empty-repo', 'An empty value is a value (and a refusal of the run, step 1).', ['open', '--repo', ''], OK('open', '', False))
+arg('a23-a-word-between', 'No word but the command and the options.', ['plan', 'x', '--repo', 'a/b'], ['usage'])
+arg('a24-options-before-the-command', 'The command is the first word.', ['--repo', 'a/b', 'plan'], ['usage'])
+arg('a25-trailing-word', 'No word after the options but the options.', ['plan', '--repo', 'a/b', 'now'], ['usage'])
 
 # ================================================================================================================================ reverts
 GOOD12 = C[1][:12]
@@ -218,15 +230,72 @@ cases['reverts'].append({'id': 'r29-a-default-branch-that-is-not-main', 'note': 
 cases['reverts'].append({'id': 'r30-main-when-the-default-is-trunk', 'note': 'A pull request to main when the default branch is trunk.', 'repo': REPO, 'default_branch': 'trunk',
                          'pr': pr(41, C[1], base='main'), 'expect': None})
 
+rv('r33-repository-in-capitals', 'The head is a branch of this repository: the names are compared without regard to capital letters.', pr(41, C[1], repo='O/R'), C[1])
+cases['reverts'].append({'id': 'r34-the-repository-asked-in-capitals', 'note': 'The same when the repository of the run is written in capitals.', 'repo': 'O/R', 'default_branch': MAIN, 'pr': pr(41, C[1]), 'expect': C[1]})
+rv('r35-carriage-return-after-the-marker', 'The first line is the text up to the first line feed: a carriage return is part of the line, which is then not the marker.', pr(41, C[1], body=ref.marker_of(C[1]) + '\r\n\ntext'), None)
+rv('r36-carriage-return-alone', 'A body that is the marker and a carriage return.', pr(41, C[1], body=ref.marker_of(C[1]) + '\r'), None)
+rv('r37-line-separator-after-the-marker', 'Only a line feed ends the first line: a line separator is text of it.', pr(41, C[1], body=ref.marker_of(C[1]) + '\u2028text'), None)
+rv('r38-head-repository-is-gone', 'A pull request whose head repository was deleted has no head repository: it is not ours.', pr(41, C[1], repo=None), None)
+rv('r39-other-repository-in-capitals', 'Another repository is another repository, in capitals or not.', pr(41, C[1], repo='SOMEONE/NAME'), None)
+
+# ================================================================================================================================ starts: what stops a run before it asks anything
+TOKENS = {'GITHUB_TOKEN': 'ghs_ReadTokenForTheTests0123456789abcdef', 'RECORD_KEEPER_TOKEN': WRITE_TOKEN, 'GITHUB_EVENT_NAME': 'schedule'}
+
+
+def start(id, note, argv, env, reason):
+    """A command line and an environment, and the words that stop the run (None: the usage). The run asks GitHub for nothing, writes nothing and prints nothing on its output."""
+    parsed = ref.parse_args(argv)
+    if reason is None:
+        assert parsed == ('usage',), id
+        expect = {'exit': 2, 'stdout': '', 'stderr': ref.USAGE}
+    else:
+        assert parsed[0] == 'ok', id
+        assert ref.start_refusal(parsed[1]['command'], parsed[1]['repo'], parsed[1]['dryRun'], env) == reason, (id, ref.start_refusal(parsed[1]['command'], parsed[1]['repo'], parsed[1]['dryRun'], env))
+        expect = {'exit': 2, 'stdout': '', 'stderr': ref.cannot_run(reason, [], ref.secrets_of(env))['stderr']}
+    cases['starts'].append({'id': id, 'note': note, 'argv': argv, 'env': env, 'expect': expect})
+
+
+def without(*names, **more): return {**{k: v for k, v in TOKENS.items() if k not in names}, **more}
+
+
+USAGE_TEXT = 'Usage:\n  revert.mjs plan --repo <owner/name> [--dry-run]\n  revert.mjs open --repo <owner/name> [--dry-run]\n'
+assert ref.USAGE == USAGE_TEXT
+start('x01-usage', 'A command line that is none of the two forms prints the usage on the error output, nothing on the output, and exits with 2.', [], TOKENS, None)
+start('x02-usage-for-an-unknown-option', 'The same for an option that is none of the two.', ['plan', '--repo', 'owner/name', '--verbose'], TOKENS, None)
+start('x25-a-token-of-one-space-is-taken-out-of-the-line', 'Every line has both tokens taken out of it: the text of a token is written `***` wherever it occurs in the line. A token that is one space is not a token that the run can use, and its refusal says so in words with every space written `***`.', ['plan', '--repo', 'owner'], without('GITHUB_TOKEN', GITHUB_TOKEN=' '), '--repo must be owner/name')
+start('x03-repo-without-slash', 'The repository is `owner/name`: a name with no slash is refused before anything is asked, with the exit status 2 and the words after `revert: cannot run: `.', ['plan', '--repo', 'owner'], TOKENS, '--repo must be owner/name')
+start('x04-repo-with-three-parts', 'Three names are not `owner/name`.', ['plan', '--repo', 'a/b/c'], TOKENS, '--repo must be owner/name')
+start('x05-repo-with-a-space', 'The names have letters, digits, dots, hyphens and underscores.', ['plan', '--repo', 'a/b c'], TOKENS, '--repo must be owner/name')
+start('x06-repo-with-dot-dot', 'Neither name is `.` or `..`.', ['plan', '--repo', 'a/..'], TOKENS, '--repo must be owner/name')
+start('x07-repo-with-a-dot', 'Neither name is `.`.', ['plan', '--repo', './b'], TOKENS, '--repo must be owner/name')
+start('x08-repo-with-101-characters', 'A name has at most 100 characters.', ['plan', '--repo', 'a/' + 'b' * 101], TOKENS, '--repo must be owner/name')
+start('x09-repo-empty', 'An empty repository is not `owner/name`.', ['open', '--repo', ''], TOKENS, '--repo must be owner/name')
+start('x10-repo-with-100-characters', 'A name of 100 characters is a name: the next refusal shows that the repository was accepted.', ['plan', '--repo', 'a' * 100 + '/' + 'b' * 100], without('GITHUB_TOKEN'), 'GITHUB_TOKEN is not set, or has white space in it')
+start('x11-repo-with-a-dot-name', 'A name may begin with a dot and have dots and underscores in it.', ['plan', '--repo', '.github/a_b.c-d'], without('GITHUB_TOKEN'), 'GITHUB_TOKEN is not set, or has white space in it')
+start('x12-no-read-token', 'The read token is needed for every command.', ['plan', '--repo', 'o/r'], without('GITHUB_TOKEN'), 'GITHUB_TOKEN is not set, or has white space in it')
+start('x13-empty-read-token', 'An empty token is no token.', ['plan', '--repo', 'o/r'], without('GITHUB_TOKEN', GITHUB_TOKEN=''), 'GITHUB_TOKEN is not set, or has white space in it')
+start('x14-read-token-with-a-space', 'A token is one word: a space in it is refused.', ['plan', '--repo', 'o/r'], without('GITHUB_TOKEN', GITHUB_TOKEN='ghs_a b'), 'GITHUB_TOKEN is not set, or has white space in it')
+start('x15-read-token-with-a-line-feed', 'A line feed at the end of a token is white space in it.', ['plan', '--repo', 'o/r'], without('GITHUB_TOKEN', GITHUB_TOKEN='ghs_abc\n'), 'GITHUB_TOKEN is not set, or has white space in it')
+start('x16-read-token-with-a-no-break-space', 'White space is what JavaScript reads as white space, a no-break space too.', ['plan', '--repo', 'o/r'], without('GITHUB_TOKEN', GITHUB_TOKEN='ghs_a\u00a0b'), 'GITHUB_TOKEN is not set, or has white space in it')
+start('x17-open-for-another-event', '`open` runs for the events `schedule` and `workflow_dispatch` only.', ['open', '--repo', 'o/r'], without(GITHUB_EVENT_NAME='push'), 'open runs for the events schedule and workflow_dispatch only')
+start('x18-open-with-no-event', 'No event is no event of the two.', ['open', '--repo', 'o/r'], without('GITHUB_EVENT_NAME'), 'open runs for the events schedule and workflow_dispatch only')
+start('x19-open-dry-run-for-another-event', 'A dry run of `open` is `open`: the event is checked.', ['open', '--repo', 'o/r', '--dry-run'], without(GITHUB_EVENT_NAME='pull_request'), 'open runs for the events schedule and workflow_dispatch only')
+start('x20-open-without-the-secret', 'A run that writes needs the secret.', ['open', '--repo', 'o/r'], without('RECORD_KEEPER_TOKEN'), 'RECORD_KEEPER_TOKEN is not set, or has white space in it')
+start('x21-secret-with-white-space', 'The secret is one word too.', ['open', '--repo', 'o/r'], without('RECORD_KEEPER_TOKEN', RECORD_KEEPER_TOKEN='ghp_a\tb'), 'RECORD_KEEPER_TOKEN is not set, or has white space in it')
+start('x22-the-order-repo-first', 'The preconditions are read in order: the repository first.', ['open', '--repo', 'o'], without('GITHUB_TOKEN', 'RECORD_KEEPER_TOKEN', GITHUB_EVENT_NAME='push'), '--repo must be owner/name')
+start('x23-the-order-read-token-second', 'The read token before the event.', ['open', '--repo', 'o/r'], without('GITHUB_TOKEN', 'RECORD_KEEPER_TOKEN', GITHUB_EVENT_NAME='push'), 'GITHUB_TOKEN is not set, or has white space in it')
+start('x24-the-order-event-third', 'The event before the secret.', ['open', '--repo', 'o/r'], without('RECORD_KEEPER_TOKEN', GITHUB_EVENT_NAME='push'), 'open runs for the events schedule and workflow_dispatch only')
+
 # ================================================================================================================================ differences
 EXPECT = {'tip': TIP, 'tree': fid('7e03d0996ff9', 'tree'), 'date': '1767225600 +0000', 'commit': C[1], 'restore': ['docs/decisions/stray-1.txt']}
 BOT = 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
-READ = {'parents': [TIP], 'tree': EXPECT['tree'], 'author': BOT + ' 1767225600 +0000', 'committer': BOT + ' 1767225600 +0000', 'message': 'revert: ' + GOOD12,
+READ = {'parents': [TIP], 'tree': EXPECT['tree'], 'author': BOT + ' 1767225600 +0000', 'committer': BOT + ' 1767225600 +0000', 'message': 'revert: ' + GOOD12 + '\n', 'other': 0,
         'changed': ['docs/decisions/stray-1.txt']}
 R0 = 'the commit has not exactly the tip as its parent'
 R1 = 'the tree is not the tree that the check judged'
 R2 = 'the identity or the date is not the one of the plan'
 R3 = 'the message is not the subject of the plan'
+R5 = 'the commit has a field that the commit of the plan has not'
 R4 = 'the commit changes %d path(s) that are not in the restore set'
 
 
@@ -248,9 +317,17 @@ diff('f09-other-date', 'At the date of the tip: the seconds.', {'author': BOT + 
 diff('f10-other-zone', 'At the date of the tip: the time zone.', {'author': BOT + ' 1767225600 +0100', 'committer': BOT + ' 1767225600 +0100'}, [R2])
 diff('f11-date-of-the-author-only', 'The author\'s date is the date of the tip too.', {'author': BOT + ' 1767225500 +0000'}, [R2])
 diff('f12-other-email', 'The identity is the name and the address.', {'author': 'github-actions[bot] <someone@example.com> 1767225600 +0000'}, [R2])
-diff('f13-other-subject', 'The message is `revert: <12 hex digits>`.', {'message': 'revert: ' + C[2][:12]}, [R3])
-diff('f14-more-in-the-message', 'The message is the subject and nothing more.', {'message': 'revert: ' + GOOD12 + '\n\nFixes #1'}, [R3])
+diff('f13-other-subject', 'The message is `revert: <12 hex digits>` and a line feed.', {'message': 'revert: ' + C[2][:12] + '\n'}, [R3])
+diff('f14-more-in-the-message', 'The message is the subject and nothing more.', {'message': 'revert: ' + GOOD12 + '\n\nFixes #1\n'}, [R3])
 diff('f15-empty-message', 'The message is the subject.', {'message': ''}, [R3])
+diff('f32-no-line-feed', 'The message is the subject and its line feed: the subject alone is another message.', {'message': 'revert: ' + GOOD12}, [R3])
+diff('f33-two-line-feeds', 'The message is the subject and one line feed: an empty line after it is another message.', {'message': 'revert: ' + GOOD12 + '\n\n'}, [R3])
+diff('f34-another-field', 'A commit whose header has a line that is none of the tree, the parents, the author and the committer (a signature, an encoding, a second author) has a field that the commit of the plan has not.',
+     {'other': 1}, [R5])
+diff('f35-two-fields', 'How many lines there are does not matter.', {'other': 3}, [R5])
+diff('f36-field-between-message-and-paths', 'The sixth reason stands after the message and before the paths.', {'message': 'x\n', 'other': 1, 'changed': ['q']}, [R3, R5, R4 % 1])
+diff('f37-all-six', 'All six reasons, in order: the parent, the tree, the identity or the date, the message, the field and the paths.',
+     {'parents': [BASE], 'tree': fid('1111111111aa'), 'author': 'X <x@y> 1 +0000', 'message': 'x\n', 'other': 2, 'changed': ['a', 'b', 'c', 'd']}, [R0, R1, R2, R3, R5, R4 % 4])
 diff('f16-the-path-itself', 'Every path that differs from the tip is a path of the restore set: this one is.', {'changed': ['docs/decisions/stray-1.txt']}, [])
 diff('f17-a-path-outside', 'A path that is not in the restore set.', {'changed': ['docs/decisions/stray-1.txt', 'docs/decisions/other.txt']}, [R4 % 1])
 diff('f18-four-paths-outside', 'The commit changes 4 path(s) that are not in the restore set (the page\'s worked line).',
@@ -344,7 +421,7 @@ body_case('b07-two-acts-and-a-violation-with-no-record', 'A violation with no re
           acts2, ['- [A-03] %s (`pin .github/record-keeper.yml: no pull request`): `.github/record-keeper.yml`' % A03, '- [P-02] %s (`line 17`): `docs/decisions/0002-second.md`' % TEXTS['P-02']],
           'This pull request puts `.github/record-keeper.yml`, `docs/decisions/0002-second.md` back as they were at %s, the first parent of commit %s.' % (workflow['parent'][:12], wf_commit),
           'The check accepts this pull request, and it carries the acts accept `docs/decisions/0002-second.md`, pin `.github/record-keeper.yml`, which the owners must approve. As the check counts them for this pull request, with alice as its author: `approvals: 0 of 2 (alice/1001: author, bob/1002: none)`',
-          CLOSE, texts={'A-03': A03, 'P-02': TEXTS['P-02']}, approvals={'login': 'alice', 'line': 'approvals: 0 of 2 (alice/1001: author, bob/1002: none)'}, tags=['plural-acts'])
+          CLOSE, texts={'A-03': A03, 'P-02': TEXTS['P-02']}, approvals={'login': 'alice', 'line': 'approvals: 0 of 2 (alice/1001: author, bob/1002: none)'})
 
 # a record file for every violation that stands: the note
 meant = {**stray(1), 'violations': [{'rule': 'T-01', 'kind': 'commit', 'file': '0003-third.md', 'detail': '', 'paths': ['docs/decisions/0003-third.md'], 'state': 'standing'}],
@@ -363,6 +440,53 @@ sha256 = {**stray(1, commit=fid('0123456789ab', 'x', 64), parent=fid('fedcba9876
 body_case('b11-sha256', 'A repository that keeps its ids in 64 digits: the marker and the commit hold the full id, the parent only its first 12.', sha256,
           ['- [V-05] %s: `docs/decisions/stray-1.txt`' % V05],
           'This pull request puts `docs/decisions/stray-1.txt` back as it was at fedcba987654, the first parent of commit %s.' % fid('0123456789ab', 'x', 64), NOACT, CLOSE)
+
+# a violation with no path ends with its colon and a space; no violation that stands
+nopath = {**stray(1), 'violations': [{'rule': 'V-05', 'kind': 'commit', 'file': 'a.txt', 'detail': '', 'paths': [], 'state': 'standing'},
+                                     {'rule': 'A-03', 'kind': 'commit', 'file': None, 'detail': 'a detail', 'paths': [], 'state': 'standing'}]}
+body_case('b12-a-violation-with-no-path', 'A violation that has no path ends with its colon and a space; one with an empty detail has no parentheses.', nopath,
+          ['- [V-05] %s: ' % V05, '- [A-03] %s (`a detail`): ' % A03], 'This pull request puts `docs/decisions/stray-1.txt` back as it was at %s, the first parent of commit %s.' % (C[2][:12], C[1]), NOACT, CLOSE)
+none_stand = {**stray(1), 'violations': [{'rule': 'V-05', 'kind': 'commit', 'file': '0001-first.md', 'detail': '', 'paths': ['docs/decisions/0001-first.md'], 'state': 'undone'}]}
+body_case('b13-no-violation-stands', 'When no violation stands there is no violation line, and the exits line does not name a note: the note is named when at least one violation stands and every one that stands has a record file.',
+          none_stand, [], 'This pull request puts `docs/decisions/stray-1.txt` back as it was at %s, the first parent of commit %s.' % (C[2][:12], C[1]), NOACT, CLOSE)
+
+
+# a body over its limit with no violation line left to drop: fewer paths are named, down to one; and then there is no body
+def names_hand(items, m):
+    """A list of names as the page writes it: the first m joined with ", ", and ` and N more` for the rest."""
+    return ', '.join(items[:m]) + (' and %d more' % (len(items) - m) if len(items) > m else '')
+
+
+RED_RESTORE = ['docs/decisions/r%02d.txt' % n for n in range(1, 13)]
+RED_LEFT = ['docs/decisions/l%02d.txt' % n for n in range(1, 12)]
+RED_ACTS = [{'kind': 'workflow', 'path': '.github/workflows/w%02d.yml' % n} for n in range(1, 12)]
+RED_APPROVALS = {'login': 'alice', 'line': 'approvals: 1 of 2 (alice/1001: author, bob/1002: none)'}
+red = {**workflow, 'restore': RED_RESTORE, 'leftAlone': RED_LEFT,
+       'violations': [{'rule': 'A-03', 'kind': 'commit', 'file': None, 'detail': 'd%02d' % n, 'paths': [RED_RESTORE[n - 1]], 'state': 'standing'} for n in range(1, 13)],
+       'built': {**workflow['built'], 'acts': RED_ACTS}}
+
+
+def reduced(m):
+    """The body with no violation line (`- and 12 more`) and at most m names in each list, as a person wrote it from the page."""
+    sp = lambda p: '`%s`' % p
+    puts = 'This pull request puts %s back as they were at %s, the first parent of commit %s. It leaves %s alone.' % (
+        names_hand([sp(p) for p in RED_RESTORE], m), red['parent'][:12], red['commit'], names_hand([sp(p) for p in RED_LEFT], m))
+    check = ('The check accepts this pull request, and it carries the acts %s, which the owners must approve. As the check counts them for this pull request, with alice as its author: `%s`'
+             % (names_hand(['%s %s' % (a['kind'], sp(a['path'])) for a in RED_ACTS], m), RED_APPROVALS['line']))
+    return '\n'.join(['<!-- record-keeper:revert %s -->' % red['commit'], '', puts, '', FOUND, '', '- and 12 more', '', check, '', CLOSE, '', FOOT])
+
+
+def reduced_case(id, note, expect, limit):
+    cases['bodies'].append({'id': id, 'note': note, 'entry': red, 'texts': {'A-03': A03}, 'approvals': RED_APPROVALS, 'limit': limit, 'tags': [], 'expect': expect})
+
+
+reduced_case('b14-ten-paths-and-no-violation-line', 'When the body is too long with ten violation lines it loses them one at a time, from the end, down to none; with none the lists still name ten each and the body says `- and 12 more`.',
+             reduced(10), len(reduced(10)))
+reduced_case('b15-nine-names-in-each-list', 'Over the limit with no violation line left: the lists of the paths that are put back, of those left alone and of the acts name nine, and say ` and N more` for the rest.',
+             reduced(9), len(reduced(9)))
+reduced_case('b16-three-names-in-each-list', 'Fewer names, one at a time, while the body is too long: three.', reduced(3), len(reduced(3)))
+reduced_case('b17-one-name-in-each-list', 'One name is the least.', reduced(1), len(reduced(1)))
+reduced_case('b18-no-body-fits', 'When the body is too long with one name in each list and no violation line, there is no body, and the run refuses to push the commit.', None, len(reduced(1)) - 1)
 
 # the hostile histories of test/fixtures/revert
 HOSTILE = json.load(open(os.path.join(HERE, '..', 'test', 'fixtures', 'revert', 'cases.json')))['cases']
@@ -409,11 +533,11 @@ hostile('h07-name-of-230-characters', 'A name longer than 200 characters is not 
 hostile('h08-colon-in-a-name', 'A colon in a name is text.', 'c08-colon-in-a-name', v05('`docs/decisions/:top.txt`', '`docs/decisions/HEAD:x.txt`', '`docs/decisions/a:b.txt`'),
         ('`docs/decisions/:top.txt`, `docs/decisions/HEAD:x.txt`, `docs/decisions/a:b.txt`', 'they were'))
 hostile('h09-thirteen-paths', 'Thirteen files: the sentence names ten and says `and 3 more`; there are thirteen violation lines, so the body shows ten and says `and 3 more` (at most ten violations and then `and N more`).', 'c09-more-than-ten-paths',
-        v05(*['`docs/decisions/s%02d.txt`' % i for i in range(1, 11)]) + ['and 3 more'],
+        v05(*['`docs/decisions/s%02d.txt`' % i for i in range(1, 11)]) + ['- and 3 more'],
         (', '.join('`docs/decisions/s%02d.txt`' % i for i in range(1, 11)) + ' and 3 more', 'they were'))
 hostile('h10-ten-paths-exactly', 'Exactly ten files: no `and N more`.', 'c10-ten-paths-exactly', v05(*['`docs/decisions/t%02d.txt`' % i for i in range(1, 11)]),
         (', '.join('`docs/decisions/t%02d.txt`' % i for i in range(1, 11)), 'they were'))
-hostile('h11-eleven-paths', 'Eleven files: ten and `and 1 more`.', 'c11-eleven-paths', v05(*['`docs/decisions/u%02d.txt`' % i for i in range(1, 11)]) + ['and 1 more'],
+hostile('h11-eleven-paths', 'Eleven files: ten and `and 1 more`.', 'c11-eleven-paths', v05(*['`docs/decisions/u%02d.txt`' % i for i in range(1, 11)]) + ['- and 1 more'],
         (', '.join('`docs/decisions/u%02d.txt`' % i for i in range(1, 11)) + ' and 1 more', 'they were'))
 hostile('h12-symbolic-link', 'A mode: a symbolic link in the records folder is V-04 and the revert takes it away like any other file; V-04 is a rule of the format.', 'd01-symlink', ['- [V-04] %s: `docs/decisions/link`' % TEXTS['V-04']],
         ('`docs/decisions/link`', 'it was'), texts={'V-04': TEXTS['V-04']})
@@ -434,10 +558,10 @@ entry_h04 = plan_entry('h04-eleven-acts-in-one-push')
 acts_text = ', '.join('%s `%s`' % (a['kind'], a['path']) for a in entry_h04['built']['acts'][:10]) + ' and 1 more'
 rest_text = ', '.join('`%s`' % p for p in entry_h04['restore'][:10]) + ' and 1 more'
 body_case('h17-eleven-acts', 'Eleven acts and eleven paths: ten and `and 1 more` in the verdict and in the sentence, and ten violation lines and `and 1 more`.', entry_h04,
-          ['- [A-03] %s (`%s`): `%s`' % (A03, v['detail'], v['paths'][0]) for v in entry_h04['violations'][:10]] + ['and 1 more'],
+          ['- [A-03] %s (`%s`): `%s`' % (A03, v['detail'], v['paths'][0]) for v in entry_h04['violations'][:10]] + ['- and 1 more'],
           'This pull request puts %s back as they were at %s, the first parent of commit %s.' % (rest_text, entry_h04['parent'][:12], entry_h04['commit']),
           'The check accepts this pull request, and it carries the acts %s, which the owners must approve. As the check counts them for this pull request, with alice as its author: `approvals: 1 of 2 (alice/1001: author, bob/1002: none)`' % acts_text,
-          CLOSE, approvals=APPROVALS, tags=['plural-acts'])
+          CLOSE, approvals=APPROVALS)
 # a detail with a closing keyword and markdown goes in a code span, with the two characters written
 kw = {**stray(1), 'violations': [{'rule': 'A-03', 'kind': 'commit', 'file': None, 'detail': 'Fixes #1 and closes @someone `x`', 'paths': ['x.txt'], 'state': 'standing'}], 'restore': ['x.txt']}
 body_case('h18-a-detail-with-a-closing-keyword', 'The detail is in a code span, with the backtick and the @ written as escapes: a closing keyword in it closes nothing, and the body names no issue outside a span.', kw,
@@ -483,30 +607,30 @@ def tuned(count, target):
     return entry
 
 
-def limit_body(id, note, entry, shown, more, tags=()):
+def limit_body(id, note, entry, shown, more):
     """The body that a person wrote by hand: `shown` violation lines, then `and <more> more` when more is above 0, in the frame of the page."""
-    vlines = ['- [A-03] %s (`%s`): `%s`' % (A03, v['detail'], v['paths'][0]) for v in entry['violations'][:shown]] + (['and %d more' % more] if more else [])
+    vlines = ['- [A-03] %s (`%s`): `%s`' % (A03, v['detail'], v['paths'][0]) for v in entry['violations'][:shown]] + (['- and %d more' % more] if more else [])
     puts = 'This pull request puts `f00.txt` back as it was at %s, the first parent of commit %s.' % (entry['parent'][:12], entry['commit'])
-    body_case(id, note, entry, vlines, puts, NOACT, CLOSE, tags=tags)
+    body_case(id, note, entry, vlines, puts, NOACT, CLOSE)
 
 
 limit_body('l01-exactly-60000', 'A body of exactly 60,000 characters is not cut (at most 60,000).', tuned(10, 60000), 10, 0)
-limit_body('l02-60001', 'A body of 60,001 characters is cut: the last violation line is dropped and the body says `and 1 more`.', tuned(10, 60001), 9, 1, tags=['and-more'])
-limit_body('l04-twelve-exactly-60000', 'Twelve violations: ten shown and `and 2 more` (at most ten violations); the body with these lines is exactly 60,000 characters and stays.', tuned(12, 60000), 10, 2, tags=['and-more'])
+limit_body('l02-60001', 'A body of 60,001 characters is cut: the last violation line is dropped and the body says `and 1 more`.', tuned(10, 60001), 9, 1)
+limit_body('l04-twelve-exactly-60000', 'Twelve violations: ten shown and `and 2 more` (at most ten violations); the body with these lines is exactly 60,000 characters and stays.', tuned(12, 60000), 10, 2)
 big = limit_entry(10, 9500)
 assert 60000 < full_length(big)
-limit_body('l05-several-lines-dropped', 'Over the limit by more than one line: violation lines are dropped from the end, one at a time, until the body fits (here six of ten lines of 9,500 characters fit); `and N more` counts every violation that is not shown.', big, 6, 4, tags=['and-more'])
+limit_body('l05-several-lines-dropped', 'Over the limit by more than one line: violation lines are dropped from the end, one at a time, until the body fits (here six of ten lines of 9,500 characters fit); `and N more` counts every violation that is not shown.', big, 6, 4)
 huge = limit_entry(2, 3000)
 huge['violations'][0]['detail'] = 'z' * 70000
 body_case('l06-a-line-is-dropped-whole', 'The body is cut by dropping violation lines from the end and never inside a code span: a first line that is too long by itself is dropped whole, the line before it too, and the body says `and 2 more`.',
-          huge, ['and 2 more'],
-          'This pull request puts `f00.txt` back as it was at %s, the first parent of commit %s.' % (huge['parent'][:12], huge['commit']), NOACT, CLOSE, tags=['and-more'])
+          huge, ['- and 2 more'],
+          'This pull request puts `f00.txt` back as it was at %s, the first parent of commit %s.' % (huge['parent'][:12], huge['commit']), NOACT, CLOSE)
 
 many = {**limit_entry(1, 3000), 'restore': ['t%02d.txt' % n for n in range(1, 11)]}
 many['violations'][0]['detail'] = 'z' * 70000
 body_case('l07-the-only-line-is-dropped-and-ten-paths-stay', 'Every violation line is dropped (the one line is too long by itself) and the body says `and 1 more`; the sentence still names the ten files that it puts back, with no `and N more`: only the violation lines are dropped.',
-          many, ['and 1 more'],
-          'This pull request puts %s back as they were at %s, the first parent of commit %s.' % (', '.join('`t%02d.txt`' % n for n in range(1, 11)), many['parent'][:12], many['commit']), NOACT, CLOSE, tags=['and-more'])
+          many, ['- and 1 more'],
+          'This pull request puts %s back as they were at %s, the first parent of commit %s.' % (', '.join('`t%02d.txt`' % n for n in range(1, 11)), many['parent'][:12], many['commit']), NOACT, CLOSE)
 
 # ================================================================================================================================ runs: the table of step 5
 def L(n, text): return '%s: %s' % (short(C[n]), text)
@@ -528,12 +652,12 @@ run_case('s03-dry-run', 'The same run as a dry run: the three that would be open
          HEAD(C[1], 5) + [WOULD(1), WOULD(2), WOULD(3), NOTOPEN(4), NOTOPEN(5), 'dry run: nothing was written'], 0, None, rows_of((1, 7), (2, 7), (3, 7), (4, 6), (5, 6)),
          replay=True, labels=label_five())
 run_case('s04-plan-command', 'The first step (`plan`) prints what it would do and writes `write=yes` when at least one pull request is to be opened and the run is not a dry run.',
-         world(five, dry_looked, command='plan'), HEAD(C[1], 5) + [WOULD(1), WOULD(2), WOULD(3), NOTOPEN(4), NOTOPEN(5), None], 0, 'write=yes', rows_of((1, 7), (2, 7), (3, 7), (4, 6), (5, 6)))
+         world(five, dry_looked, command='plan'), HEAD(C[1], 5) + [WOULD(1), WOULD(2), WOULD(3), NOTOPEN(4), NOTOPEN(5), 'dry run: nothing was written'], 0, 'write=yes', rows_of((1, 7), (2, 7), (3, 7), (4, 6), (5, 6)))
 run_case('s05-plan-command-dry-run', 'With --dry-run the first step writes `write=no`.', world(five, dry_looked, command='plan', dry=True),
          HEAD(C[1], 5) + [WOULD(1), WOULD(2), WOULD(3), NOTOPEN(4), NOTOPEN(5), 'dry run: nothing was written'], 0, 'write=no', rows_of((1, 7), (2, 7), (3, 7), (4, 6), (5, 6)))
 run_case('s06-plan-command-nothing-to-open', 'With nothing to open the first step writes `write=no`: step 4 is skipped.',
          world(five[:2], {C[1]: held(None, pr(41, C[1], state='merged')), C[2]: held(None, pr(42, C[2], state='closed'))}, command='plan'),
-         HEAD(C[1], 2) + [L(1, 'pull request #41 was merged and the violation stands again: not opened again'), L(2, 'pull request #42 was closed without a merge: not opened again'), None],
+         HEAD(C[1], 2) + [L(1, 'pull request #41 was merged and the violation stands again: not opened again'), L(2, 'pull request #42 was closed without a merge: not opened again'), 'dry run: nothing was written'],
          0, 'write=no', rows_of((1, 2), (2, 3)))
 
 # real: the newest three, and the older two wait for a place
@@ -552,7 +676,7 @@ run_case('s08-next-day-stranger', 'The next day, nothing changed (the run is ide
          0, None, rows_of((1, 1), (2, 1), (3, 1), (4, 6), (5, 6)), [], replay=True, labels=label_five())
 run_case('s09-next-day-plan-writes-nothing', 'The first step of the same day: nothing is to be opened, so `write=no`.', world(five, day, open3, command='plan'),
          HEAD(C[1], 5, K=3) + [L(1, 'pull request #41 is open already'), L(2, 'pull request #42 is open already'),
-                               L(3, 'pull request #43 is open already (by account 4242, who is not an owner)'), NOTOPEN(4), NOTOPEN(5), None], 0, 'write=no',
+                               L(3, 'pull request #43 is open already (by account 4242, who is not an owner)'), NOTOPEN(4), NOTOPEN(5), 'dry run: nothing was written'], 0, 'write=no',
          rows_of((1, 1), (2, 1), (3, 1), (4, 6), (5, 6)))
 # a person closed #42 without a merge: the place it freed goes to the next older commit
 freed = {C[1]: held(B[1], pr(41, C[1], head=B[1])), C[2]: held(B[2], pr(42, C[2], state='closed', head=B[2])), C[3]: held(B[3], pr(43, C[3], head=B[3])), C[4]: held(), C[5]: held()}
@@ -604,10 +728,13 @@ run_case('s16-branch-at-the-planned-commit', 'A run that stopped after the push 
          HEAD(TIP, 1) + [L(5, 'branch record-keeper/revert-%s is at the planned commit and has no pull request: opened pull request #46' % short(C[5])), 'done: 1 opened'], 0, None,
          rows_of((5, 4)), ['post 5'])
 # the commit about to be pushed is not the commit that the plan judged
-run_case('s17-read-back-differs', 'The commit about to be pushed is not the commit that the plan judged: nothing is pushed for it, and the run stops (the page\'s worked output, with the five reasons and 4 paths).',
-         world(five, dry_looked, script=[{'readback': [0, 1, 2, 3, ('paths', 4)]}]),
-         HEAD(C[1], 5) + [L(1, 'refused to push: %s; %s; %s; %s; %s' % (R0, R1, R2, R3, R4 % 4)), L(2, 'not written: the run stopped'), L(3, 'not written: the run stopped'), NOTOPEN(4), NOTOPEN(5),
+run_case('s17-read-back-differs', 'The commit about to be pushed is not the commit that the plan judged: nothing is pushed for it, and the run stops (the page\'s worked output, with the six reasons and 4 paths).',
+         world(five, dry_looked, script=[{'readback': [0, 1, 2, 3, 'field', ('paths', 4)]}]),
+         HEAD(C[1], 5) + [L(1, 'refused to push: %s; %s; %s; %s; %s; %s' % (R0, R1, R2, R3, R5, R4 % 4)), L(2, 'not written: the run stopped'), L(3, 'not written: the run stopped'), NOTOPEN(4), NOTOPEN(5),
                           'the run stopped at the first commit that was refused: nothing more was written (0 opened)'], 1, None, rows_of((1, 7), (2, 7), (3, 7), (4, 6), (5, 6)), [], labels=label_five())
+run_case('y23-the-commit-cannot-be-read', 'A commit that cannot be read back at all is refused with the one reason `the commit cannot be read`, and the run stops as it does for a difference.',
+         world([stray(1), stray(2)], {C[1]: held(), C[2]: held()}, script=[{'readback': ['unreadable']}]),
+         HEAD(C[1], 2) + [L(1, 'refused to push: the commit cannot be read'), L(2, 'not written: the run stopped'), 'the run stopped at the first commit that was refused: nothing more was written (0 opened)'], 1, None, rows_of((1, 7), (2, 7)), [])
 # the default branch moves while the run goes
 run_case('s18-tip-moves', 'The default branch moves while the run goes (another merge): what was written stays, the rest waits; exit 0.',
          world(five, dry_looked, script=[{'create': {'answers': [{'status': 201, 'number': 47}]}}, {'tip': fid('aaaaaaaaaaaa', 'moved')}]),
@@ -661,8 +788,8 @@ single_row('t09-row-1-before-row-3', 'The first row that applies: an open and a 
 run_case('t10-row-4-branch-at-the-planned-commit', 'Row 4: none, and the branch exists at exactly the planned commit: the pull request only.', world([stray(1)], {C[1]: held(B[1])}, script=[{'create': {'answers': [{'status': 201, 'number': 7}]}}]),
          HEAD(C[1], 1) + [L(1, 'branch record-keeper/revert-%s is at the planned commit and has no pull request: opened pull request #7' % short(C[1])), 'done: 1 opened'], 0, None, rows_of((1, 4)), ['post 1'],
          replay=True, labels=label_five())
-run_case('t11-row-4-dry-run', 'Row 4 in a dry run: the words are not on the page, the line stands there.', world([stray(1)], {C[1]: held(B[1])}, dry=True),
-         HEAD(C[1], 1) + [None, 'dry run: nothing was written'], 0, None, rows_of((1, 4)), [])
+run_case('t11-row-4-dry-run', 'Row 4 in a dry run: the line says that the pull request would be made, and nothing is written.', world([stray(1)], {C[1]: held(B[1])}, dry=True),
+         HEAD(C[1], 1) + [L(1, 'branch record-keeper/revert-%s is at the planned commit and has no pull request: would open a pull request' % short(C[1])), 'dry run: nothing was written'], 0, None, rows_of((1, 4)), [])
 run_case('t12-row-5-branch-at-another-id', 'Row 5: none, and the branch exists at any other id: nothing, and it is named. The program never replaces or moves a branch.', world([stray(1)], {C[1]: held(fid('8717a27f505a'))}),
          HEAD(C[1], 1) + [L(1, 'branch record-keeper/revert-%s exists at 8717a27f505a and has no pull request of this commit; the planned commit is %s: left as it is' % (short(C[1]), short(B[1]))), 'done: 0 opened'],
          0, None, rows_of((1, 5)), [])
@@ -677,10 +804,12 @@ run_case('t15-row-7', 'Row 7: none: the branch and the pull request.', world([st
          HEAD(C[1], 1) + [PUSHED(1, 42), 'done: 1 opened'], 0, None, rows_of((1, 7)), ['push 1', 'post 1'], replay=True, labels=label_five())
 
 # the limit of three
+NOENTRY = lambda number, commit, user: 'pull request #%d is open for %s, for which the plan says: there is no entry for the commit: left alone (by account %d, who is not an owner)' % (number, short(commit), user)
 others3 = [pr(70 + i, fid('%012x' % (0xabc000000000 + i), 'o'), user=9000 + i) for i in range(3)]
+named3 = [NOENTRY(70 + i, fid('%012x' % (0xabc000000000 + i), 'o'), 9000 + i) for i in range(3)]
 run_case('t16-limit-other-authors-count', 'The limit is 3 minus the revert pull requests that are open, whoever opened them: three of other authors fill it. Their commits are not candidates, and are named.',
          world([stray(1)], {C[1]: held()}, others3),
-         HEAD(C[1], 1, K=3) + [NOTOPEN(1), None, None, None, 'done: 0 opened'], 0, None, rows_of((1, 6)), [])
+         HEAD(C[1], 1, K=3) + [NOTOPEN(1)] + named3 + ['done: 0 opened'], 0, None, rows_of((1, 6)), [])
 run_case('t17-limit-counts-stale-ones', 'A stale pull request counts against the limit like any other (row 1, stale, and open).',
          world([stray(1), stray(2), stray(3), stray(4)], {C[1]: held(fid('d752a49bea68', 'a'), pr(41, C[1], head=fid('d752a49bea68', 'a'))), C[2]: held(B[2], pr(42, C[2], head=B[2])),
                                                            C[3]: held(B[3], pr(43, C[3], head=B[3])), C[4]: held()},
@@ -689,13 +818,13 @@ run_case('t17-limit-counts-stale-ones', 'A stale pull request counts against the
                                L(3, 'pull request #43 is open already'), NOTOPEN(4), 'done: 0 opened'], 0, None, rows_of((1, 1), (2, 1), (3, 1), (4, 6)), [])
 run_case('t18-one-place-left-newest-first', 'Two open leave one place: the newest candidate gets it (plan order, newest first), the older waits.',
          world([stray(1), stray(2)], {C[1]: held(), C[2]: held()}, [pr(70, fid('abc000000001', 'o'), user=9001), pr(71, fid('abc000000002', 'o'), user=9002)], script=[{'create': {'answers': [{'status': 201, 'number': 80}]}}]),
-         HEAD(C[1], 2, K=2) + [PUSHED(1, 80), NOTOPEN(2), None, None, 'done: 1 opened'], 0, None, rows_of((1, 7), (2, 6)), ['push 1', 'post 1'])
+         HEAD(C[1], 2, K=2) + [PUSHED(1, 80), NOTOPEN(2), NOENTRY(70, fid('abc000000001', 'o'), 9001), NOENTRY(71, fid('abc000000002', 'o'), 9002), 'done: 1 opened'], 0, None, rows_of((1, 7), (2, 6)), ['push 1', 'post 1'])
 run_case('t19-four-are-open', 'The limit is 3 minus the number that is open, and no less than 0: with four open nothing is opened and no line says a negative number.',
          world([stray(1)], {C[1]: held()}, others3 + [pr(74, fid('abc000000009', 'o'), user=9009)]),
-         HEAD(C[1], 1, K=4) + [NOTOPEN(1), None, None, None, None, 'done: 0 opened'], 0, None, rows_of((1, 6)), [], tags=['limit-number'])
+         HEAD(C[1], 1, K=4) + [NOTOPEN(1)] + named3 + [NOENTRY(74, fid('abc000000009', 'o'), 9009), 'done: 0 opened'], 0, None, rows_of((1, 6)), [])
 run_case('t20-another-limit', 'The limit is the program\'s number (3); with a limit of 1 the second candidate waits.', world([stray(1), stray(2)], {C[1]: held(), C[2]: held()}, cap=1, script=[{'create': {'answers': [{'status': 201, 'number': 5}]}}]),
          ['revert: pull-request (the settings of the default branch at ead0bc620bed)', 'plan: 2 offered, 0 not possible, 0 undone, 0 excused', 'open revert pull requests: 0 (the limit is 1)', PUSHED(1, 5),
-          L(2, 'not opened: 1 revert pull requests are open (the limit)'), 'done: 1 opened'], 0, None, rows_of((1, 7), (2, 6)), ['push 1', 'post 1'], tags=['limit-number'])
+          L(2, 'not opened: 1 revert pull requests are open (the limit)'), 'done: 1 opened'], 0, None, rows_of((1, 7), (2, 6)), ['push 1', 'post 1'])
 run_case('t21-a-closed-pull-request-does-not-take-a-place', 'The cap counts the pull requests that are open: a merged or a closed one takes none.',
          world([stray(1), stray(2), stray(3), stray(4)], {C[1]: held(B[1], pr(41, C[1], state='merged', head=B[1])), C[2]: held(B[2], pr(42, C[2], state='closed', head=B[2])), C[3]: held(), C[4]: held()},
                script=[{'create': {'answers': [{'status': 201, 'number': 50}]}}, {'create': {'answers': [{'status': 201, 'number': 51}]}}]),
@@ -725,20 +854,33 @@ run_case('t27-open-pull-request-of-a-commit-that-is-no-candidate', 'An open reve
          HEAD(C[1], 1, (1, 0, 0), K=1) + [PUSHED(1, 9), 'pull request #48 is open for %s, for which the plan says: %s: left alone' % (short(C[2]), LATER), 'done: 1 opened'], 0, None, rows_of((1, 7)), ['push 1', 'post 1'])
 cases['runs'][-1]['world']['looked'] = {C[1]: held()}
 
-run_case('t28-branch-at-the-planned-commit-at-the-limit', 'Row 4 and the limit: the rows are read in order and the first that applies wins, so a branch at the planned commit gets its pull request when the three places are used, and takes a place (the page: "It counts against the cap").',
-         world([stray(1), stray(2)], {C[1]: held(B[1]), C[2]: held()}, others3, script=[{'create': {'answers': [{'status': 201, 'number': 90}]}}]),
-         HEAD(C[1], 2, K=3) + [L(1, 'branch record-keeper/revert-%s is at the planned commit and has no pull request: opened pull request #90' % short(C[1])), NOTOPEN(2), None, None, None, 'done: 1 opened'],
-         0, None, rows_of((1, 4), (2, 6)), ['post 1'], tags=['row-4-at-the-limit'])
+run_case('t28-branch-at-the-planned-commit-at-the-limit', 'Row 4 counts against the limit: when no place is left it is not made, and the line is that of row 6. With three open pull requests of other commits, a branch at the planned commit gets no pull request (the branch stays where it is), and neither does the next commit.',
+         world([stray(1), stray(2)], {C[1]: held(B[1]), C[2]: held()}, others3),
+         HEAD(C[1], 2, K=3) + [NOTOPEN(1), NOTOPEN(2)] + named3 + ['done: 0 opened'], 0, None, rows_of((1, 6), (2, 6)), [])
+open3b = [pr(41, C[1], head=B[1]), pr(42, C[2], head=B[2]), pr(43, C[3], head=B[3])]
+looked3b = {C[1]: held(B[1], open3b[0]), C[2]: held(B[2], open3b[1]), C[3]: held(B[3], open3b[2]), C[4]: held(B[4]), C[5]: held()}
+run_case('t28b-row-4-at-the-limit-replayed', 'The same, replayed: three open pull requests of the commits before it, and then a branch at the planned commit and a commit with no branch: both are row 6, and nothing is written.',
+         world(five, looked3b, open3b), HEAD(C[1], 5, K=3) + [L(1, 'pull request #41 is open already'), L(2, 'pull request #42 is open already'), L(3, 'pull request #43 is open already'), NOTOPEN(4), NOTOPEN(5), 'done: 0 opened'],
+         0, None, rows_of((1, 1), (2, 1), (3, 1), (4, 6), (5, 6)), [], labels=label_five())
+run_case('t28c-row-4-takes-the-last-place', 'Row 4 takes a place like row 7: with one place left a branch at the planned commit gets its pull request and the older commit with no branch waits (row 6).',
+         world(five[:3], {C[1]: held(B[1], open3b[0]), C[2]: held(B[2], open3b[1]), C[3]: held(B[3])}, open3b[:2], script=[{'create': {'answers': [{'status': 201, 'number': 44}]}}]),
+         HEAD(C[1], 3, K=2) + [L(1, 'pull request #41 is open already'), L(2, 'pull request #42 is open already'), L(3, 'branch record-keeper/revert-%s is at the planned commit and has no pull request: opened pull request #44' % short(C[3])), 'done: 1 opened'],
+         0, None, rows_of((1, 1), (2, 1), (3, 4)), ['post 3'], labels=label_five())
+run_case('t28d-row-4-then-row-6', 'With one place left the first of two commits that need one takes it, whichever row it is (here row 4), and the other waits.',
+         world(five[:2], {C[1]: held(B[1]), C[2]: held()}, others3[:2], script=[{'create': {'answers': [{'status': 201, 'number': 45}]}}]),
+         HEAD(C[1], 2, K=2) + [L(1, 'branch record-keeper/revert-%s is at the planned commit and has no pull request: opened pull request #45' % short(C[1])), NOTOPEN(2)] + named3[:2] + ['done: 1 opened'],
+         0, None, rows_of((1, 4), (2, 6)), ['post 1'], labels=label_five())
 undone_pr = pr(48, C[2], head=B[2])
 run_case('t29-open-pull-request-of-an-undone-commit', 'An open revert pull request of a commit that is not a candidate (its violation is undone) is left alone and named; the program closes nothing.',
          world([stray(1), stray(2, status='undone')], {C[1]: held()}, [undone_pr], script=[{'create': {'answers': [{'status': 201, 'number': 9}]}}]),
-         HEAD(C[1], 1, (0, 1, 0), K=1) + [PUSHED(1, 9), None, 'done: 1 opened'], 0, None, rows_of((1, 7)), ['push 1', 'post 1'])
+         HEAD(C[1], 1, (0, 1, 0), K=1) + [PUSHED(1, 9), 'pull request #48 is open for %s, for which the plan says: the violations are undone: left alone' % short(C[2]), 'done: 1 opened'], 0, None, rows_of((1, 7)), ['push 1', 'post 1'])
 run_case('t30-open-pull-request-of-an-excused-commit', 'The same for a violation that a note excuses.', world([stray(1), stray(2, status='excused')], {C[1]: held()}, [undone_pr], dry=True),
-         HEAD(C[1], 1, (0, 0, 1), K=1) + [WOULD(1), None, 'dry run: nothing was written'], 0, None, rows_of((1, 7)), [])
+         HEAD(C[1], 1, (0, 0, 1), K=1) + [WOULD(1), 'pull request #48 is open for %s, for which the plan says: the violations are excused: left alone' % short(C[2]), 'dry run: nothing was written'], 0, None, rows_of((1, 7)), [])
 other_id = fid(C[1][:12], 'other')
 run_case('t31-another-commit-with-the-same-12-digits', 'A pull request on the branch of this commit that holds the marker of another commit with the same 12 digits (the marker holds the full id and is matched on it) is a revert pull request, and not of this commit: it counts, the branch is at another id, and the row is 5.',
          world([stray(1)], {C[1]: held(fid('8717a27f505a'), pr(41, other_id, head=fid('8717a27f505a')))}, [pr(41, other_id, head=fid('8717a27f505a'))]),
-         HEAD(C[1], 1, K=1) + [L(1, 'branch record-keeper/revert-%s exists at 8717a27f505a and has no pull request of this commit; the planned commit is %s: left as it is' % (short(C[1]), short(B[1]))), None, 'done: 0 opened'],
+         HEAD(C[1], 1, K=1) + [L(1, 'branch record-keeper/revert-%s exists at 8717a27f505a and has no pull request of this commit; the planned commit is %s: left as it is' % (short(C[1]), short(B[1]))),
+                               'pull request #41 is open for %s, for which the plan says: there is no entry for the commit: left alone' % short(other_id), 'done: 0 opened'],
          0, None, rows_of((1, 5)), [])
 sha_c = [fid('0123456789ab', 's1', 64), fid('fedcba987654', 's2', 64)]
 sha_b = [fid('aabbccddeeff', 'b1', 64), fid('112233445566', 'b2', 64)]
@@ -818,14 +960,14 @@ run_case('w02-creation-5xx-and-none', 'The look finds none: the request is made 
          HEAD(C[1], 2) + [PUSHED(1, 35), PUSHED(2, 36), 'done: 2 opened'], 0, None, rows_of((1, 7), (2, 7)), ['push 1', 'post 1', 'wait', 'look 1', 'post 1', 'push 2', 'post 2'], replay=True, labels=label_five())
 run_case('w03-creation-5xx-twice', 'The second request is the last: a 5xx again is a write that GitHub refused, and the run stops with exit 1.',
          world(two_cands, tl, script=[{'create': {'answers': [{'status': 503, 'answer': 'unavailable'}, {'status': 503, 'answer': 'still unavailable'}], 'found': None}}]),
-         HEAD(C[1], 2) + [L(1, 'the pull request was refused: still unavailable'), L(2, 'not written: the run stopped'), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'],
-         1, None, rows_of((1, 7), (2, 7)), ['push 1', 'post 1', 'wait', 'look 1', 'post 1'], replay=True, labels=label_five(), tags=['refused-5xx-words'])
+         HEAD(C[1], 2) + [L(1, 'the pull request was refused: POST /repos/o/r/pulls answered 503: still unavailable'), L(2, 'not written: the run stopped'), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'],
+         1, None, rows_of((1, 7), (2, 7)), ['push 1', 'post 1', 'wait', 'look 1', 'post 1'], replay=True, labels=label_five())
 run_case('w04-creation-4xx', 'A 4xx is not repeated: the pull request was refused, exit 1, the branch that was pushed stays.',
          world(two_cands, tl, script=[{'create': {'answers': [{'status': 422, 'answer': 'Validation Failed'}]}}]),
          HEAD(C[1], 2) + [L(1, 'the pull request was refused: Validation Failed'), L(2, 'not written: the run stopped'), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'],
          1, None, rows_of((1, 7), (2, 7)), ['push 1', 'post 1'], replay=True, labels=label_five())
 run_case('w05-creation-connection-lost', 'When the connection fails after the request may have gone, the run does what it does after a 5xx.',
-         world(two_cands, tl, script=[{'create': {'answers': [{'lost': True}], 'found': 37}}, ok(38)]),
+         world(two_cands, tl, script=[{'create': {'answers': [{'lost': True, 'cause': 'read ECONNRESET', 'sent': True}], 'found': 37}}, ok(38)]),
          HEAD(C[1], 2) + [PUSHED(1, 37), PUSHED(2, 38), 'done: 2 opened'], 0, None, rows_of((1, 7), (2, 7)), ['push 1', 'post 1', 'wait', 'look 1', 'push 2', 'post 2'])
 run_case('w06-push-refused-after-an-opened-one', 'A write that GitHub refuses stops the run: what was opened stays, the commits that are not written are the next run\'s.',
          world(two_cands + [stray(3)], {C[1]: held(), C[2]: held(), C[3]: held()}, script=[ok(61), {'push': {'refused': 'remote: denied', 'after': None}}]),
@@ -875,6 +1017,193 @@ run_case('w21-the-two-looks', 'A branch that appears for a commit does not count
 run_case('w22-the-dry-run-writes-nothing', 'A dry run (open --dry-run) writes nothing: no push, no request, and the last line says so.', world(two_cands, tl, dry=True),
          HEAD(C[1], 2) + [WOULD(1), WOULD(2), 'dry run: nothing was written'], 0, None, rows_of((1, 7), (2, 7)), [])
 
+
+# ================================================================================================================================ runs: what the program does where the page was silent
+LL = lambda commit, text: '%s: %s' % (short(commit), text)
+NAMED = lambda number, commit, says, user=None: 'pull request #%d is open for %s, for which the plan says: %s: left alone%s' % (number, short(commit), says, '' if user is None else ' (by account %d, who is not an owner)' % user)
+
+# several pull requests of one commit in one state: the lowest number is the one that the line names
+same_open = [pr(46, C[1], head=B[1]), pr(42, C[1], head=B[1])]
+run_case('t35-two-open-pull-requests-the-lowest-number', 'When a commit has several pull requests in one state, the lowest number is the one that the line names; both open ones count against the limit.',
+         world([stray(1)], {C[1]: held(B[1], *same_open)}, same_open), HEAD(C[1], 1, K=2) + [L(1, 'pull request #42 is open already'), 'done: 0 opened'], 0, None, rows_of((1, 1)), [])
+stale_low = [pr(46, C[1], head=B[1]), pr(42, C[1], head=fid('d752a49bea68', 'low'))]
+run_case('t36-the-lowest-open-one-is-the-one-that-is-judged', 'The lowest-numbered open pull request is the one that is stale or not: here #42 is stale and #46 is not, so the line says that #42 is stale.',
+         world([stray(1)], {C[1]: held(B[1], *stale_low)}, stale_low),
+         HEAD(C[1], 1, K=2) + [L(1, 'pull request #42 is open already; its branch is at d752a49bea68, not at the planned commit %s: left alone' % short(B[1])), 'done: 0 opened'], 0, None, rows_of((1, 1)), [])
+single_row('t37-two-merged-the-lowest-number', 'Two merged pull requests of the commit: the lowest number.', held(B[1], pr(50, C[1], state='merged', head=B[1]), pr(45, C[1], state='merged', head=B[1])), [], 2,
+           L(1, 'pull request #45 was merged and the violation stands again: not opened again'))
+single_row('t38-two-closed-the-lowest-number', 'Two closed pull requests of the commit: the lowest number.', held(B[1], pr(50, C[1], state='closed', head=B[1]), pr(45, C[1], state='closed', head=B[1])), [], 3,
+           L(1, 'pull request #45 was closed without a merge: not opened again'))
+run_case('t39-the-pull-request-head-says-stale', 'A pull request is stale when its own head is not the planned commit, whatever the branch is at: here the branch is at the planned commit and the head of the pull request is not.',
+         world([stray(1)], {C[1]: held(B[1], pr(41, C[1], head=fid('d752a49bea68', 'head')))}, [pr(41, C[1], head=fid('d752a49bea68', 'head'))]),
+         HEAD(C[1], 1, K=1) + [L(1, 'pull request #41 is open already; its branch is at d752a49bea68, not at the planned commit %s: left alone' % short(B[1])), 'done: 0 opened'], 0, None, rows_of((1, 1)), [])
+run_case('t40-the-pull-request-head-says-not-stale', 'The same the other way round: the head of the pull request is the planned commit and the branch is at another id: the pull request is not stale.',
+         world([stray(1)], {C[1]: held(fid('8717a27f505a'), pr(41, C[1], head=B[1]))}, [pr(41, C[1], head=B[1])]), HEAD(C[1], 1, K=1) + [L(1, 'pull request #41 is open already'), 'done: 0 opened'], 0, None, rows_of((1, 1)), [])
+run_case('t41-repository-in-capitals', 'The repository of the head is compared without regard to capital letters: a pull request of `O/R` is a revert pull request of `o/r`.',
+         world([stray(1)], {C[1]: held(B[1], pr(41, C[1], repo='O/R', head=B[1]))}, [pr(41, C[1], repo='O/R', head=B[1])]), HEAD(C[1], 1, K=1) + [L(1, 'pull request #41 is open already'), 'done: 0 opened'], 0, None, rows_of((1, 1)), [])
+run_case('t42-the-marker-line-ends-at-the-line-feed', 'The first line of the body ends at the line feed: a marker with a carriage return is no marker, and the pull request is not a revert pull request (not counted, not looked at).',
+         world([stray(1)], {C[1]: held(None, pr(41, C[1], body=ref.marker_of(C[1]) + '\r\n\ntext'))}, [pr(41, C[1], body=ref.marker_of(C[1]) + '\r\n\ntext')], script=[{'create': {'answers': [{'status': 201, 'number': 42}]}}]),
+         HEAD(C[1], 1) + [PUSHED(1, 42), 'done: 1 opened'], 0, None, rows_of((1, 7)), ['push 1', 'post 1'], labels=label_five())
+
+# the open pull requests that no line of a commit shows, with what the plan says of their commits (real histories)
+FILES = lambda *names: [{'write': 'docs/decisions/' + n, 'content': 'x\n'} for n in names]
+
+
+def stray_many(commit, names, built):
+    paths = ['docs/decisions/' + n for n in names]
+    return {'commit': commit, 'parent': BASE, 'status': 'offered', 'violations': [{'rule': 'V-05', 'kind': 'commit', 'file': n, 'detail': '', 'paths': [p], 'state': 'standing'} for n, p in zip(names, paths)],
+            'restore': paths, 'leftAlone': [], 'built': {'tree': fid('7e03d0996ff9', commit), 'problems': 0, 'acts': [], 'commit': built}}
+
+
+def other_entry(commit, status, text=None):
+    entry = {'commit': commit, 'parent': BASE, 'status': status, 'violations': []}
+    if text is not None: entry['reason'] = {'code': 'later-change', 'text': text}
+    return entry
+
+
+REFUSED = 'the check refuses it: [V-05] ' + V05
+A1, A2, A3 = fid('a1a1a1a1a1a1', 'h'), fid('a2a2a2a2a2a2', 'h'), fid('a3a3a3a3a3a3', 'h')
+HIST_A = [[{'write': 'docs/decisions/b.txt', 'content': 'one\n'}], [{'write': 'docs/decisions/b.txt', 'content': 'two\n'}], FILES('c.txt')]
+ent_a = [stray_many(A3, ['c.txt'], fid('b3b3b3b3b3b3', 'h')), other_entry(A2, 'not-possible', REFUSED), other_entry(A1, 'not-possible', 'later commits changed `docs/decisions/b.txt`')]
+prs_a = [pr(48, A2), pr(49, A1), pr(50, fid('abc0000000ff', 'o'), user=4242)]
+run_case('y01-open-pull-requests-of-commits-the-plan-calls-not-possible', 'Three places are used by pull requests of commits that are no candidate: one the plan calls refused (its words), one `later-change` and one that has no entry (made by an account that is not an owner). They are named after the lines of the commits, lowest number first, and the one candidate is row 6.',
+         world(ent_a, {A3: held()}, prs_a, dry=True, history=HIST_A),
+         HEAD(C[1], 1, (2, 0, 0), K=3) + [LL(A3, 'not opened: 3 revert pull requests are open (the limit)'), NAMED(48, A2, REFUSED), NAMED(49, A1, 'later commits changed `docs/decisions/b.txt`'),
+                                           NAMED(50, fid('abc0000000ff', 'o'), 'there is no entry for the commit', 4242), 'dry run: nothing was written'], 0, None, rows_of((1, 6)), [])
+B1, B3 = fid('b1b1b1b1b1b1', 'h'), fid('b3b3b3b3b3b3', 'g')
+HIST_B = [FILES('a.txt'), [{'remove': 'docs/decisions/a.txt'}], FILES('c.txt')]
+run_case('y02-open-pull-request-of-an-undone-commit', 'An open pull request of a commit whose violations are undone is named with `the violations are undone`; `plan` ends with `dry run: nothing was written` and says `write=yes` for the commit that is to be opened.',
+         world([stray_many(B3, ['c.txt'], fid('b4b4b4b4b4b4', 'h')), other_entry(B1, 'undone')], {B3: held()}, [pr(60, B1)], command='plan', history=HIST_B),
+         HEAD(C[1], 1, (0, 1, 0), K=1) + [LL(B3, 'would push record-keeper/revert-%s (%s) and open a pull request' % (short(B3), short(fid('b4b4b4b4b4b4', 'h')))), NAMED(60, B1, 'the violations are undone'), 'dry run: nothing was written'],
+         0, 'write=yes', rows_of((1, 7)), [])
+EX1, NP1 = fid('e1e1e1e1e1e1', 'h'), fid('e2e2e2e2e2e2', 'h')
+run_case('y03-open-pull-request-of-an-excused-commit', 'An open pull request of a commit whose violation a note excuses is named with `the violations are excused`.',
+         world([other_entry(NP1, 'not-possible', 'the check refuses it: [P-14] has a deviation entry that is not allowed (earlier entry changed)'), other_entry(EX1, 'excused')], {}, [pr(61, EX1)], fixture='b07-excused'),
+         HEAD(C[1], 0, (1, 0, 1), K=1) + [NAMED(61, EX1, 'the violations are excused'), 'done: 0 opened'], 0, None, [], [])
+W12 = ['long-name-for-a-stray-file-number-%02d.txt' % n for n in range(1, 13)]
+C1h, C2h = fid('c1c1c1c1c1c1', 'h'), fid('c2c2c2c2c2c2', 'h')
+LATER_LONG = 'later commits changed ' + ', '.join('`docs/decisions/%s`' % n for n in W12[:10]) + ' and 2 more'
+REFUSED_LONG = REFUSED + ' (and 11 more)'
+assert len(LATER_LONG) > 400 and len(REFUSED_LONG) < 400
+HIST_C = [[{'write': 'docs/decisions/' + n, 'content': 'one\n'} for n in W12], [{'write': 'docs/decisions/' + n, 'content': 'two\n'} for n in W12]]
+run_case('y04-the-words-of-the-plan-are-cut-at-400-characters', 'What the plan says of the commit is taken from the words of the plan, on one line, and cut to 400 characters: the reason of a commit that later commits changed names ten paths and is longer.',
+         world([other_entry(C2h, 'not-possible', REFUSED_LONG), other_entry(C1h, 'not-possible', LATER_LONG)], {}, [pr(70, C1h), pr(71, C2h, user=1002)], history=HIST_C),
+         HEAD(C[1], 0, (2, 0, 0), K=2) + [NAMED(70, C1h, LATER_LONG[:400]), NAMED(71, C2h, REFUSED_LONG), 'done: 0 opened'], 0, None, [], [])
+w51p = world(fifty[:51], {e['commit']: held() for e in fifty[:50]}, [pr(900, ids50[51], user=1001)], tip=ids50[1], dry=True, big=True)
+run_case('y05-the-pull-request-of-the-51st-candidate', 'A candidate after the 50th is not looked at, and an open pull request of it counts against the limit and is named after the lines of the commits, with `a revert pull request can be made`.', w51p,
+         HEAD(ids50[1], 51, K=1) + ['%s: would push record-keeper/revert-%s (%s) and open a pull request' % (short(fifty[k]['commit']), short(fifty[k]['commit']), short(fifty[k]['built']['commit'])) for k in range(2)]
+         + ['%s: not opened: 3 revert pull requests are open (the limit)' % short(fifty[k]['commit']) for k in range(2, 50)]
+         + ['and 1 more offered commits are not looked at in this run', NAMED(900, ids50[51], 'a revert pull request can be made'), 'dry run: nothing was written'],
+         0, None, ['%d:%d' % (k + 1, 7 if k < 2 else 6) for k in range(50)], [])
+
+# acts: two of them, with the approvals line of the check; and a check that gives none
+D1, BD1 = fid('d1d1d1d1d1d1', 'h'), fid('b5b5b5b5b5b5', 'h')
+HIST_D = [[{'write': '.github/workflows/records-audit.yml', 'content': 'name: Records audit\n# edited\n'}, {'write': '.github/workflows/records-integrity.yml', 'content': 'name: Records integrity\n# edited\n'}]]
+ent_d = {'commit': D1, 'parent': BASE, 'status': 'offered',
+         'violations': [{'rule': 'A-03', 'kind': 'commit', 'file': None, 'detail': 'workflow .github/workflows/%s: no pull request' % n, 'paths': ['.github/workflows/%s' % n], 'state': 'standing'} for n in ('records-audit.yml', 'records-integrity.yml')],
+         'restore': ['.github/workflows/records-audit.yml', '.github/workflows/records-integrity.yml'], 'leftAlone': [],
+         'built': {'tree': fid('cc', 'd'), 'problems': 0, 'acts': [{'kind': 'workflow', 'path': '.github/workflows/records-audit.yml'}, {'kind': 'workflow', 'path': '.github/workflows/records-integrity.yml'}], 'commit': BD1}}
+run_case('y06-two-acts', 'A commit with two acts: the body says `the acts` with both, and the approvals line of the check; the run pushes and opens the pull request.',
+         world([ent_d], {D1: held()}, script=[{'create': {'answers': [{'status': 201, 'number': 81}]}}], approvals={D1: {'login': 'alice', 'line': 'approvals: 1 of 1 (alice/1001: author, bob/1002: none)'}}, history=HIST_D),
+         HEAD(C[1], 1) + [LL(D1, 'pushed record-keeper/revert-%s (%s) and opened pull request #81' % (short(D1), short(BD1))), 'done: 1 opened'], 0, None, rows_of((1, 7)), ['push 1', 'post 1'])
+WF1, BW1 = fid('f1f1f1f1f1f1', 'h'), fid('b6b6b6b6b6b6', 'h')
+ent_w = {**ent_d, 'commit': WF1, 'violations': ent_d['violations'][:1], 'restore': ent_d['restore'][:1],
+         'built': {**ent_d['built'], 'acts': ent_d['built']['acts'][:1], 'commit': BW1}}
+run_case('y07-the-check-gives-no-approvals-line', 'A commit with an act, and a check of the built commit that prints no approvals line: the run refuses to push it, with `the check gives no approvals line for the commit`, nothing is written, and the exit status is 1.',
+         world([ent_w], {WF1: held()}, history=[HIST_D[0][:1]]),
+         HEAD(C[1], 1) + [LL(WF1, 'refused to push: the check gives no approvals line for the commit'), 'the run stopped at the first commit that was refused: nothing more was written (0 opened)'], 1, None, rows_of((1, 7)), [])
+
+# a body that does not fit: the run refuses to push the commit
+run_case('y08-the-body-is-longer-than-its-limit', 'A body that does not fit in the limit with one name in each list and no violation line: the run refuses to push the commit, says the limit, writes nothing, and exits with 1.',
+         world([stray(1), stray(2)], {C[1]: held(), C[2]: held()}, body_limit=100),
+         HEAD(C[1], 2) + [L(1, 'refused to push: the body of the pull request would be longer than 100 characters'), L(2, 'not written: the run stopped'),
+                          'the run stopped at the first commit that was refused: nothing more was written (0 opened)'], 1, None, rows_of((1, 7), (2, 7)), [], labels=label_five())
+E1 = fid('e2e2e2e2e2e2', 'h')
+BE1 = fid('b7b7b7b7b7b7', 'h')
+ent_e = stray_many(E1, W12, BE1)
+
+
+def hand_stray_body(entry, shown, m):
+    sp = lambda p: '`%s`' % p
+    puts = 'This pull request puts %s back as they were at %s, the first parent of commit %s.' % (names_hand([sp(p) for p in entry['restore']], m), entry['parent'][:12], entry['commit'])
+    vl = ['- [V-05] %s: %s' % (V05, sp(p)) for p in entry['restore'][:shown]] + (['- and %d more' % (len(entry['restore']) - shown)] if shown < len(entry['restore']) else [])
+    return '\n'.join(['<!-- record-keeper:revert %s -->' % entry['commit'], '', puts, '', FOUND, ''] + vl + ['', NOACT, '', CLOSE, '', FOOT])
+
+
+E_LIMIT = len(hand_stray_body(ent_e, 0, 6))
+assert len(hand_stray_body(ent_e, 0, 7)) > E_LIMIT
+cases['bodies'].append({'id': 'b19-twelve-strays-six-names', 'note': 'Twelve violations, and a limit that no violation line and no more than six names fit in.', 'entry': ent_e, 'texts': {'V-05': V05}, 'approvals': None, 'limit': E_LIMIT, 'tags': [],
+                        'expect': hand_stray_body(ent_e, 0, 6)})
+run_case('y09-fewer-names-until-the-body-fits', 'The body is made with fewer names when it is too long: the pull request that the run makes has the body with six names, and no violation line.',
+         world([ent_e], {E1: held()}, body_limit=E_LIMIT, script=[{'create': {'answers': [{'status': 201, 'number': 82}]}}], history=[FILES(*W12)]),
+         HEAD(C[1], 1) + [LL(E1, 'pushed record-keeper/revert-%s (%s) and opened pull request #82' % (short(E1), short(BE1))), 'done: 1 opened'], 0, None, rows_of((1, 7)), ['push 1', 'post 1'])
+
+# the remote, the checkout and the output
+run_case('y10-the-checkout-has-changes', 'The checkout must have no change that is not committed: the run cannot run, prints nothing on its output and `revert: cannot run: <the reason>` on the error output, and exits with 2.',
+         world([stray(1)], {C[1]: held()}, checkout={'state': 'dirty'}), [], 2, None, [], [], stderr='revert: cannot run: the checkout has changes that are not committed\n')
+HEAD_ID = fid('eeeeeeeeeeee', 'head')
+run_case('y11-the-checkout-is-not-the-tip', 'The checkout must be the tip of the default branch: the reason names the two, in twelve digits.',
+         world([stray(1)], {C[1]: held()}, checkout={'state': 'moved', 'head': HEAD_ID}), [], 2, None, [], [],
+         stderr='revert: cannot run: the checkout is not the tip of the default branch: HEAD is %s and the tip is %s\n' % (short(HEAD_ID), short(C[1])))
+run_case('y12-the-directory-is-no-repository', 'A working directory that git cannot read as a repository.', world([stray(1)], {C[1]: held()}, checkout={'state': 'none'}), [], 2, None, [], [],
+         stderr='revert: cannot run: the working directory is not a repository that git can read\n')
+run_case('y13-no-remote-named-origin', 'A run that writes needs the remote `origin`: without one it cannot run.', world([stray(1)], {C[1]: held()}, has_origin=False), [], 2, None, [], [],
+         stderr='revert: cannot run: the checkout has no remote named origin\n')
+run_case('y14-a-dry-run-needs-no-remote', 'A dry run does not read the remote: with no `origin` it runs.', world([stray(1)], {C[1]: held()}, has_origin=False, dry=True),
+         HEAD(C[1], 1) + [WOULD(1), 'dry run: nothing was written'], 0, None, rows_of((1, 7)), [])
+run_case('y15-the-address-of-the-push', 'The address that the header of the push is for is what `git remote get-url --push origin` prints, without its final line feed and without the slashes at its end (the address that `fetch` uses is not read).',
+         world([stray(1)], {C[1]: held()}, push_url='@remote@//', script=[{'create': {'answers': [{'status': 201, 'number': 77}]}}]), HEAD(C[1], 1) + [PUSHED(1, 77), 'done: 1 opened'], 0, None, rows_of((1, 7)), ['push 1', 'post 1'])
+run_case('y16-an-address-the-push-cannot-use', 'An address with a line feed in it is no address that the push can use: the run cannot run.', world([stray(1)], {C[1]: held()}, push_url='a\nb'), [], 2, None, [], [],
+         stderr='revert: cannot run: the remote origin has no address that the push can use\n')
+run_case('y17-the-output-cannot-be-written', 'When `plan` cannot write `$GITHUB_OUTPUT`, it has printed its lines already: the run cannot run, with the reason on the error output.',
+         world([stray(1)], {C[1]: held()}, command='plan', output_ok=False), HEAD(C[1], 1) + [WOULD(1), 'dry run: nothing was written'], 2, None, rows_of((1, 7)), [], stderr='revert: cannot run: GITHUB_OUTPUT cannot be written\n')
+run_case('y18-the-output-of-a-report-cannot-be-written', 'The same for the report.', world(five, setting='report', command='plan', output_ok=False), ['revert: report (the settings of the default branch at ead0bc620bed)', 'revert: report: nothing to do'],
+         2, None, [], [], stderr='revert: cannot run: GITHUB_OUTPUT cannot be written\n')
+run_case('y19-open-for-workflow-dispatch', '`open` runs for `workflow_dispatch` as for `schedule`.', world([stray(1)], {C[1]: held()}, event='workflow_dispatch', script=[{'create': {'answers': [{'status': 201, 'number': 78}]}}]),
+         HEAD(C[1], 1) + [PUSHED(1, 78), 'done: 1 opened'], 0, None, rows_of((1, 7)), ['push 1', 'post 1'])
+run_case('y20-plan-for-any-event', '`plan` is not bound to an event.', world([stray(1)], {C[1]: held()}, command='plan', event='push'), HEAD(C[1], 1) + [WOULD(1), 'dry run: nothing was written'], 0, 'write=yes', rows_of((1, 7)), [])
+run_case('y21-a-dry-run-needs-no-secret', 'A dry run does not read `RECORD_KEEPER_TOKEN`.', world([stray(1)], {C[1]: held()}, dry=True, token=None), HEAD(C[1], 1) + [WOULD(1), 'dry run: nothing was written'], 0, None, rows_of((1, 7)), [])
+run_case('y22-plan-needs-no-secret', 'Nor does `plan`.', world([stray(1)], {C[1]: held()}, command='plan', token=None), HEAD(C[1], 1) + [WOULD(1), 'dry run: nothing was written'], 0, 'write=yes', rows_of((1, 7)), [])
+
+# the answers to the creation of the pull request
+run_case('w23-refusal-text-is-on-one-line', 'The text of a 4xx is the body of the answer on one line: white space is collapsed into one space and trimmed at both ends.',
+         world([stray(1)], {C[1]: held()}, script=[{'create': {'answers': [{'status': 422, 'answer': '  Validation\n   Failed \t (x)  '}]}}]),
+         HEAD(C[1], 1) + [L(1, 'the pull request was refused: Validation Failed (x)'), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'], 1, None, rows_of((1, 7)), ['push 1', 'post 1'])
+run_case('w24-refusal-text-is-cut-after-printable', 'The cut to 200 characters is made after `printable`: a character that it writes as `\\u{202e}` takes eight of them.',
+         world([stray(1)], {C[1]: held()}, script=[{'create': {'answers': [{'status': 422, 'answer': 'a' * 195 + '\u202e' + 'bbbb'}]}}]),
+         HEAD(C[1], 1) + [L(1, 'the pull request was refused: ' + 'a' * 195 + '\\u{20'), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'], 1, None, rows_of((1, 7)), ['push 1', 'post 1'])
+run_case('w25-5xx-twice-with-no-body', 'The words of the request alone when the body says nothing: `POST <where> answered <status>`.',
+         world(two_cands, tl, script=[{'create': {'answers': [{'status': 502, 'answer': ''}, {'status': 502, 'answer': ''}], 'found': None}}]),
+         HEAD(C[1], 2) + [L(1, 'the pull request was refused: POST /repos/o/r/pulls answered 502'), L(2, 'not written: the run stopped'), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'],
+         1, None, rows_of((1, 7), (2, 7)), ['push 1', 'post 1', 'wait', 'look 1', 'post 1'])
+run_case('w26-5xx-then-4xx', 'The second answer is read as the first is: a 4xx is its body.',
+         world(two_cands, tl, script=[{'create': {'answers': [{'status': 500, 'answer': 'oops'}, {'status': 422, 'answer': 'Validation Failed'}], 'found': None}}]),
+         HEAD(C[1], 2) + [L(1, 'the pull request was refused: Validation Failed'), L(2, 'not written: the run stopped'), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'],
+         1, None, rows_of((1, 7), (2, 7)), ['push 1', 'post 1', 'wait', 'look 1', 'post 1'])
+run_case('w27-connection-lost-twice', 'A connection that fails twice: the words of the request and the reason that the connection gave.',
+         world(two_cands, tl, script=[{'create': {'answers': [{'lost': True, 'cause': 'read ECONNRESET', 'sent': False}, {'lost': True, 'cause': 'connect ETIMEDOUT', 'sent': False}], 'found': None}}]),
+         HEAD(C[1], 2) + [L(1, 'the pull request was refused: POST /repos/o/r/pulls failed: connect ETIMEDOUT'), L(2, 'not written: the run stopped'), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'],
+         1, None, rows_of((1, 7), (2, 7)), ['push 1', 'post 1', 'wait', 'look 1', 'post 1'])
+run_case('w28-the-whole-refusal-is-cut-at-200-characters', 'The refusal for a request that failed is cut to 200 characters with the words of the request in them.',
+         world([stray(1)], {C[1]: held()}, script=[{'create': {'answers': [{'status': 503, 'answer': 'z' * 300}, {'status': 503, 'answer': 'y' * 300}], 'found': None}}]),
+         HEAD(C[1], 1) + [L(1, 'the pull request was refused: ' + ('POST /repos/o/r/pulls answered 503: ' + 'y' * 200)[:200]), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'],
+         1, None, rows_of((1, 7)), ['push 1', 'post 1', 'wait', 'look 1', 'post 1'])
+run_case('w29-an-answer-that-is-no-201-and-no-4xx', 'Any other answer is a refusal in the words of the request, and the request is not repeated.',
+         world([stray(1)], {C[1]: held()}, script=[{'create': {'answers': [{'status': 200, 'answer': 'ok'}]}}]),
+         HEAD(C[1], 1) + [L(1, 'the pull request was refused: POST /repos/o/r/pulls answered 200: ok'), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'], 1, None, rows_of((1, 7)), ['push 1', 'post 1'])
+run_case('w30-a-201-that-is-no-pull-request', 'A 201 whose answer has no number of a pull request.',
+         world([stray(1)], {C[1]: held()}, script=[{'create': {'answers': [{'status': 201, 'number': None}]}}]),
+         HEAD(C[1], 1) + [L(1, 'the pull request was refused: the answer is not a pull request'), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'], 1, None, rows_of((1, 7)), ['push 1', 'post 1'])
+run_case('w31-the-look-fails', 'When the look for the pull request that GitHub may have made fails too, the refusal says both, the second in the words of its own request, and the run stops.',
+         world([stray(1)], {C[1]: held()}, script=[{'create': {'answers': [{'status': 502, 'answer': 'Bad Gateway from the proxy'}], 'look': {'status': 404, 'answer': 'Not Found'}}}]),
+         HEAD(C[1], 1) + [L(1, 'the pull request was refused: ' + ('POST /repos/o/r/pulls answered 502: Bad Gateway from the proxy, and the look for the pull request that GitHub may have made all the same failed too: '
+                                                                 'GET /repos/o/r/pulls?state=all&head=o%%3Arecord-keeper%%2Frevert-%s&per_page=100 answered 404: Not Found' % short(C[1]))[:200]),
+                          'the run stopped at the first write that was refused: nothing more was written (0 opened)'], 1, None, rows_of((1, 7)), ['push 1', 'post 1', 'wait', 'look 1'])
+run_case('w32-the-look-finds-several', 'When the look finds several pull requests of the branch with the marker, the one with the lowest number is the pull request that the run opened.',
+         world([stray(1)], {C[1]: held()}, script=[{'create': {'answers': [{'status': 502, 'answer': 'Bad Gateway'}], 'found': [37, 35]}}]),
+         HEAD(C[1], 1) + [PUSHED(1, 35), 'done: 1 opened'], 0, None, rows_of((1, 7)), ['push 1', 'post 1', 'wait', 'look 1'])
+
+
 # ================================================================================================================================ the checks of the builder
 def step_names(writes, w):
     """The writes that the reference made, in the words of the cases: `push 3`, `post 3`, `wait`, `look 3`, with the index of the commit among the candidates of the case."""
@@ -882,7 +1211,8 @@ def step_names(writes, w):
     by_branch = {ref.branch_of(e['commit']): e['commit'] for e in w['entries']}
     for item in writes:
         if 'push' in item:
-            out.append('push %s' % label_of(by_branch[item['push'][1].split('refs/heads/')[1].rstrip(':')], w))
+            lease = [a for a in item['push'] if a.startswith('--force-with-lease=refs/heads/')][0]
+            out.append('push %s' % label_of(by_branch[lease.split('refs/heads/')[1].rstrip(':')], w))
         elif 'post' in item:
             out.append('post %s' % label_of(by_branch[item['post']['head']], w))
         elif 'wait' in item: out.append('wait')
@@ -914,21 +1244,17 @@ for c in cases['differences']:
     got = ref.differences(c['read'], c['expected'])
     assert got == c['expect'], (c['id'], got)
 for c in cases['bodies']:
-    got_plain = ref.render_body(c['entry'], c['texts'], c['approvals'], c['limit'] if c['limit'] else ref.BODY_MAX)
-    if re.search(r'\nand [0-9]+ more\n', got_plain) and 'and-more' not in c['tags']: c['tags'].append('and-more')
-    if 'and-more' in c['tags']:   # the other reading of the page: a bullet before `and N more`; it differs from the first where a line is dropped at the limit
-        c['expect_bullet'] = ref.render_body(c['entry'], c['texts'], c['approvals'], c['limit'] if c['limit'] else ref.BODY_MAX, bullet=True)
     got = ref.render_body(c['entry'], c['texts'], c['approvals'], c['limit'] if c['limit'] else ref.BODY_MAX)
     assert got == c['expect'], (c['id'], '\n'.join(('%r' % x) for x in (got, c['expect'])))
-    if c['id'].startswith('l0') and c['id'] <= 'l04': pass
 for c in cases['runs']:
     w = c['world']
     got = ref.run(w)
     assert got['lines'] == c['expect']['lines'], (c['id'], '\n'.join(str(x) for x in got['lines']), '\n--\n', '\n'.join(str(x) for x in c['expect']['lines']))
     assert got['exit'] == c['expect']['exit'], c['id']
+    assert got['stderr'] == c['expect']['stderr'], (c['id'], got['stderr'], c['expect']['stderr'])
     assert got['output'] == c['expect']['output'], c['id']
-    if w['setting'] == 'report':
-        assert not c['expect']['rows'] and not got['writes']
+    if w['setting'] == 'report' or not got['lines']:   # a report has no plan, and a run that cannot run before its first line has made no decision
+        assert not c['expect']['rows'] and not got['writes'], c['id']
         c['expect']['writes'], c['expect']['row_commits'] = [], []
         continue
     decided = ref.decide(w['entries'], w['owners'], w['open_prs'], w['looked'], w['repo'], w['default_branch'], w['cap'])
@@ -936,12 +1262,9 @@ for c in cases['runs']:
     assert rows == c['expect']['rows'], (c['id'], rows, c['expect']['rows'])
     assert step_names(got['writes'], w) == c['expect']['steps'], (c['id'], step_names(got['writes'], w), c['expect']['steps'])
     c['expect']['writes'] = got['writes']
-    if 'row-4-at-the-limit' in c['tags']:   # the other reading of the page: the cap keeps the pull request back
-        other = ref.run(dict(w, limit_first=True))
-        assert other['lines'] != got['lines']
-        c['alt'] = {'lines': other['lines'], 'exit': other['exit'], 'output': other['output'], 'writes': other['writes']}
     c['expect']['row_commits'] = [[r['commit'], r['row']] for r in decided['rows']]
-    c['expect']['decided'] = {'open': decided['open'], 'limit': decided['limit'], 'more': decided['more'], 'counts': decided['counts'], 'named': [{'number': n['number'], 'commit': n['commit']} for n in decided['named']]}
+    c['expect']['decided'] = {'open': decided['open'], 'limit': decided['limit'], 'more': decided['more'], 'counts': decided['counts'],
+                              'named': [{'number': n['number'], 'commit': n['commit'], 'says': n['says']} for n in decided['named']]}
 
 # what the cases must show: every row of the table, every reason of the read-back, every limit
 seen = {int(r.split(':')[1]) for c in cases['runs'] for r in c['expect']['rows']}

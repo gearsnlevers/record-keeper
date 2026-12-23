@@ -1,23 +1,22 @@
 // The cases of test/fixtures/revert-write (docs/revert.md, "The part that opens the pull request (slice 4)"): the program revert.mjs gives, for every case, the answer that the case
 // was written to show. The cases are built by reference/build_revert_write_cases.py, which runs a second implementation of the page (reference/revert_write_ref.py) on each of them.
-// The pure functions of the program are compared with deepEqual for what the page says; the runs are replayed through `runRevert` against the fake GitHub and the bare remote
-// of revert-run-world.mjs, with a real git history that has the commits of the case.
+// The pure functions of the program are compared with deepEqual; the runs are replayed through `runCli` against the fake GitHub and the bare remote of revert-run-world.mjs, with a
+// real git history that has the commits of the case. Every comparison is exact: there is no place where the page leaves a choice.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
-import { BODY_LIMIT, CAP, LOOKED, branchOf, decide, differences, markerOf, parseArgs, readEntries, readPull, renderBody, revertOf, titleOf, wordsOf } from '../revert.mjs';
+import { BODY_LIMIT, CAP, LOOKED, branchOf, decide, differences, markerOf, parseArgs, readEntries, readPull, renderBody, revertOf, runCli, titleOf, wordsOf } from '../revert.mjs';
 import {
-  GIT_CONFIG_ARGS, REAL_GIT, REPO, SETTINGS_PATH, WRITE, addPull, assertBody, assertLines, assertNoToken, checkMade, checkPushes, git, go, guardedFetch, outputFile, postsOf, root, session, short, stray, writesOf,
+  GIT_CONFIG_ARGS, IDENTITY, REAL_GIT, REPO, SETTINGS_PATH, WRITE, addPull, assertBody, assertLines, assertNoToken, checkMade, checkPushes, folder, fromCase, git, go, guardedFetch, outputFile, postsOf,
+  root, session, short, stray, writesOf,
 } from './revert-run-world.mjs';
 
 const fixture = JSON.parse(fs.readFileSync(path.join(root, 'test/fixtures/revert-write/cases.json'), 'utf8'));
-const { names, args, reverts, differences: reads, bodies, runs } = fixture;
+const { names, args, starts, reverts, differences: reads, bodies, runs } = fixture;
 
-// ---- what the page does not word, and what the cases leave to the program -------------------------------------------------------------------------------------
-// A case may carry a tag for a place where the page has two readings (the report lists each with the question that settles it). The comparison below leaves that place out,
-// and the test of the tag says what the program does there, so that a change of the program shows.
-const TAGS = new Set(['and-more', 'plural-acts', 'limit-number', 'row-4-at-the-limit', 'token', 'refused-5xx-words']);
+// A case may carry the tag `token`: the token of the case is a string of its own, and no process but the push has it.
+const TAGS = new Set(['token']);
 
 // ---- the shapes of GitHub -------------------------------------------------------------------------------------------------------------------------------------
 const ROW = { open: 1, merged: 2, closed: 3, pull: 4, other: 5, limit: 6, push: 7 };
@@ -59,6 +58,17 @@ describe('the command line', () => {
   }
 });
 
+describe('what stops a run before it asks anything: the usage and the preconditions of step 1', () => {
+  for (const c of starts) {
+    test(c.id, async () => {
+      let asked = 0;
+      const got = await runCli([...c.argv], { ...c.env }, { cwd: root, fetch: async () => { asked += 1; throw new Error('no request is expected'); } });
+      assert.deepEqual({ exit: got.code, stdout: got.stdout, stderr: got.stderr }, c.expect, c.note);
+      assert.equal(asked, 0, 'a run that cannot start asks GitHub for nothing');
+    });
+  }
+});
+
 describe('what counts as a revert pull request', () => {
   for (const c of reverts) {
     test(c.id, () => {
@@ -73,7 +83,7 @@ describe('the read-back of the commit: the reasons that it is not the one of the
     test(c.id, () => {
       const { read, expected } = c;
       const got = differences({
-        fields: { parents: [...read.parents], tree: read.tree, author: read.author, committer: read.committer, message: `${read.message}\n`, other: 0 }, paths: [...read.changed],
+        fields: { parents: [...read.parents], tree: read.tree, author: read.author, committer: read.committer, message: read.message, other: read.other }, paths: [...read.changed],
         entry: { commit: expected.commit, built: { tree: expected.tree }, restore: [...expected.restore] }, tip: expected.tip, date: expected.date,
       });
       assert.deepEqual(got, c.expect, c.note);
@@ -87,67 +97,61 @@ describe('the body of the pull request, word for word', () => {
       const approvals = c.approvals === null ? null : c.approvals.line;
       const author = c.approvals === null ? 'alice' : c.approvals.login;
       const got = renderBody({ entry: structuredClone(c.entry), author, approvals, limit: c.limit ?? BODY_LIMIT });
-      assert.notEqual(got, null, c.note);
-      // the page has two readings of the line `and N more` of the violation lines (a line of its own, or with a bullet); where a line is dropped at the limit they differ in size,
-      // and the program is either of them, whole
-      if (c.tags.includes('and-more')) assert.ok(got === c.expect || got === c.expect_bullet, `${c.note}\n${got}`);
-      else assert.equal(got, c.expect, c.note);
+      assert.equal(got, c.expect, c.note);
+      if (got === null) return;
       assertBody(got, c.entry.commit);
       assert.ok(got.length <= (c.limit ?? BODY_LIMIT));
+      assert.ok(!got.endsWith('\n'), 'the body has no line feed at its end');
     });
   }
 
-  test('the cases show a body at the limit, one over it, and the ten of the lists and the eleventh', () => {
-    const exact = bodies.filter((c) => c.expect.length === (c.limit ?? BODY_LIMIT));
+  test('the cases show a body at the limit, one over it, the ten of the lists and the eleventh, fewer names, and no body', () => {
+    const made = bodies.filter((c) => c.expect !== null);
+    const exact = made.filter((c) => c.expect.length === (c.limit ?? BODY_LIMIT));
     assert.ok(exact.length >= 2, 'a body of exactly the limit');
-    assert.ok(bodies.some((c) => c.id.startsWith('l02') && c.expect.length < (c.limit ?? BODY_LIMIT)), 'one over the limit: violation lines are dropped');
-    assert.ok(bodies.some((c) => /\nand 1 more\n/.test(c.expect)) && bodies.some((c) => c.entry.violations.length === 10), 'the eleventh and the tenth');
-    assert.ok(bodies.some((c) => c.entry.parent === null), 'a commit with no first parent');
-    assert.ok(bodies.some((c) => c.entry.built.acts.length > 0) && bodies.some((c) => c.entry.built.acts.length === 0), 'with an act and without');
+    assert.ok(made.some((c) => c.id.startsWith('l02') && c.expect.length < (c.limit ?? BODY_LIMIT)), 'one over the limit: violation lines are dropped');
+    assert.ok(made.some((c) => /\n- and 1 more\n/.test(c.expect)) && made.some((c) => c.entry.violations.length === 10), 'the eleventh and the tenth');
+    assert.ok(made.some((c) => c.entry.parent === null), 'a commit with no first parent');
+    assert.ok(made.some((c) => c.entry.built.acts.length > 0) && made.some((c) => c.entry.built.acts.length === 0), 'with an act and without');
+    assert.ok(made.some((c) => /carries the acts /.test(c.expect)) && made.some((c) => /carries the act [a-z]/.test(c.expect)), 'one act and several');
+    assert.ok(made.some((c) => /\n- and [0-9]+ more\n\n/.test(c.expect) && / and [0-9]+ more[.,]/.test(c.expect)), 'fewer names with the violation lines gone');
+    assert.ok(bodies.some((c) => c.expect === null), 'no body');
   });
 
   test('a body that is over the limit loses its violation lines first, from the end, and the first line is the marker whatever its size', () => {
-    for (const c of bodies.filter((x) => x.tags.includes('and-more'))) {
+    for (const c of bodies.filter((x) => x.id.startsWith('l'))) {
       const body = renderBody({ entry: structuredClone(c.entry), author: c.approvals?.login ?? 'alice', approvals: c.approvals?.line ?? null, limit: c.limit ?? BODY_LIMIT });
       assert.equal(body.split('\n')[0], markerOf(c.entry.commit));
-      assert.match(body, /\n(?:- )?and [1-9][0-9]* more\n/, c.id);
     }
   });
 });
 
 // ---- the decisions of the runs, as the pure functions ---------------------------------------------------------------------------------------------------------
 describe('what a run decides for each commit (the table of step 5), on every case', () => {
-  for (const c of runs.filter((x) => x.world.setting === 'pull-request')) {
+  for (const c of runs.filter((x) => x.world.setting === 'pull-request' && x.expect.lines.length > 0)) {
     test(c.id, () => {
       const w = c.world;
       const decided = decisionOf(w);
       const rows = Object.fromEntries(c.expect.row_commits);
-      if (c.tags.includes('row-4-at-the-limit')) {
-        // the page says `the first row that applies` and says of row 4 that it counts against the cap: the program lets the cap keep the pull request back
-        const [commit] = c.expect.row_commits.filter(([, row]) => row === 4).map(([id]) => id);
-        const item = decided.items.find((x) => x.commit === commit);
-        assert.ok(['pull', 'limit'].includes(item.row), item.row);
-        rows[commit] = ROW[item.row];
-      }
       assert.deepEqual(Object.fromEntries(decided.items.map((item) => [item.commit, ROW[item.row]])), rows, c.note);
       assert.deepEqual(decided.items.map((item) => item.commit), c.expect.row_commits.map(([id]) => id), 'in the order of the plan');
       assert.equal(decided.more, c.expect.decided.more);
       assert.equal(decided.open, c.expect.decided.open);
       const counts = /^plan: ([0-9]+) offered, ([0-9]+) not possible, ([0-9]+) undone, ([0-9]+) excused$/.exec(c.expect.lines[1]).slice(1).map(Number);
       assert.deepEqual([decided.counts.offered, decided.counts['not-possible'], decided.counts.undone, decided.counts.excused], counts);
-      if (!c.tags.includes('limit-number')) for (const item of decided.items.filter((x) => x.row === 'limit') ) assert.equal(item.count, CAP);
-      // the lines of the decisions that write nothing, where the page words them (a line that the page does not word is None)
+      // the lines of the decisions that write nothing, word for word
       decided.items.forEach((item, index) => {
         const said = wordsOf(item, w.owners);
         if (['pull', 'push'].includes(item.row)) return assert.equal(said, null);
-        const line = c.expect.lines[3 + index];
-        if (c.tags.includes('limit-number') && item.row === 'limit') return assert.match(said, /^[0-9a-f]{12}: not opened: [0-9]+ revert pull requests are open \(the limit\)$/);
-        if (c.tags.includes('row-4-at-the-limit') && item.row === 'limit') return assert.ok(said.startsWith(`${short(item.commit)}: not opened: `));
-        if (line === null) return assert.match(said, new RegExp(`^${short(item.commit)}: `));
-        return assert.equal(said, line, c.note);
+        return assert.equal(said, c.expect.lines[3 + index], c.note);
       });
-      // the open pull requests of commits that are not shown as open: named, lowest number first, with the words of the plan when the page words them
-      assert.deepEqual(decided.others.map(({ pull }) => [pull.number, pull.commit]), c.expect.decided.named.map(({ number, commit }) => [number, commit]));
+      // the open pull requests of commits that are not shown as open: lowest number first, with what the plan says of the commit, and the line that says it
+      assert.deepEqual(decided.others.map(({ pull, says }) => [pull.number, pull.commit, says]), c.expect.decided.named.map(({ number, commit, says }) => [number, commit, says]));
+      const owned = (user) => w.owners.some((owner) => owner.id === user);
+      const user = (number) => [...w.open_prs, ...Object.values(w.looked).flatMap((held) => held.prs)].find((pr) => pr.number === number).user;
+      const wanted = decided.others.map(({ pull, says }) => `pull request #${pull.number} is open for ${short(pull.commit)}, for which the plan says: ${says}: left alone${owned(user(pull.number)) ? '' : ` (by account ${user(pull.number)}, who is not an owner)`}`);
+      assert.deepEqual(c.expect.lines.filter((line) => line.startsWith('pull request #')), wanted.filter((line) => c.expect.lines.includes(line)));
+      if (decided.others.length > 0) assert.equal(wanted.filter((line) => c.expect.lines.includes(line)).length, wanted.length, 'every open pull request that is no commit of the run is named');
     });
   }
 
@@ -158,15 +162,20 @@ describe('what a run decides for each commit (the table of step 5), on every cas
     }
     assert.ok(runs.some((c) => c.expect.decided?.more > 0), 'more offered commits than are looked at');
     assert.ok(runs.some((c) => c.expect.decided?.more === 0 && c.world.entries.filter((e) => e.status === 'offered').length === LOOKED), 'exactly the limit');
-    assert.ok(runs.some((c) => c.expect.decided?.named.length > 0), 'an open pull request of a commit that is no candidate');
+    for (const says of ['there is no entry for the commit', 'the violations are undone', 'the violations are excused', 'a revert pull request can be made']) {
+      assert.ok(runs.some((c) => c.expect.decided?.named.some((item) => item.says === says)), says);
+    }
+    assert.ok(runs.some((c) => c.expect.decided?.named.some((item) => /^later commits changed /.test(item.says))), 'the plan says later-change');
+    assert.ok(runs.some((c) => c.expect.decided?.named.some((item) => /^the check refuses it: /.test(item.says))), 'the plan says refused');
+    assert.ok(runs.some((c) => c.expect.decided?.named.some((item) => item.says.length === 400)), 'the words of the plan cut at 400 characters');
   });
 });
 
 // ---- the runs, replayed ----------------------------------------------------------------------------------------------------------------------------------------
 const hex = /(?<![0-9a-f])(?:[0-9a-f]{40}|[0-9a-f]{12})(?![0-9a-f])/g;
 
-/** The commits of a case as the commits of a real history: a list of `commits` for `world`, oldest first, one stray file for each. */
-const historyOf = (entries) => [...entries].reverse().map((entry) => stray(entry.violations[0].file));
+/** The commits of a case as the commits of a real history: the changes of the case, oldest first (one stray file for each entry when the case gives none). */
+const historyOf = (w) => w.history ?? [...w.entries].reverse().map((entry) => stray(entry.violations[0].file));
 
 /** The settings of the fake: the owners of the case and the setting of the case. */
 const settingsOf = (w) => `owners: [${w.owners.map((owner) => `${owner.login}/${owner.id}`).join(', ')}]\napprovals: 1\n${w.setting === 'report' ? '' : 'revert: pull-request\n'}`;
@@ -175,10 +184,10 @@ const settingsOf = (w) => `owners: [${w.owners.map((owner) => `${owner.login}/${
 function idsOf(S, w) {
   const map = new Map();
   w.entries.forEach((entry, index) => {
-    map.set(entry.commit, S.O[index].commit);
-    map.set(entry.built.commit, S.O[index].built.commit);
+    map.set(entry.commit, S.E[index].commit);
+    if (entry.built !== undefined && S.E[index].built !== undefined) map.set(entry.built.commit, S.E[index].built.commit);
   });
-  map.set(w.entries.at(-1).parent, S.w.ids.c0);
+  if (S.w.ids.c0 !== undefined) map.set(w.entries.at(-1).parent, S.w.ids.c0);
   map.set(w.tip, S.w.tip);
   // another id is a commit of the history that is no commit that the plan builds
   const spare = [S.w.ids.c0, ...Array.from({ length: w.entries.length }, (_, index) => S.w.ids[`c${index + 1}`])];
@@ -202,27 +211,29 @@ function furnish(S, w, map) {
   const put = (pr) => {
     if (seen.has(pr.number)) return;
     seen.add(pr.number);
-    // the repository of the case is the one of the fake: a pull request of the repository of the case has the head in the repository of the fake
-    const repo = pr.head_repo === w.repo ? REPO : pr.head_repo;
+    // the repository of the case is the one of the fake, written as the case writes it (in capitals or not): the head of a pull request of it is in the repository of the fake
+    const same = pr.head_repo !== null && pr.head_repo.toLowerCase() === w.repo.toLowerCase();
+    const repo = same ? pr.head_repo : pr.head_repo;
     addPull(S.state, '0'.repeat(40), {
       number: pr.number, open: pr.state === 'open', merged: pr.state === 'merged', user: loginOf(pr.user), sha: map.get(pr.head) ?? pr.head, ref: translate(pr.head_ref, map), repo,
-      owner: repo === null ? 'o' : repo.split('/')[0], base: pr.base_ref, body: pr.body === null ? null : translate(pr.body, map), title: 'a pull request',
+      owner: same || repo === null ? 'o' : repo.split('/')[0], base: pr.base_ref, body: pr.body === null ? null : translate(pr.body, map), title: 'a pull request',
     });
   };
   for (const pr of w.open_prs) put(pr);
   for (const [commit, held] of Object.entries(w.looked)) {
     for (const pr of held.prs) put(pr);
-    const entry = S.O[w.entries.findIndex((e) => e.commit === commit)];
+    const entry = S.E[w.entries.findIndex((e) => e.commit === commit)];
     if (held.branch !== null && entry !== undefined) S.branch(entry, map.get(held.branch));
   }
 }
 
 /**
  * The events of the case, in the fake: what happens before each write (the commits of rows 4 and 7, in plan order). Returns the options for the run: the seam for `fetch` that
- * loses a connection after the request went.
+ * loses a connection before or after the request went.
  */
 function stage(S, w, c) {
-  const writes = c.expect.row_commits.filter(([, row]) => row === 4 || row === 7).map(([commit]) => S.O[w.entries.findIndex((e) => e.commit === commit)]);
+  const writeIds = c.expect.row_commits.filter(([, row]) => row === 4 || row === 7).map(([commit]) => commit);
+  const writes = writeIds.map((commit) => S.E[w.entries.findIndex((e) => e.commit === commit)]);
   const nameOf = (entry) => `record-keeper/revert-${entry.commit.slice(0, 12)}`;
   const creations = new Map();
   const python = [];
@@ -239,20 +250,27 @@ function stage(S, w, c) {
       seconds.add(nameOf(entry));
       S.before.set(nameOf(entry), S.w.tip);
     }
+    const edits = [];
     for (const reason of step.readback ?? []) {
-      const prefix = entry.commit.slice(0, 12);
       let line;
+      if (reason === 'unreadable') {
+        S.wrap.cannotRead();
+        continue;
+      }
       if (reason === 0) line = `text = text.replace('parent ${S.w.tip}', 'parent ${S.w.ids.c0}')`;
       else if (reason === 1) line = "text = re.sub(r'^tree .*$', 'tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904', text, count=1, flags=re.M)";
       else if (reason === 2) line = "text = re.sub(r'^author .* <', 'author Eve <', text, count=1, flags=re.M)";
       else if (reason === 3) line = "text = text.replace('\\n\\nrevert: ', '\\n\\nrevert again: ')";
+      else if (reason === 'field') line = "text = text.replace('\\n\\nrevert', '\\nencoding latin1\\n\\nrevert', 1)";
       else {
         assert.equal(index, 0, 'a path that differs is made at the first write of a case (the run stops there): the wrapper adds the paths to every commit');
         S.wrap.extraPaths(Array.from({ length: reason[1] }, (_, n) => `outside/file-${n + 1}.txt`));
         continue;
       }
-      python.push(`if 'revert: ${prefix}' in text:\n    ${line}`);
+      edits.push(line);
     }
+    // all the edits of one commit are made on the text that the commit has: the first of them may change the words that tell which commit it is
+    if (edits.length > 0) python.push(`if 'revert: ${entry.commit.slice(0, 12)}' in text:\n${edits.map((line) => `    ${line}`).join('\n')}`);
     if (step.push !== undefined && step.push !== 'ok') {
       if (step.push.after !== null) {
         beforePush.push(`*'revert-${entry.commit.slice(0, 12)}') '${REAL_GIT}' --git-dir='${S.w.remote}' update-ref 'refs/heads/${nameOf(entry)}' '${S.w.tip}' ;;`);
@@ -262,7 +280,11 @@ function stage(S, w, c) {
         declines.push(`*revert-${entry.commit.slice(0, 12)}) echo '${words}' >&2; exit 1 ;;`);
       }
     }
-    if (step.create !== undefined) creations.set(nameOf(entry), { step: step.create, asked: 0 });
+    if (step.create !== undefined) creations.set(nameOf(entry), { step: step.create, asked: 0, current: null });
+  });
+  // a commit that has an act and a check that gives no approvals line: the check of the built commit fails the second time that git is asked for its base
+  writes.forEach((entry, index) => {
+    if (entry.built.acts.length > 0 && w.approvals[writeIds[index]] === undefined) S.wrap.mergeBaseFailsForSecondCall(entry.built.commit);
   });
   if (python.length > 0) S.wrap.tamper(`import re\n${python.join('\n')}`);
   if (beforePush.length > 0) S.wrap.beforePush(`last=''; for a in "$@"; do last="$a"; done\ncase "$last" in\n${beforePush.join('\n')}\nesac\n`);
@@ -278,64 +300,88 @@ function stage(S, w, c) {
       if (request.method === 'GET' && found && seconds.has(found[1]) && (looks += 1) === 1) git(S.w.remote, ['update-ref', `refs/heads/${found[1]}`, S.w.tip]);
     };
   }
-  // the answers to the creation of the pull requests: the number that the case says, a 5xx or a 4xx, a connection that fails after the request went or before, and the pull request
-  // that is there after a 5xx
-  const answerFor = (head) => {
-    const made = creations.get(head);
-    if (made === undefined) return null;
-    made.asked += 1;
-    return { made, answer: made.step.answers[made.asked - 1] ?? made.step.answers.at(-1) };
-  };
+  // the answers to the creation of the pull requests: the number that the case says, a 5xx or a 4xx or another status, a connection that fails before the request went or after it, and the
+  // pull requests that are there after a 5xx; and the answer of the look for them
+  const numbersOf = (step) => (step.found === undefined || step.found === null ? [] : [step.found].flat());
+  const answerOf = (made) => made.step.answers[Math.min(made.asked, made.step.answers.length - 1)];
+  const pullOf = (request, number) => addPull(S.state, request.body.body.split('\n')[0].replace(/^<!-- record-keeper:revert ([0-9a-f]+) -->$/, '$1'), { number, sha: S.state.refOf(request.body.head) });
   S.state.fault = (request) => {
+    if (request.method === 'GET' && request.path === '/repos/o/r/pulls' && request.query.get('state') === 'all') {
+      const made = creations.get((request.query.get('head') ?? '').replace(/^o:/, ''));
+      return made !== undefined && made.asked > 0 && made.step.look !== undefined && made.step.look !== null ? { status: made.step.look.status, body: made.step.look.answer } : null;
+    }
     if (request.method !== 'POST') return null;
-    const given = answerFor(request.body.head);
-    if (given === null) return null;
-    const { made, answer } = given;
+    const made = creations.get(request.body.head);
+    if (made === undefined) return null;
+    const answer = made.current;
     if (answer.lost) return null;
     if (answer.status === 201) {
-      S.state.nextPull = answer.number;
+      if (answer.number === null) S.state.createAnswer = { html_url: 'https://example.invalid/pull' };
+      else S.state.nextPull = answer.number;
       return null;
     }
-    if (made.asked === 1 && made.step.found !== undefined && made.step.found !== null) addPull(S.state, request.body.body.split('\n')[0].replace(/^<!-- record-keeper:revert ([0-9a-f]+) -->$/, '$1'), { number: made.step.found, sha: S.state.refOf(request.body.head) });
+    if (made.asked === 1) for (const number of numbersOf(made.step)) pullOf(request, number);
     return { status: answer.status, body: answer.answer };
   };
   const real = guardedFetch;
   return {
     fetch: async (url, init) => {
       if (init?.method !== 'POST') return real(url, init);
-      const head = JSON.parse(init.body).head;
-      const made = creations.get(head);
-      const first = made?.step.answers[0];
-      if (made === undefined || made.asked > 0 || first === undefined || !first.lost) return real(url, init);
+      const made = creations.get(JSON.parse(init.body).head);
+      if (made === undefined) return real(url, init);
+      const answer = answerOf(made);
+      made.current = answer;
       made.asked += 1;
-      if (made.step.found !== undefined && made.step.found !== null) {
-        S.state.nextPull = made.step.found;
+      if (!answer.lost) return real(url, init);
+      // the connection fails; the request went first when the case says so (GitHub made the pull requests that the case says it made)
+      if (answer.sent) {
+        const found = numbersOf(made.step);
+        if (found.length > 0) S.state.nextPull = Math.min(...found);
         await real(url, init);
+        for (const number of found.filter((n) => n !== Math.min(...found))) addPull(S.state, JSON.parse(init.body).body.split('\n')[0].replace(/^<!-- record-keeper:revert ([0-9a-f]+) -->$/, '$1'), { number, sha: S.state.refOf(JSON.parse(init.body).head) });
       }
       const error = new TypeError('fetch failed');
-      error.cause = { code: 'ECONNRESET', message: 'read ECONNRESET' };
+      error.cause = { code: 'ECONNRESET', message: answer.cause };
       throw error;
     },
   };
 }
 
 /** One run of the program for a case: the command line of the case, the token of the case, and the checks that every run of the world has to pass. */
-async function runCase(S, w, seams) {
+async function runCase(S, w, c, map, seams) {
   const argv = [w.command, '--repo', REPO, ...(w.dry_run ? ['--dry-run'] : [])];
-  const over = {};
+  const over = { GITHUB_EVENT_NAME: w.event ?? 'schedule' };
+  const options = { fetch: seams.fetch };
   let file = null;
   if (w.command === 'plan') {
-    file = outputFile();
-    over.GITHUB_OUTPUT = file;
+    if (w.output_ok === false) over.GITHUB_OUTPUT = path.join(folder('no-such-folder'), 'missing', 'github-output');
+    else {
+      file = outputFile();
+      over.GITHUB_OUTPUT = file;
+    }
   }
-  if (w.token !== WRITE) over.RECORD_KEEPER_TOKEN = w.token;
-  const got = await go(argv, S.w, S.state, { wrap: S.wrap, over, options: { fetch: seams.fetch } });
+  if (w.token === null) over.RECORD_KEEPER_TOKEN = undefined;
+  else if (w.token !== WRITE) over.RECORD_KEEPER_TOKEN = w.token;
+  if (w.body_limit !== BODY_LIMIT) options.bodyLimit = w.body_limit;
+  if (w.checkout.state === 'dirty') fs.writeFileSync(path.join(S.w.work, 'not-committed.txt'), 'x\n');
+  if (w.checkout.state === 'moved') {
+    git(S.w.work, ['commit', '--allow-empty', '-q', '-m', 'the checkout is somewhere else'], undefined, IDENTITY);
+    map.set(w.checkout.head, git(S.w.work, ['rev-parse', 'HEAD']));
+  }
+  if (w.checkout.state === 'none') options.cwd = folder('no-repository');
+  if (w.has_origin === false) git(S.w.work, ['remote', 'remove', 'origin']);
+  if (w.push_url !== '@remote@') {
+    // the address that `fetch` uses is not the address that the push goes to: only the second is read
+    git(S.w.work, ['remote', 'set-url', 'origin', '/nonexistent/where-fetch-goes.git']);
+    git(S.w.work, ['remote', 'set-url', '--push', 'origin', w.push_url.replaceAll('@remote@', S.w.remote)]);
+  }
+  const got = await go(argv, S.w, S.state, { wrap: S.wrap, over, options });
   assertLines(got);
   if (w.token === WRITE) {
     checkPushes(S);
     checkMade(S);
     assertNoToken(got, S.state);
-  } else {
+  } else if (w.token !== null) {
     // the token of the case is in the header of the push only: no argument, no other variable and no other process has it
     const header = Buffer.from(`x-access-token:${w.token}`).toString('base64');
     for (const call of S.wrap.calls()) {
@@ -348,109 +394,93 @@ async function runCase(S, w, seams) {
   return { got, file };
 }
 
-/** The line of the program where the case says its words: the same, or (where the page has two readings) one of them. */
-function sameLine(c, line, wanted) {
-  if (wanted === null) return assert.ok(line.length > 0);
-  if (c.tags.includes('limit-number') && /not opened: [0-9]+ revert/.test(line)) return assert.match(wanted, /^[0-9a-f]{12}: not opened: [0-9]+ revert pull requests are open \(the limit\)$/);
-  if (c.tags.includes('refused-5xx-words') && / the pull request was refused: /.test(line)) {
-    // the answer: its words, or the request and the status before them
-    return assert.ok(line === wanted || line === wanted.replace(': the pull request was refused: ', ': the pull request was refused: POST /repos/o/r/pulls answered 503: '), `${line}\n${wanted}`);
-  }
-  if (/: the push was refused: remote: /.test(line)) {
-    // the words of the remote are compared, and the cut: git's own words follow them, and they hold paths of this machine
-    const stem = wanted.replace(/ ! \[remote rejected\].*$/, '');
-    assert.ok(line.startsWith(stem) || stem.startsWith(line), `${line}\n${stem}`);
-    assert.ok(line.length <= `${line.slice(0, 12)}: the push was refused: `.length + 200);
-    return undefined;
-  }
-  return assert.equal(line, wanted, c.note);
-}
-
 describe('the runs of the cases, against a real history, a fake GitHub and a bare remote', () => {
   for (const c of runs.filter((x) => x.replay)) {
     test(c.id, async () => {
       const w = c.world;
-      const S = await session({ commits: historyOf(w.entries), settings: settingsOf(w) });
-      assert.equal(S.O.length, w.entries.length, 'the history offers the commits of the case');
+      const S = await session(w.fixture === undefined ? { commits: historyOf(w), settings: settingsOf(w) } : fromCase(w.fixture));
+      assert.equal(S.E.length, w.entries.length, 'the history has the entries of the case');
       const map = idsOf(S, w);
       // the entries of the case are the entries that the plan of the kit makes for the history, whatever its tree ids
-      const shape = (entry) => ({ commit: entry.commit, status: entry.status, violations: entry.violations, restore: entry.restore, leftAlone: entry.leftAlone, problems: entry.built.problems, acts: entry.built.acts });
-      assert.deepEqual(S.O.map(shape), translate(w.entries.map(shape), map), 'the plan of the history');
+      const shape = (entry) => (entry.status === 'offered'
+        ? { commit: entry.commit, status: entry.status, violations: entry.violations, restore: entry.restore, leftAlone: entry.leftAlone, problems: entry.built.problems, acts: entry.built.acts }
+        : { commit: entry.commit, status: entry.status, ...(entry.reason === undefined ? {} : { reason: entry.reason.text }) });
+      assert.deepEqual(S.E.map(shape), translate(w.entries.map(shape), map), 'the plan of the history');
       furnish(S, w, map);
       const seams = stage(S, w, c);
-      const { got, file } = await runCase(S, w, seams);
+      const { got, file } = await runCase(S, w, c, map, seams);
       if (file !== null) assert.equal(fs.readFileSync(file, 'utf8'), `${c.expect.output}\n`, 'the word for the workflow');
-      assert.equal(got.stderr, '');
-      // the lines: where the page does not word a line, the program words it and the line is only checked for its place
+      else if (w.command === 'plan') assert.equal(c.expect.output, null);
+      assert.equal(got.stderr, translate(c.expect.stderr, map), 'the error output');
+      assert.equal(got.code, c.expect.exit);
+      // the lines, word for word
       const lines = got.stdout.split('\n');
       assert.equal(lines.pop(), '');
-      const expected = translate(c.expect.lines, map);
+      const wanted = translate(c.expect.lines, map);
+      // The one line that is not compared whole: the words of git after the words of the remote hold the address of the bare repository of this machine. What the page says of it
+      // (the first 200 characters of the answer, on one line, printable) is asserted, and the words of the remote are compared.
+      lines.forEach((line, index) => {
+        if (!/: the push was refused: remote: /.test(line)) return;
+        const stem = wanted[index].replace(/ ! \[remote rejected\].*$/, '').replace(/ To .*$/, '');
+        assert.ok(line.startsWith(stem) || stem.startsWith(line), `${line}\n${stem}`);
+        const said = line.slice(line.indexOf(': the push was refused: ') + ': the push was refused: '.length);
+        assert.ok(said.length <= 200 && said === said.replace(/\s+/g, ' ').trim() && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e]/.test(said), `the answer is cut, on one line and printable: ${said}`);
+        lines[index] = wanted[index];
+      });
+      assert.deepEqual(lines, wanted, c.note);
+      // the writes: the arguments and the environment of each push, and each request that creates a pull request that reached GitHub
       const pushes = S.pushes();
-      const posts = postsOf(S.state).map((request) => request.body);
-      if (c.tags.includes('row-4-at-the-limit')) {
-        // the page: `the first row that applies` and `it counts against the cap` for row 4; the program: the cap keeps the pull request back. The run is one of the two, whole.
-        const actual = { lines, exit: got.code, pushes: pushes.map((call) => call.args.slice(GIT_CONFIG_ARGS.length)), posts };
-        const readings = [c.expect, c.alt].map((x) => translate({ lines: x.lines, exit: x.exit, pushes: x.writes.filter((item) => item.push !== undefined).map((item) => item.push), posts: x.writes.filter((item) => item.post !== undefined).map((item) => item.post) }, map));
-        const same = (want) => want.lines.length === actual.lines.length && want.lines.every((line, index) => line === null || line === actual.lines[index])
-          && JSON.stringify([want.exit, want.pushes, want.posts]) === JSON.stringify([actual.exit, actual.pushes, actual.posts]);
-        assert.ok(readings.some(same), `neither reading: ${lines.join('\n')}`);
-        return;
-      }
-      assert.equal(got.code, c.expect.exit, got.stderr);
-      assert.equal(lines.length, expected.length, `${lines.length} lines\n${lines.join('\n')}`);
-      lines.forEach((line, index) => sameLine(c, line, expected[index]));
-      // the writes, in the words of the page: the arguments and the environment of each push, and each request that creates a pull request
       const wantedPushes = translate(c.expect.writes.filter((item) => item.push !== undefined), map);
       assert.equal(pushes.length, wantedPushes.length, `${pushes.length} pushes`);
       pushes.forEach((call, index) => {
+        assert.deepEqual(call.args, wantedPushes[index].push, `push ${index + 1}`);
         assert.deepEqual(call.args.slice(0, GIT_CONFIG_ARGS.length), GIT_CONFIG_ARGS, 'the configuration of git is pinned');
-        assert.deepEqual(call.args.slice(GIT_CONFIG_ARGS.length), wantedPushes[index].push, `push ${index + 1}`);
         const env = Object.fromEntries(Object.entries(call.env).filter(([key]) => ['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0', 'GIT_TERMINAL_PROMPT'].includes(key)));
-        const header = JSON.parse(JSON.stringify(wantedPushes[index].env).replace('@address@', S.address ?? S.w.remote));
-        assert.deepEqual(env, header);
+        assert.deepEqual(env, JSON.parse(JSON.stringify(wantedPushes[index].env).replaceAll('@remote@', S.w.remote)));
         assert.equal(Buffer.from(env.GIT_CONFIG_VALUE_0.replace(/^Authorization: basic /, ''), 'base64').toString(), `x-access-token:${w.token}`);
       });
-      assert.deepEqual(posts, translate(c.expect.writes.filter((item) => item.post !== undefined).map((item) => item.post), map), 'the requests that make a pull request');
+      const posts = postsOf(S.state).map((request) => request.body);
+      assert.deepEqual(posts, translate(c.expect.writes.filter((item) => item.post !== undefined && item.sent !== false).map((item) => item.post), map), 'the requests that make a pull request');
       assert.equal(got.slept.length, c.expect.writes.filter((item) => item.wait !== undefined).length, 'the waits');
       assert.ok(got.slept.every((ms) => ms === 5000));
-      const firstPost = S.state.requests.findIndex((request) => request.method === 'POST');
-      const looked = S.state.requests.filter((request, index) => index > firstPost && firstPost >= 0 && request.method === 'GET' && request.path === `/repos/${REPO}/pulls` && request.query.get('state') === 'all');
-      assert.equal(looked.length, c.expect.writes.filter((item) => item.look !== undefined).length, 'the looks for a pull request after a 5xx');
+      // the looks for the pull requests of a branch: one for each commit that is looked at, and one more for each look after a 5xx
+      const looked = S.state.requests.filter((request) => request.method === 'GET' && request.path === `/repos/${REPO}/pulls` && request.query.get('state') === 'all');
+      assert.equal(looked.length, c.expect.row_commits.length + c.expect.writes.filter((item) => item.look !== undefined).length, 'the looks for a pull request');
       // nothing else is written
       assert.equal(writesOf(S.state).length, posts.length);
     });
   }
 
-  test('the cases show a run of each kind: a dry run, plan, the report, the first run, a stop of each kind and the answers to the creation', () => {
+  test('the cases show a run of each kind: a dry run, plan, the report, the first run, a stop of each kind, the answers to the creation and every reason that a run cannot run', () => {
     const has = (pick) => assert.ok(runs.some((c) => c.replay && pick(c)));
     has((c) => c.world.dry_run);
     has((c) => c.world.command === 'plan');
     has((c) => c.world.setting === 'report');
-    has((c) => c.expect.exit === 1 && c.expect.lines.some((line) => line !== null && line.startsWith('the run stopped at the first commit')));
-    has((c) => c.expect.exit === 1 && c.expect.lines.some((line) => line !== null && line.startsWith('the run stopped at the first write')));
-    has((c) => c.expect.lines.some((line) => line !== null && line.startsWith('the default branch moved')));
+    has((c) => c.expect.exit === 1 && c.expect.lines.some((line) => line.startsWith('the run stopped at the first commit')));
+    has((c) => c.expect.exit === 1 && c.expect.lines.some((line) => line.startsWith('the run stopped at the first write')));
+    has((c) => c.expect.lines.some((line) => line.startsWith('the default branch moved')));
     has((c) => c.expect.writes.some((item) => item.wait !== undefined) && c.expect.exit === 0);
     has((c) => c.world.script.some((step) => step.create?.answers.some((answer) => answer.status >= 400 && answer.status < 500)));
+    has((c) => c.world.script.some((step) => step.create?.answers.some((answer) => answer.status >= 500)));
+    has((c) => c.world.script.some((step) => step.create?.answers.some((answer) => answer.lost)));
     has((c) => c.world.script.some((step) => step.second !== undefined && step.second !== null));
     has((c) => c.world.script.some((step) => step.push !== undefined && step.push !== 'ok' && step.push.after !== null));
     has((c) => c.world.token !== WRITE);
+    for (const reason of ['the checkout has changes that are not committed', 'the checkout is not the tip of the default branch: ', 'the working directory is not a repository that git can read', 'the checkout has no remote named origin',
+      'the remote origin has no address that the push can use', 'GITHUB_OUTPUT cannot be written']) has((c) => c.expect.stderr.includes(reason));
     const reasons = new Set(runs.flatMap((c) => c.world.script.flatMap((step) => (step.readback ?? []).map((r) => (Array.isArray(r) ? 4 : r)))));
-    assert.deepEqual([...reasons].sort(), [0, 1, 2, 3, 4], 'every reason of the read-back');
+    assert.deepEqual([...reasons].map(String).sort(), ['0', '1', '2', '3', '4', 'field', 'unreadable'], 'every reason of the read-back, and a commit that cannot be read');
+    has((c) => c.expect.lines.some((line) => /: refused to push: the check gives no approvals line for the commit$/.test(line)));
+    has((c) => c.expect.lines.some((line) => /: refused to push: the body of the pull request would be longer than [0-9]+ characters$/.test(line)));
   });
 });
 
 describe('the cases', () => {
   test('the ids of the cases are unique, and every tag is one that this file knows', () => {
-    const ids = [...names, ...args, ...reverts, ...reads, ...bodies, ...runs].map((c) => c.id);
+    const ids = [...names, ...args, ...starts, ...reverts, ...reads, ...bodies, ...runs].map((c) => c.id);
     assert.equal(new Set(ids).size, ids.length);
     for (const c of [...bodies, ...runs]) for (const tag of c.tags) assert.ok(TAGS.has(tag), `${c.id}: ${tag}`);
-  });
-
-  test('the two tags that stand for a reading of the page show what the program does there', () => {
-    // `and-more`: the program writes a bullet before `and N more`; `limit-number`: the program prints the cap in the line of the limit
-    for (const c of bodies.filter((x) => x.tags.includes('and-more'))) {
-      assert.match(renderBody({ entry: structuredClone(c.entry), author: 'alice', approvals: null, limit: c.limit ?? BODY_LIMIT }), /\n- and [1-9][0-9]* more\n/);
-    }
+    for (const c of runs) assert.ok(!('alt' in c), `${c.id} has a second reading`);
   });
 
   test('no case, fixture or file of this part names a deployment', () => {
