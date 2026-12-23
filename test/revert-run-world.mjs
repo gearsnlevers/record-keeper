@@ -254,6 +254,10 @@ export async function github(w, { pageSize = 100, account = { id: 1001, login: '
     if (method === 'GET' && /^\/repos\/o\/r\/commits\/[0-9a-f]+\/check-runs$/.test(where)) return { body: { total_count: 0, check_runs: [] } };
     return undefined;
   };
+  // A run that has much to build with git (the 51 commits of one case) blocks this process for seconds between two requests. The server of Node closes a connection that has been idle
+  // for five seconds, and when this process wakes up it does so before it reads the next request that the client has already written on that connection: the client gets a reset, and
+  // the program does what the page says for a read, and asks again after a wait. The reset is no business of the test, so the server never closes an idle connection by itself.
+  server.keepAliveTimeout = 0;
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   servers.push(server);
   state.url = `http://127.0.0.1:${server.address().port}`;
