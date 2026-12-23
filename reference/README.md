@@ -28,6 +28,7 @@ This folder is how the kit is checked against something other than itself. It is
 | [the files that agents read](../docs/agent-files.md) (the block of AGENTS.md: where it is, what the file becomes when a block is put into it, whether what agents read changed) | `agent_ref.py` | `build_agent_cases.py` | `test/fixtures/agent` | `fuzz/agent_fuzz.py`, `agent_compare.mjs`, `agent_batch.sh`, `agent_summary.py`, `agent_coverage.mjs` |
 | [adopting records that already exist](../docs/install.md#adopting-with-records-that-already-exist) (`seal --adopt`: which records get a seal line, where it goes, what is listed and left as it is) | `adopt_ref.py` (on `g1.py` and `validate_ref.py`) | `build_adopt_cases.py` | `test/fixtures/adopt` | none yet |
 | [the re-run of the check when an owner reviews](../docs/rerun.md) (the core: whether an owner has a review that counts, which run of the check is run again) | `rerun_ref.py` | `build_rerun_cases.py` | `test/fixtures/rerun` | |
+| [the revert writer](../docs/revert.md#the-part-that-opens-the-pull-request-slice-4) (`revert.mjs`: which row of the table each commit gets, the lines, the body, the read-back, what counts as a revert pull request, the push and the pull request) | `revert_write_ref.py` (the decisions as functions, and a model of the writes that a script of events drives) | `build_revert_write_cases.py` | `test/fixtures/revert-write` | `fuzz/revert_write_fuzz.py`, `revert_write_ref_run.py`, `revert_write_compare.mjs`, `revert_write_batch.sh`; `fuzz/mutate_revert_write.py` |
 
 ## The rules for changing any of it
 
