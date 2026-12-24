@@ -171,13 +171,13 @@ An **entry** is made for every commit that has a violation of the kind `commit` 
 
 | `code` | `text` | Other fields |
 | ------ | ------ | ------------ |
-| `refused` | `the check refuses it: <the first problem as the check words it>`, and ` (and N more)` when it has N more; the first is the first problem of the settings, or else the first that `check-pr` prints | `problems`: `file`, `rule`, `detail` of each |
+| `refused` | `the check refuses it: <the first problem as the check words it>`, and ` (and N more)` when it has N more; the first is the first problem of the settings, or else the first that `check-pr` prints. The problem is `[<rule>] <the words of the rule>` and, when it has a detail, ` (<the detail in a code span>)` | `problems`: `file`, `rule`, `detail` of each |
 | `later-change` | `later commits changed <the paths>` | `paths` |
 | `needs-the-bar` | `it would change the owners or the protocol, which needs every owner and seven days (the amendment bar)` | `acts` |
 | `no-path` | `the violation names no path of the commit` | |
 | `cannot-be-built` | `git cannot build it in this repository` | |
 
-Paths in a `text` are written in code spans, with a backtick written `\u{60}`, an `@` written `\u{40}` and the characters that `printable` writes (the kit's own rule for text that GitHub shows), at most ten and then `and N more`. The paths in the fields are the real ones. The limit of open pull requests is not a reason of the plan: the writer says it in a line of its own ([what it prints](#what-it-prints)).
+Paths in a `text` are written in code spans, with a backtick written `\u{60}`, an `@` written `\u{40}` and the characters that `printable` writes (the kit's own rule for text that GitHub shows), at most ten and then `and N more`. **The detail of the problem of a `refused` is one code span written the same way, always, with no condition** (it was a code span only when it held a closing keyword): ``the check refuses it: [S-03] has a line that is not in the subset of YAML that the kit reads (`not yaml #12 see [x](http://example.com)`)``. The rule code and the words of the rule are the kit's own text and are not code. A rule of the format has no detail, so there are no parentheses. The paths and the details in the fields are the real ones. The limit of open pull requests is not a reason of the plan: the writer says it in a line of its own ([what it prints](#what-it-prints)).
 
 **Offered** (a merge commit whose pull request added a good file and edited a sealed record; the plan restores the record and leaves the file alone):
 
@@ -209,7 +209,7 @@ Paths in a `text` are written in code spans, with a backtick written `\u{60}`, a
   "restore": ["docs/decisions/0003-use-the-records-folder.md"],
   "leftAlone": [],
   "built": {"tree":"2386682fc262c50909f5663cdca89f2a730fea97","problems":1,"acts":[]},
-  "reason": {"code":"refused","text":"the check refuses it: [P-02] is sealed and its text has changed (line 6)","problems":[{"file":"0003-use-the-records-folder.md","rule":"P-02","detail":"line 6"}]}
+  "reason": {"code":"refused","text":"the check refuses it: [P-02] is sealed and its text has changed (`line 6`)","problems":[{"file":"0003-use-the-records-folder.md","rule":"P-02","detail":"line 6"}]}
 }
 ```
 
@@ -297,7 +297,7 @@ The sentence that starts `It leaves` is there when the commit changed other path
 <!-- record-keeper:incident 0003:P-02 -->
 The audit of the default branch found this. It is updated on every run and closed when the violation no longer stands. A violation found at a commit is undone when the paths it concerns are, at the tip, as they were before that commit: a pull request that reverts the commit does that where the check accepts the revert. A note that names the commit, in the Known deviations of the record, excuses it while the record is in the tip. A seal or an erratum that comes later does not resolve it, and a revert that removes a record is a violation of its own (P-01: a record is never removed).
 
-- f3fcec0c235274d4b55b28a8d84b08e8ceffbc39: docs/decisions/0003-use-the-records-folder.md: [P-02] is sealed and its text has changed (line 17)
+- f3fcec0c235274d4b55b28a8d84b08e8ceffbc39: `docs/decisions/0003-use-the-records-folder.md`: [P-02] is sealed and its text has changed (`line 17`)
 
 - f3fcec0c235274d4b55b28a8d84b08e8ceffbc39: A revert pull request can be made: it puts `docs/decisions/0003-use-the-records-folder.md` back as it was at f9776b130cb8, the first parent of the commit. It leaves `good.txt` alone. The check accepts it, and it carries the act accept `docs/decisions/0003-use-the-records-folder.md`, which the owners must approve. If the change was meant, do not make the revert: add a note that names the commit to the Known deviations of the record. By hand: https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand
 ```
@@ -309,7 +309,7 @@ No revert pull request can be made: <reason.text>
 ```
 
 ```
-- 37cd48a47b49ef05a3d1edc7f1690c00454715d9: No revert pull request can be made: the check refuses it: [P-02] is sealed and its text has changed (line 6)
+- 37cd48a47b49ef05a3d1edc7f1690c00454715d9: No revert pull request can be made: the check refuses it: [P-02] is sealed and its text has changed (`line 6`)
 - a8c9325286062fe6b6c14c37921bf7b81be154a6: No revert pull request can be made: later commits changed `.github/workflows/records-audit.yml`
 - 64614f143e19ca966f0aae22631943b49b31503c: No revert pull request can be made: it would change the owners or the protocol, which needs every owner and seven days (the amendment bar)
 - 0e092c9be209de34bf74648a27a165cecdae7ac9: No revert pull request can be made: git cannot build it in this repository
@@ -328,7 +328,14 @@ The words of a commit that cannot be built are `No revert pull request can be ma
 
 With 25 commits or fewer there is no such line and the body is what is described above, byte for byte (25 commits: no line; 26: `1 older commit`; 27: `2 older commits`). The commits that have no line are the oldest, which are the ones that a person is least likely to revert one by one; the command lists them all. `audit-plan` builds only the commits that get a line (the others are counted: every commit that has a violation that stands is `offered` or `not-possible`, so the number needs no build), which bounds its time; `revert-plan` builds them all.
 
-**Untrusted text.** A path and the detail of a problem can be anything a person committed. They are written as above, so that an `@` in a file name mentions nobody (tried: the existing violation line of an issue for a file named `@someone-please-look.txt` shows the name as it is; the lines of the revert plan do not; how GitHub renders either is not tried here). A commit message is not read. A closing keyword is never written: an issue that a merge could close would close an incident that the audit still reports. A detail that has a closing keyword in it (close, fix or resolve, in any form and any case) is written in a code span, as a path is, where it closes nothing.
+**Untrusted text.** A path and the detail of a problem can be anything a person committed. They are written as above, in code spans with the escapes of the revert writer (`printable` first, then a backtick written `\u{60}` and an `@` written `\u{40}`), so that an `@` in a file name mentions nobody. **The detail of a refusal is always a code span,** with no condition: a detail with a closing keyword was the only one that was, and a detail with `#12` or a link was live in the other case. The violation line of the same issue writes its place and its detail the same way ([the text of a repository in a violation line](audit-effects.md#what-the-plan-says-about-each-key)), so a detail that both lines hold is the same text in both. A line of the settings that is not YAML, and has a reference and a link in it, in the line of a revert, as the earlier text wrote it (first) and as it is written now (second):
+
+```
+- 984bd011cc7a...: No revert pull request can be made: the check refuses it: [S-03] has a line that is not in the subset of YAML that the kit reads (not yaml #12 see [x](http://example.com))
+- 984bd011cc7a...: No revert pull request can be made: the check refuses it: [S-03] has a line that is not in the subset of YAML that the kit reads (`not yaml #12 see [x](http://example.com)`)
+```
+
+What was seen: the same escapes in a code span in the body of a pull request that the writer opened were rendered as plain code, with no mention and no cross-reference ([what only a sandbox can show](#what-only-a-sandbox-can-show-slice-5), row 7). **Not looked at on GitHub after the change:** the incident issue itself, its violation line and its line of a revert. The escapes cannot be undone: a backslash is not escaped, so a text that already holds the characters `\u{40}`, typed by a person, is written as it is. A commit message is not read. A closing keyword is never written outside a code span: an issue that a merge could close would close an incident that the audit still reports.
 
 **Slice 4 adds no line to the incident issue.** A line for a commit that has a revert pull request open (`A revert pull request is open: #<number>. ...`, the words that the first draft proposed) needs the numbers of the open pull requests as an input of `audit-plan`, which has none; the run of the writer prints the numbers instead ([question (h)](#choices-in-this-draft)).
 
@@ -385,7 +392,7 @@ The first thirteen rows come from the study that came before this page, with the
 | 12 | GitHub answers 5xx when the pull request is made | The creation of the pull request does what the updater does: after a 5xx or a lost connection it waits five seconds, looks for the pull request by branch and marker in every state, and asks once more only if there is none. A 4xx is not repeated. | not tried (GitHub's answers) |
 | 13 | A violation changed the owners or the settings | The revert is judged by the owners that the base lists, and a change of the owners needs the bar: `needs-the-bar`, no line to a pull request, an administrator repairs it ([approvals](approvals.md#what-this-does-not-do)). | tried |
 | 14 | A file name that is a pattern (`a[1].txt`) | The plan and the build work on object ids and exact paths; the hand recipe sets `--literal-pathspecs`. Without it a second file was restored. | tried |
-| 15 | A file name with `@` or a backtick | Written in a code span with both escaped. The violation line of v1.4.0 for the same file shows the name as it is. | tried (the text); inference (GitHub's rendering) |
+| 15 | A file name with `@` or a backtick | Written in a code span with both escaped. The violation line of the incident issue for the same file is written the same way now; the earlier text showed the name as it is. | tried (the text); seen on GitHub for the body of a pull request ([row 7](#what-only-a-sandbox-can-show-slice-5)); the incident issue not looked at after the change |
 | 16 | A partial undo: the content comes back and the mode does not | Not undone, and `later-change`: the state is mode and object. | tried |
 | 17 | A revert that the check would refuse is made by hand | The revert has a violation of its own (P-02; P-01 with V-32; P-01 with V-30 and V-32; P-03 with V-33; P-11; P-08). The plan said so beforehand, and for a deleted record it then offers a revert of the revert. | tried |
 | 18 | The audit moves an A-03 to `undone` and `announce-plan` still reads `violations` and `excused` | `announce-plan` stops with a `TypeError` for an act that came with no pull request, and announces an approval that was never given for one that came with too few. Slice 2 reads `undone` there too. | tried (the `TypeError`); inference (the rest) |
@@ -728,7 +735,7 @@ A person has three ways out for such a pull request: bring its branch up to date
   4. the verdict of the check, with its acts (`the act` and one act, `the acts` and several, each as its kind and its path in a code span, joined with `, `, at most ten, and then ` and <N> more`), and **the approvals line**: the line `approvals: N of M (...)` that `check-pr` prints for the built commit, with no reviews and with the author set to the id of the account of the token (tried, [below](#what-was-tried-for-slice-4)). When the built commit carries no act the check prints no such line, and the body says that the pull request needs no approval;
   5. the exits: when at least one violation stands and every violation that stands has a record file, `If the change was meant, do not merge this pull request: add a note that names the commit to the Known deviations of the record, and close it.`, else `If you do not want this revert, close this pull request.`; then `No other pull request is opened for this commit.`;
   6. `Made by the Record Keeper revert workflow. It never merges, approves or pushes to the default branch.` It is the last line: the body has no line feed at its end.
-- **No closing keyword, no `Refs`, no number.** The body names no issue and no pull request: the program does not read the incident issues (the audit closes an incident when the violation is undone), so it has no number to name, and a keyword that closes an issue would close an incident that the audit may still report. A detail that holds a closing keyword is in a code span, as in the incident line.
+- **No closing keyword, no `Refs`, no number.** The body names no issue and no pull request: the program does not read the incident issues (the audit closes an incident when the violation is undone), so it has no number to name, and a keyword that closes an issue would close an incident that the audit may still report. Every detail is in a code span, as in the incident line.
 - **The size.** A body is at most 60,000 characters, and is never cut inside a code span. When it is longer, violation lines are dropped from the end, one at a time, and `- and N more` says how many are not shown, until it fits (with none shown, the line says all of them). When it does not fit with none shown, each list of the paths and the acts that the body names is cut to nine names and ` and <N> more`, then to eight, and so on down to one, until it fits. When not even one name for each fits, there is no body: the commit is refused (`the body of the pull request would be longer than 60000 characters`, step 6.3). (GitHub's limit for a pull request body is not tried; the audit's own page says 65,536 for an issue.)
 
 What the prototype wrote for **a stray file whose name has a backtick, a mention and a number** (no act, so no approvals line):
