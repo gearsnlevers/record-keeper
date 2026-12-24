@@ -6262,7 +6262,7 @@
      }
     ]
    },
-   "note": "The base has a link in front of the settings; replacing it with a real folder is a repair. The folder in front of the pin changed too, so the pin is an act as well, and so are the four workflow files and the five programs under `.github/record-keeper`."
+   "note": "The base has a link in front of the settings; replacing it with a real folder is a repair. The folder in front of the pin changed too, so the pin is an act as well, and so are the workflow files and the programs under `.github/record-keeper`."
   },
   {
    "id": "k09-link-introduced",
