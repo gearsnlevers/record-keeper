@@ -282,10 +282,17 @@ describe('the workflow file of the revert writer', () => {
   test('the kit has no copy of this workflow that it runs itself, and no workflow of its own that runs the program', () => {
     assert.ok(!fs.existsSync(path.join(root, INSTALLED)), 'the kit does not open revert pull requests on its own history');
     assert.ok(!fs.existsSync(path.join(root, '.github/workflows/records-revert.yaml')));
+    // A workflow RUNS the program when a command starts node with it, or is named as the workflow is. The filter on the paths of the setup check names the program
+    // (`- 'revert.mjs'`) so that a change to it starts that check, and runs nothing.
+    const RUNS = /\bnode\b[^\n]*\brevert\.mjs|name: Records revert/;
+    assert.match('        run: node .github/record-keeper/revert.mjs --repo "$GITHUB_REPOSITORY"', RUNS);
+    assert.match('        run: node revert.mjs', RUNS);
+    assert.match('name: Records revert', RUNS);
+    assert.doesNotMatch("      - 'revert.mjs'", RUNS);
     for (const name of fs.readdirSync(path.join(root, '.github/workflows'))) {
       const text = fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8');
       assert.doesNotMatch(name, /revert/i, name);
-      assert.doesNotMatch(text, /revert\.mjs|name: Records revert/, name);
+      assert.doesNotMatch(text, RUNS, name);
     }
     assert.ok(fs.existsSync(path.join(root, 'revert.mjs')), 'the program is in the kit: it is tested and shipped');
   });

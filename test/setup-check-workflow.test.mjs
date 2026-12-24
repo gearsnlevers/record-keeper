@@ -18,7 +18,7 @@ const FILTERS = ['branches', 'branches-ignore', 'paths-ignore', 'tags', 'tags-ig
 const FROM_THE_EVENT = ['pull_request_target', 'head.sha', 'head.ref', 'head_ref', 'refs/pull', 'merge_commit', 'github.sha', 'github.actor', 'github.event', 'github.head', 'github.base', 'inputs.', 'github.repository'];
 const PATHS = [
   "- '.github/record-keeper.yml'", "- '.github/record-keeper/**'", "- '.github/workflows/records-*.yml'", "- '.github/CODEOWNERS'", "- 'CODEOWNERS'", "- 'docs/CODEOWNERS'", "- 'install.json'",
-  "- 'record-keeper.mjs'", "- 'check-pull-request.mjs'", "- 'run-audit.mjs'", "- 'setup-check.mjs'", "- 'updater.mjs'",
+  "- 'record-keeper.mjs'", "- 'check-pull-request.mjs'", "- 'run-audit.mjs'", "- 'setup-check.mjs'", "- 'updater.mjs'", "- 'rerun.mjs'", "- 'revert.mjs'",
 ];
 const EXPRESSIONS = new Set([
   '  group: records-setup-check-${{ github.ref }}',
@@ -32,6 +32,15 @@ const VARIANTS = [
 ];
 
 const indentOf = (line) => line.length - line.trimStart().length;
+/** The patterns of the filter on the paths of the pull request, in the order of the file. */
+const filterOf = (text) => {
+  const lines = text.split('\n');
+  const at = lines.findIndex((line) => line === '    paths:');
+  assert.ok(at >= 0, 'a filter on the paths');
+  const found = [];
+  for (let i = at + 1; i < lines.length && /^ {6}- '.*'$/.test(lines[i]); i++) found.push(lines[i].slice("      - '".length, -1));
+  return found;
+};
 /** The lines that are not comments or blank, without the comment at the end of a line. */
 const codeOf = (text) => text.split('\n').filter((line) => line.trim() !== '' && !line.trimStart().startsWith('#')).map((line) => line.replace(/\s+#.*$/, ''));
 
@@ -144,6 +153,14 @@ for (const variant of VARIANTS) {
       assert.ok(!['17 3', '41 5'].includes(`${minute} ${hour}`), 'not the minute of the audit or of the updater');
     });
 
+    test('lists, for the programs of the kit at its root, every program that install.json installs in .github/record-keeper/, in the order of install.json', () => {
+      const install = JSON.parse(fs.readFileSync(path.join(root, 'install.json'), 'utf8'));
+      const installed = install.files.filter((entry) => entry.kind === 'managed' && /^\.github\/record-keeper\/[^/]+\.mjs$/.test(entry.path)).map((entry) => entry.source);
+      assert.ok(installed.length > 0);
+      assert.deepEqual(filterOf(workflow).filter((entry) => /^[^/*]+\.mjs$/.test(entry)), installed);
+      for (const name of installed) assert.ok(page.includes(`\`${name}\``), name);
+    });
+
     test('has the permission that the page names and no other, and the page says that nothing else was asked for', () => {
       assert.match(workflow, /^permissions:\n {2}contents: read\n/m);
       assert.equal((workflow.match(/permissions:/g) ?? []).length, 1);
@@ -198,6 +215,9 @@ for (const variant of VARIANTS) {
       ['an input of the manual run', damage('  workflow_dispatch:\n', '  workflow_dispatch:\n    inputs:\n      x:\n        type: string\n'), /inputs of the manual run/],
       ['a path less', damage("      - 'CODEOWNERS'\n", ''), /paths of the pull request/],
       ['a path more', damage("      - 'CODEOWNERS'\n", "      - 'CODEOWNERS'\n      - 'README.md'\n"), /paths of the pull request/],
+      ['a program less', damage("      - 'revert.mjs'\n", ''), /paths of the pull request/],
+      ['the program of the re-run less', damage("      - 'rerun.mjs'\n", ''), /paths of the pull request/],
+      ['two programs in another order', damage("      - 'rerun.mjs'\n      - 'revert.mjs'\n", "      - 'revert.mjs'\n      - 'rerun.mjs'\n"), /paths of the pull request/],
       ['no filter on the paths', damage(/ {4}paths:\n(?: {6}- [^\n]*\n)+/.exec(workflow)[0], ''), /paths of the pull request|pull request: /],
       ['a filter of the branches of the pull request', damage('    paths:\n', '    branches: [main]\n    paths:\n'), /filter: branches|pull request: /],
       ['a filter of the types of the pull request', damage('    paths:\n', '    types: [opened]\n    paths:\n'), /filter: types|pull request: /],
@@ -275,3 +295,11 @@ for (const variant of VARIANTS) {
     });
   });
 }
+
+describe('the two files of the workflow', () => {
+  test('hold the same filter on the paths, which is the list that the page names', () => {
+    const [kit, installed] = VARIANTS.map((variant) => filterOf(fs.readFileSync(path.join(root, variant.path), 'utf8')));
+    assert.deepEqual(kit, installed);
+    assert.deepEqual(kit.map((entry) => `- '${entry}'`), PATHS);
+  });
+});
