@@ -21,7 +21,7 @@ The updater replaces **itself** too: it is one of the managed files, and the pro
 
 | Kind | The updater | Where it may be | What a release installs there today |
 | ---- | ----------- | --------------- | ----------------------------------- |
-| `managed` | adds it, **replaces it when it differs,** and removes it when the release no longer lists it | `.github/record-keeper/<name>.mjs`, `.github/workflows/records-<name>.yml`, or exactly `.claude/skills/record-a-decision/SKILL.md` | the five programs, the four workflows and the skill |
+| `managed` | adds it, **replaces it when it differs,** and removes it when the release no longer lists it | `.github/record-keeper/<name>.mjs`, `.github/workflows/records-<name>.yml`, or exactly `.claude/skills/record-a-decision/SKILL.md` | the programs, the workflows and the skill |
 | `block` | writes **the text between two marker lines of the file, and nothing else in it**: creates the file when there is none, adds the block at the end when the file has no markers, replaces what is between the markers when it differs; a file whose markers are broken is left as it is and reported | exactly `AGENTS.md` | the block for agents ([the files that agents read](agent-files.md)) |
 | `template` | installs it **when it is missing** at the first adoption, and in the update that brings it; **never overwrites it** | exactly `.github/record-keeper/settings.yml`, `docs/decisions/README.md`, `docs/decisions/template.md` and `CLAUDE.md` | the settings with every key commented out, the records README with an empty index, the template of a record, and the one line `@AGENTS.md` |
 
