@@ -324,7 +324,7 @@ case('k04-repair-incomplete', 'A change to the settings that leaves a problem.',
 case('k05-repair-by-deleting', 'The broken file is deleted: the defaults apply.', base='broken-settings', changes=[drop(SET)], acts=[a('settings', SET)])
 case('k06-settings-broken-by-the-change', 'A change that breaks the settings reports the problem it leaves.', changes=[put(SET, 'folder: "docs/../x"\n')], settings=[(1, 'S-07', 'docs/../x')], acts=[a('settings', SET)])
 case('k07-settings-added-clean', 'A clean settings file is added: an act.', changes=[put(SET, 'extra-keys: [repos]\n')], acts=[a('settings', SET)])
-case('k08-link-repaired', 'The base has a link in front of the settings; replacing it with a real folder is a repair. The folder in front of the pin changed too, so the pin is an act as well, and so are the four workflow files and the five programs under `.github/record-keeper`.', base='linked-github', changes=[drop('.github'), put(SET, 'folder: docs/decisions\n')],
+case('k08-link-repaired', 'The base has a link in front of the settings; replacing it with a real folder is a repair. The folder in front of the pin changed too, so the pin is an act as well, and so are the workflow files and the programs under `.github/record-keeper`.', base='linked-github', changes=[drop('.github'), put(SET, 'folder: docs/decisions\n')],
      acts=[a('settings', SET), a('pin', '.github/record-keeper.yml'), *ALL_WORKFLOWS, *INSTALLED_CODE])
 case('k09-link-introduced', 'A change that puts a link in front of the settings file: the settings of the head cannot be read.', changes=[{'symlink': '.github/record-keeper', 'target': 'elsewhere'}],
      settings=[(None, 'S-01', '.github/record-keeper')], acts=[a('settings', SET), *INSTALLED_CODE])
