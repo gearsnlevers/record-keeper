@@ -192,6 +192,20 @@ describe('audit-plan, the lines of an incident issue', () => {
 /** The text of a plan that GitHub shows, with its code spans taken out. */
 const outsideSpans = (text) => text.replace(/`[^`\n]*`/g, 'SPAN');
 
+/** What GitHub makes live in a text that is not in a code span: a mention, a reference by number, a link or an image, a tag; and a backtick, which starts a span. */
+const LIVE = [['an @', /@/], ['a backtick', /`/], ['a reference by number (#<digits>)', /#[0-9]/], ['a link or an image (](...)', /\]\(/], ['a tag (<)', /</]];
+const liveIn = (text) => LIVE.filter(([, pattern]) => pattern.test(text)).map(([what]) => what);
+
+/**
+ * A text of a repository as the words write it, written again here from the page (docs/revert.md, "The revert plan"): ONE code span, in which the characters that `printable`
+ * writes as \u{hex} (tab, line feed, carriage return, the controls, the bidirectional controls, the line and paragraph separators, the byte order mark and the last two code points
+ * of the plane) are written so, a backtick as \u{60} and an @ as \u{40}. A backslash is not written in another way.
+ */
+function spanOf(text) {
+  const unsafe = (c) => c <= 0x1f || (c >= 0x7f && c <= 0x9f) || c === 0x61c || c === 0xfeff || c === 0x2028 || c === 0x2029 || c === 0x200e || c === 0x200f || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069) || c === 0xfffe || c === 0xffff;
+  return `\`${Array.from(text, (ch) => (unsafe(ch.codePointAt(0)) ? `\\u{${ch.codePointAt(0).toString(16)}}` : ch === '`' ? '\\u{60}' : ch === '@' ? '\\u{40}' : ch)).join('')}\``;
+}
+
 describe('the words', () => {
   const allBlocks = cases.flatMap((c) => Object.values(blocksOf(c)).map((block) => ({ id: c.id, block })));
   const reasons = cases.flatMap((c) => filled(c).reverts.filter((entry) => entry.reason !== undefined).map((entry) => ({ id: c.id, reason: entry.reason })));
@@ -212,6 +226,56 @@ describe('the words', () => {
     for (const { id, reason } of reasons) {
       const text = outsideSpans(reason.text);
       assert.ok(!text.includes('@') && !text.includes('`'), `${id}: ${reason.text}`);
+    }
+  });
+
+  test('nothing that GitHub would make live is outside a code span: no @, no backtick, no #<digits>, no ](, no <', () => {
+    for (const { id, block } of allBlocks) assert.deepEqual(liveIn(outsideSpans(block)), [], `${id}: ${block}`);
+    for (const { id, reason } of reasons) assert.deepEqual(liveIn(outsideSpans(reason.text)), [], `${id}: ${reason.text}`);
+  });
+
+  test('the detail of the first problem of a refusal is ONE code span, whatever it holds, and the words of the rule are not code', () => {
+    let seen = 0;
+    for (const c of cases) {
+      for (const entry of filled(c).reverts) {
+        if (entry.reason?.code !== 'refused') continue;
+        const [first] = entry.reason.problems;
+        const words = entry.reason.text.replace(/^the check refuses it: /, '').replace(/ \(and [0-9]+ more\)$/, '');
+        const expected = first.rule.startsWith('V-') || first.detail === '' ? '' : ` (${spanOf(first.detail)})`;
+        assert.ok(words.startsWith(`[${first.rule}] `) && words.endsWith(expected), `${c.id}: ${entry.reason.text}`);
+        if (expected !== '') seen++;
+        assert.equal(words.includes('`'), expected !== '', `${c.id}: the only code span is the detail`);
+      }
+    }
+    assert.ok(seen >= 8, `the cases have refusals with a detail (${seen})`);
+  });
+
+  test('a refusal for a line of the settings that has a number, a link, an image, a tag, a mention and a backtick writes the line as one code span, in the reason and in the line of the issue', () => {
+    // each line is at most 40 characters: the settings problem shows no more
+    const lines = ['not yaml #12 see [x](http://example.com)', 'Fixes #1 ![i](u) <b>x</b> @octocat `y`', 'GH-12 owner/repo#3 <img src=x> \\u{60}\\u{40}', 'a\\ `` ` @@ #0 ](', 'x'.repeat(36) + ' #12'];
+    for (const [index, line] of lines.entries()) {
+      const settings = `owners: [alice/1001, bob/1002]\napprovals: 1\n${line}\n`;
+      const c = {
+        id: `hostile-${index}`,
+        commits: [
+          { id: 'c0', parents: [], message: 'c0', changes: [{ write: SETTINGS_PATH, content: settings }] },
+          { id: 'c1', parents: ['c0'], message: 'c1', changes: [{ write: 'docs/decisions/notes.txt', content: 'a\n' }] },
+        ],
+        from: 'c0',
+      };
+      built.set(c.id, build(c));
+      const got = run(argumentsFor('revert-plan', c));
+      assert.equal(got.code, 0, got.stderr);
+      const [entry] = JSON.parse(got.stdout).reverts;
+      assert.equal(entry.reason.code, 'refused', line);
+      const problem = entry.reason.problems.find(({ rule }) => rule === 'S-03');
+      assert.ok(problem !== undefined && problem.detail === [...line].slice(0, 40).join(''), `the detail is the line, as the check has it: ${JSON.stringify(entry.reason.problems)}`);
+      assert.ok(entry.reason.text.endsWith(` (${spanOf(problem.detail)})`) || entry.reason.text.includes(` (${spanOf(problem.detail)}) (and `), entry.reason.text);
+      assert.deepEqual(liveIn(outsideSpans(entry.reason.text)), [], entry.reason.text);
+      const issue = JSON.parse(run(argumentsFor('audit-plan', c)).stdout).issues.map(({ body }) => body).join('');
+      const words = issue.split('\n').filter((l) => l.includes('No revert pull request can be made: '));
+      assert.ok(words.length > 0 && words.every((l) => l.endsWith(`${entry.reason.text}`)), 'the line of the issue has the words of the plan');
+      assert.deepEqual(words.flatMap((l) => liveIn(outsideSpans(l.replace(/^- [0-9a-f]{40}: /, '')))), [], 'nothing live in the line of the issue');
     }
   });
 

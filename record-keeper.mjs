@@ -2176,7 +2176,8 @@ export function planAudit(result, issues, now, lines = new Map()) {
   const line = (violation) => {
     const place = violation.kind === 'history' ? 'the history' : violation.kind === 'state' ? `the tip ${result.head}` : violation.commit;
     const detail = detailOf(violation);
-    return `- ${place}: ${printable(placeOf(violation, result.folder))}: [${violation.rule}] ${ruleText(violation.rule)}${detail ? ` (${printable(detail)})` : ''}\n`;
+    // The place and the detail are text of a repository: each is ONE code span with the escapes of the revert writer, always (docs/audit-effects.md, "The text of a repository in a violation line").
+    return `- ${place}: ${revertSpan(placeOf(violation, result.folder))}: [${violation.rule}] ${ruleText(violation.rule)}${detail ? ` (${revertSpan(detail)})` : ''}\n`;
   };
   const shown = (violation) => ({ commit: violation.commit, kind: violation.kind, file: violation.file, rule: violation.rule, detail: detailOf(violation) });
   const issuesOut = [];
@@ -2228,17 +2229,14 @@ const REVERT_GIT_CONFIG = ['-c', 'commit.gpgsign=false', '-c', 'i18n.commitEncod
 
 /** A text of the repository as the plan writes it: as `printable` writes it, a backtick as \u{60} and an @ as \u{40} (docs/revert.md, "The revert plan"). */
 const revertSafe = (text) => printable(text).replaceAll('`', '\\u{60}').replaceAll('@', '\\u{40}');
-/** A path in a text of the plan: in a code span. */
+/** A text of the repository in a code span with the escapes above, always: a path, an act, the detail of a problem, and the place and the detail of a violation line of an incident issue. */
 const revertSpan = (text) => `\`${revertSafe(text)}\``;
-/** The words with which GitHub closes an issue (a pull request that holds them closes the issue that follows): a detail that has one is written in a code span, where it does nothing. */
-const CLOSING_KEYWORD = /(?<![A-Za-z0-9_])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?![A-Za-z0-9_])/i;
-const revertDetail = (detail) => (CLOSING_KEYWORD.test(detail) ? revertSpan(detail) : revertSafe(detail));
 /** The first ten items joined with ", ", and ` and N more` for the rest. */
 const revertNamed = (items) => `${items.slice(0, REVERT_NAMED).join(', ')}${items.length > REVERT_NAMED ? ` and ${items.length - REVERT_NAMED} more` : ''}`;
 const revertPaths = (paths) => revertNamed(paths.map(revertSpan));
 const revertActs = (acts) => revertNamed(acts.map(({ kind, path: actPath }) => `${kind} ${revertSpan(actPath)}`));
-/** A problem as the check words it, without the place: [rule] what is wrong (detail). The detail of a rule of the format is left out, as the log of the audit leaves it out. */
-const revertProblem = ({ rule, detail }) => `[${rule}] ${ruleText(rule)}${detailOf({ rule, detail }) ? ` (${revertDetail(detailOf({ rule, detail }))})` : ''}`;
+/** A problem as the check words it, without the place: [rule] what is wrong (detail). The detail of a rule of the format is left out, as the log of the audit leaves it out; any other detail is one code span. */
+const revertProblem = ({ rule, detail }) => `[${rule}] ${ruleText(rule)}${detailOf({ rule, detail }) ? ` (${revertSpan(detailOf({ rule, detail }))})` : ''}`;
 
 /** The time at which the committer of a commit made it, as git writes it (seconds and the time zone), read from the object itself (`git log` would read the configuration of the user too: a signature to show, a date format). */
 function committerTime(repo, commit) {
