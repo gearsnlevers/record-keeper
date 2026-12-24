@@ -1,6 +1,6 @@
 # Record Keeper: design
 
-Status: the design as it was decided (written 2026-10-28, revised 2026-10-29 after a threat review). The kit is released (as of v1.5.0): layers 1 to 4 below are built, and the pages that follow this one say what the released kit does. The reaction is built as far as its report (the audit says that a violation is undone, and an incident issue says whether a revert pull request can be made: v1.5.0); the part that opens the pull request, the compactor and the shared records are later and not built. Decision [0002](decisions/0002-an-approval-can-follow-the-change-when-a-repository-chooses-it.md) is the protocol (it replaces decision 0001 in full); this page is how the kit enforces it.
+Status: the design as it was decided (written 2026-10-28, revised 2026-10-29 after a threat review). The kit is released (as of v1.6.0): layers 1 to 5 below are built, and the pages that follow this one say what the released kit does. The reaction is built: the audit says that a violation is undone, and an incident issue says whether a revert pull request can be made (v1.5.0), and the part that opens the pull request is in v1.6.0, off until the settings of a repository say `revert: pull-request`; the compactor and the shared records are later and not built. Decision [0002](decisions/0002-an-approval-can-follow-the-change-when-a-repository-chooses-it.md) is the protocol (it replaces decision 0001 in full); this page is how the kit enforces it.
 
 ## Why
 
@@ -69,7 +69,7 @@ The protocol cannot be designed once and for all, so it carries its own way to c
 | 2 | Sealing | A record carries its seal, so any later change to it is visible to a hash comparison, and a copy can be verified on its own. | Say whether an allowed change was right. | yes |
 | 3 | Detection | A nightly audit re-checks every record against its seal, the erratum chain and the history since the last audit, and again on every push to the default branch. | Look at what it cannot read: a rewritten history is only noticed because the audit remembers the last commit it saw. | yes |
 | 4 | Logging | Each violation opens one deduplicated issue and is appended to an incident log. A deviation that a maintainer accepted lives in the record's `Known deviations`. | Decide whether a violation matters. | yes |
-| 5 | Reaction | The audit opens a pull request that reverts the offending change, and the default branch shows a red status until it is resolved. A person merges it. Specified in [the revert](revert.md). | Revert by itself: no bot writes to the default branch. | later |
+| 5 | Reaction | The audit opens a pull request that reverts the offending change, and the default branch shows a red status until it is resolved. A person merges it. Specified in [the revert](revert.md). | Revert by itself: no bot writes to the default branch. | the report in v1.5.0, the pull request in v1.6.0 |
 
 Layers 1 and 2 are the ones that cost a contributor something. Layers 3 and 4 exist because layer 1 can be bypassed by a person who is allowed to, and the audit must not trust anything in the repository that a bypass could have rewritten.
 
@@ -288,7 +288,7 @@ folder: docs/decisions            # where the records live; any folder works, bu
 shared-folder: shared             # the subfolder of `folder` for records that bind several repositories
 shared-changes: refuse            # refuse (P-08) or allow: with allow the kit leaves changes in the shared folder to the repository's own check
 approval-covers: head             # head or change: with change an owner's approval of an earlier commit still counts when the files of the change are the same there (decided 2026-11-28; in the release v1.4.0)
-revert: report                    # report or pull-request: with pull-request a daily workflow opens the revert pull requests that the plan offers, at most three at a time, and never merges (decided 2026-12-20; on the default branch, in no release)
+revert: report                    # report or pull-request: with pull-request a daily workflow opens the revert pull requests that the plan offers, at most three at a time, and never merges (decided 2026-12-20; in the release v1.6.0)
 owners: [alice/1001, bob/1002]    # accounts as login/id, matched by the numeric ID: they approve an erratum, an acceptance, a deviation entry and a change to the settings (M2.4 wrote it as one word; docs/settings.md says why)
 approvals: 2                      # how many owners must approve: 2 by default; 1 is the single-owner mode ("Single-owner mode"), which the setup check reports once, on the pull request that starts it
 witnesses: []                     # accounts that are told, by mention, of every announced act but cannot approve; worth having in the single-owner mode
