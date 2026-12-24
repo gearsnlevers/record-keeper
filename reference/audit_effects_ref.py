@@ -200,7 +200,8 @@ def plan(repo, head_rev, adopted, from_, since, evidence, issues, now, texts, bl
 
     def line(v):
         place = 'the history' if v['kind'] == 'history' else 'the tip ' + result['head'] if v['kind'] == 'state' else v['commit']
-        return '- %s: %s: [%s] %s%s\n' % (place, printable(where(v)), v['rule'], texts[v['rule']], ' (%s)' % printable(v['detail']) if v['detail'] else '')
+        # the place and the detail are text of a repository: each is one code span, with the escapes of the revert writer, always (docs/audit-effects.md, "The text of a repository in a violation line")
+        return '- %s: %s: [%s] %s%s\n' % (place, revert_ref.span(where(v)), v['rule'], texts[v['rule']], ' (%s)' % revert_ref.span(v['detail']) if v['detail'] else '')
 
     trusted = {}
     for issue in issues:
