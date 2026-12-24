@@ -905,7 +905,7 @@ These are the points that only GitHub answers, and each is a statement of this p
 ## What is not specified here
 
 - The text of the file `records-revert.yml` and of the program: the steps, the permissions, the lines and the checks are specified; the program and the file are written (`revert.mjs` and `templates/workflows/records-revert.yml`, in the release v1.6.0).
-- The names of the second implementation, its builder, its fixtures and its fuzz harness (suggested only), and the words of the program's error messages beyond the lines listed.
+- The names of the second implementation, its builder, its fixtures and its fuzz harness were for stage B to choose, and [the reference implementations](../reference/README.md) has them. The words of the program's error messages beyond the lines listed are not specified.
 - How the incident text and the pages are reworded: another patch does it first, and this page does not depend on it.
 - The reference implementations and the fixtures of slices 2 and 3; their shape is named above.
 - What GitHub answers: the points listed in [what only a sandbox can show](#what-only-a-sandbox-can-show-slice-5), which slice 5 measured with the code of the commit that v1.6.0 was cut from, as [the re-run](rerun.md) did; what it did not measure is listed there.
