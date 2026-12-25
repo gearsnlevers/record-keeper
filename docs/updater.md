@@ -31,7 +31,7 @@ The updater replaces **itself** too: it is one of the managed files, and the pro
 
 ## The pin
 
-The pin is `.github/record-keeper.yml`: four lines, written by the updater and never edited by hand, except the channel.
+The pin is `.github/record-keeper.yml`: a comment line and four key lines, written by the updater and never edited by hand, except the channel.
 
 ```yaml
 # Written by the Record Keeper updater. Do not edit it by hand, except the channel, in a pull request.
@@ -41,7 +41,7 @@ commit: 5bec31d90a04d7045bb2849799f4934fe52d6351
 channel: stable
 ```
 
-The format is strict. A line is blank, or a comment (it starts with `#`), or `key: value` with one space after the colon and a value of printable ASCII without a space. Lines end with a line feed; a carriage return makes the line wrong. The reading is refused with the first of these that applies, scanning the lines from the top:
+The format is strict. A line is blank, or a comment (it starts with `#`), or `key: value` with one space after the colon and a value of printable ASCII without a space. Lines end with a line feed; a carriage return makes a blank line or a `key: value` line wrong, and in a comment it is part of the comment. The reading is refused with the first of these that applies, scanning the lines from the top:
 
 | Refusal | When |
 | ------- | ---- |
@@ -102,7 +102,7 @@ The manifest ([releases](releases.md#the-manifest)) is an asset of a release tha
 
 ## The files
 
-The files of the manifest are asked of the contents API of the source, `ref` being the commit of the tag, as raw bytes, one request for each different `source`. A response is read only as far as the size that the manifest names: a file that is longer is a `size-mismatch`, and the rest of it is not read. Then, for the entries in the order of their `path` (by bytes), the first of these is the refusal:
+The files of the manifest are asked of the contents API of the source, `ref` being the commit of the tag, as raw bytes, one request for each different `source`. A response is read only as far as the size that the manifest names: a file that is longer is a `size-mismatch`, and the rest of it is not read. Then, in this order: `release-moved`; for the entries in the order of their `path` (by bytes), the first of `download-missing`, `size-mismatch` and `digest-mismatch`; and, only when every file is checked, `path-blocked`, for the pin first and then for the managed paths in the same order. The first of these that applies is the refusal:
 
 | Refusal | When |
 | ------- | ---- |
@@ -166,7 +166,7 @@ The updater needs a token that can push a branch and open a pull request, which 
 
 Fine-grained tokens expire; the expiry is the owner's to remember. A pull request that is opened with this token is authored by the account that made it, and its checks start, which a pull request that a workflow opens with its own token does not do.
 
-The token is read from `RECORD_KEEPER_TOKEN` only, **is never printed** (every line of output has it taken out before it is written; the program prints no header, and of an answer that is an error only the first 200 characters), and is sent **only to the API address** (`GITHUB_API_URL`, `https://api.github.com` by default; plain `http` is accepted for `localhost` only). The program follows no redirect with it. The one exception to "no redirect" is the download of the manifest, which GitHub answers with a redirect to the place that holds the asset: the updater follows it once, to the API host itself or to a `githubusercontent.com` host, **without the token**. A redirect to anywhere else is a failure.
+The token is read from `RECORD_KEEPER_TOKEN` only, **is never printed** (every line of output has it taken out before it is written; the program prints no header, and of an answer that is an error only the first 200 characters), and is sent **only to the API address** (`GITHUB_API_URL`, `https://api.github.com` by default; plain `http` is accepted for `localhost` and `127.0.0.1` only). The program follows no redirect with it. The one exception to "no redirect" is the download of the manifest, which GitHub answers with a redirect to the place that holds the asset: the updater follows it once, to the API host itself or to a `githubusercontent.com` host, **without the token**. A redirect to anywhere else is a failure.
 
 The workflow gives the secret to two steps, and to no others: the checkout, so that git can push the update branch, and the step that runs the program. Without the secret the checkout falls back to the token of the workflow, with which the program can read and cannot push, and the run says that `RECORD_KEEPER_TOKEN` is not set.
 
