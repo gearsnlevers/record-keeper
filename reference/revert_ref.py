@@ -17,7 +17,7 @@ Decisions that the page leaves open, taken in the narrowest way (each is in the 
 - a root commit has no first parent: the paths are put back as they are in the empty tree, `parent` is null, and the line says so;
 - a path that is a folder at the first parent, or that has a folder (or a file that is in its way) at the tip, is put back as a whole: the state of a path
   is mode and object, and a folder has its tree, so the leaves below it, and the file that is in the way, belong to the path."""
-import copy, os, re, shutil, subprocess, sys, tempfile
+import copy, os, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(__file__))
 import audit_ref, check_ref
 import audit_effects_ref as effects
@@ -45,9 +45,9 @@ def state(entries, path):
 def safe(text):
     """A text of the repository as GitHub shows it: what `printable` writes, a backtick written \\u{60} and an @ written \\u{40}."""
     return printable(text).replace('`', '\\u{60}').replace('@', '\\u{40}')
-def span(path): return '`' + safe(path) + '`'
-# the words with which GitHub closes an issue: a detail that has one is written in a code span, where it does nothing
-CLOSING = re.compile(r'(?<![A-Za-z0-9_])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?![A-Za-z0-9_])', re.I | re.A)
+def span(text):
+    """A text of the repository in a code span, with the escapes of `safe`: a path, an act, a detail, and the place and the detail of a violation line (docs/audit-effects.md)."""
+    return '`' + safe(text) + '`'
 def cut(items):
     """The first ten items joined with ", ", and ` and N more` for the rest."""
     return ', '.join(items[:TEN]) + (' and %d more' % (len(items) - TEN) if len(items) > TEN else '')
@@ -56,9 +56,9 @@ def acts_text(acts): return cut(['%s %s' % (a['kind'], span(a['path'])) for a in
 
 
 def problem_text(problem, texts):
-    """A problem as the check words it, without the place: [rule] what is wrong (detail)."""
+    """A problem as the check words it, without the place: [rule] what is wrong (detail). The detail is always one code span."""
     rule, detail = problem['rule'], problem['detail']
-    return '[%s] %s%s' % (rule, texts[rule], ' (%s)' % (span(detail) if CLOSING.search(detail) else safe(detail)) if detail else '')
+    return '[%s] %s%s' % (rule, texts[rule], ' (%s)' % span(detail) if detail else '')
 
 
 # ---- building a revert -------------------------------------------------------------------------------------------------------------------------

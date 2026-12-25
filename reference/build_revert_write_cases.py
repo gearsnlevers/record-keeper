@@ -1093,7 +1093,7 @@ run_case('y02-open-pull-request-of-an-undone-commit', 'An open pull request of a
          0, 'write=yes', rows_of((1, 7)), [])
 EX1, NP1 = fid('e1e1e1e1e1e1', 'h'), fid('e2e2e2e2e2e2', 'h')
 run_case('y03-open-pull-request-of-an-excused-commit', 'An open pull request of a commit whose violation a note excuses is named with `the violations are excused`.',
-         world([other_entry(NP1, 'not-possible', 'the check refuses it: [P-14] has a deviation entry that is not allowed (earlier entry changed)'), other_entry(EX1, 'excused')], {}, [pr(61, EX1)], fixture='b07-excused'),
+         world([other_entry(NP1, 'not-possible', 'the check refuses it: [P-14] has a deviation entry that is not allowed (`earlier entry changed`)'), other_entry(EX1, 'excused')], {}, [pr(61, EX1)], fixture='b07-excused'),
          HEAD(C[1], 0, (1, 0, 1), K=1) + [NAMED(61, EX1, 'the violations are excused'), 'done: 0 opened'], 0, None, [], [])
 W12 = ['long-name-for-a-stray-file-number-%02d.txt' % n for n in range(1, 13)]
 C1h, C2h = fid('c1c1c1c1c1c1', 'h'), fid('c2c2c2c2c2c2', 'h')

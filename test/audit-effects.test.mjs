@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after, before, describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AUDIT_RULES, Unreadable, audit, findAdoption, planAudit, readEvidence, readIssues, run } from '../record-keeper.mjs';
+import { AUDIT_RULES, CHANGE_RULES, COMMIT_RULES, FORMAT_RULES, SETTINGS_RULES, Unreadable, audit, findAdoption, planAudit, readEvidence, readIssues, run } from '../record-keeper.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { cases } = JSON.parse(fs.readFileSync(path.join(root, 'test/fixtures/audit-effects/cases.json'), 'utf8'));
@@ -332,6 +332,109 @@ describe('the page and the code agree', () => {
     const usage = run(['--help']).stdout;
     assert.match(usage, /record-keeper\.mjs audit --head <revision> \[--from <commit> \| --adopted\] \[--since <commit>\] \[--repo <path>\] \[--evidence <file>\] \[--json\]/);
     assert.match(usage, /record-keeper\.mjs audit-plan --head <revision>/);
+  });
+});
+
+describe('the text of a repository in a violation line (docs/audit-effects.md, "The text of a repository in a violation line")', () => {
+  const NOW = '2026-11-10T03:00:00Z';
+  const COMMIT = '9f2c1d0b'.padEnd(40, '0');
+  const TEXTS = { ...SETTINGS_RULES, ...FORMAT_RULES, ...COMMIT_RULES, ...CHANGE_RULES, ...AUDIT_RULES };
+
+  /**
+   * A text of a repository as the page says the line writes it, written again here from the page: ONE code span; the characters that `printable` writes as \u{hex} (tab, line feed,
+   * carriage return, the controls, the bidirectional controls, the line and paragraph separators, the byte order mark and the last two code points of the plane) are written so,
+   * a backtick as \u{60} and an @ as \u{40}; a backslash is not written in another way.
+   */
+  const spanOf = (text) => {
+    const unsafe = (c) => c <= 0x1f || (c >= 0x7f && c <= 0x9f) || c === 0x61c || c === 0xfeff || c === 0x2028 || c === 0x2029 || c === 0x200e || c === 0x200f || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069) || c === 0xfffe || c === 0xffff;
+    return `\`${Array.from(text, (ch) => (unsafe(ch.codePointAt(0)) ? `\\u{${ch.codePointAt(0).toString(16)}}` : ch === '`' ? '\\u{60}' : ch === '@' ? '\\u{40}' : ch)).join('')}\``;
+  };
+  /** What GitHub makes live in a text that is not in a code span: a mention, a reference by number, a link or an image, a tag; and a backtick, which starts a span. */
+  const LIVE = [['an @', /@/], ['a backtick', /`/], ['a reference by number (#<digits>)', /#[0-9]/], ['a link or an image (](...)', /\]\(/], ['a tag (<)', /</]];
+  const liveIn = (text) => LIVE.filter(([, pattern]) => pattern.test(text)).map(([what]) => what);
+  const outsideSpans = (text) => text.replace(/`[^`\n]*`/g, 'SPAN');
+
+  const resultOf = (violations, folder = 'docs/decisions') => ({ head: 'e'.repeat(40), from: null, folder, judged: 1, violations, excused: [] });
+  /** The text that follows the empty line of the body of the only issue that a violation opens: its violation lines. */
+  const bulletsOf = (violations, folder) => planAudit(resultOf(violations, folder), [], NOW).issues.map(({ body }) => body.split('\n\n').slice(1).join('\n\n')).join('');
+
+  // names and details that people can commit: a mention, a number, a link, an image, a tag, a backtick, the escapes typed by a person, control characters, a lone surrogate, a very long text
+  const HOSTILE = [
+    '@octocat #12 `x`.txt', 'x](http://example.com) [y](z)', '![i](http://example.com/i.png)', '<img src=x onerror=alert(1)>', 'GH-12 owner/repo#3 Fixes #4 resolves #5', '`` ` ``', '`',
+    '\\u{60} \\u{40} \\u{23} \\u{a}', '\\', '@', '#12', 'a\nb\tc\r\nd', '\u202e\u2066\u200f\u061c', '\ufeff\u2028\u2029\ufffe\uffff\u0000\u001f\u007f\u009f', 'x \ud800 y \udc00 z', '\ud83d\ude00 \u00e9 \u00ad \u200b', 'x'.repeat(5000), '',
+  ];
+  // the rules that can hold such text: a name in the records folder (V-05, T-02), a path (P-15), a line of the settings (S-03), the folder itself for a violation that has no file
+  const SHAPES = [
+    ['V-05', (text) => ({ kind: 'commit', file: text, rule: 'V-05', detail: 'the detail of a rule of the format is not shown' })],
+    ['T-02', (text) => ({ kind: 'commit', file: text, rule: 'T-02', detail: text })],
+    ['P-15', (text) => ({ kind: 'commit', file: null, rule: 'P-15', detail: text })],
+    ['S-03', (text) => ({ kind: 'commit', file: null, rule: 'S-03', line: 3, detail: text })],
+    ['P-17', (text) => ({ kind: 'state', file: '0002-second.md', rule: 'P-17', detail: text })],
+  ];
+
+  test('the place and the detail of every violation line are each one code span, the rest is the commit, the rule and its words, and nothing is live outside a span', () => {
+    let lines = 0;
+    for (const [rule, make] of SHAPES) {
+      for (const text of HOSTILE) {
+        for (const folder of ['docs/decisions', `docs/${text}`]) {
+          if (folder.includes('//') || text === '') continue;
+          const violation = { commit: COMMIT, ...make(text) };
+          const bullet = bulletsOf([violation], folder);
+          const where = rule === 'S-03' ? '.github/record-keeper/settings.yml:3' : violation.file === null ? folder : `${folder}/${violation.file}`;
+          const detail = rule === 'V-05' ? '' : violation.detail;
+          const place = violation.kind === 'state' ? `the tip ${'e'.repeat(40)}` : COMMIT;
+          assert.equal(bullet, `- ${place}: ${spanOf(where)}: [${rule}] ${TEXTS[rule]}${detail === '' ? '' : ` (${spanOf(detail)})`}\n`, `${rule}: ${JSON.stringify(text.slice(0, 40))}`);
+          assert.equal(bullet.split('\n').length, 2, 'one line, ended by a line feed');
+          assert.deepEqual(liveIn(outsideSpans(bullet.replace(/^- [^:]+: /, ''))), [], `${rule}: ${JSON.stringify(text.slice(0, 40))}`);
+          lines++;
+        }
+      }
+    }
+    assert.ok(lines > 100, `${lines} lines`);
+  });
+
+  test('a violation of the history has the place `the history`, and a text with the characters of the escapes typed by a person is escaped like any other', () => {
+    const violation = { commit: COMMIT, kind: 'history', file: null, rule: 'A-01', detail: 'from \\u{40}octocat \\u{60}' };
+    assert.equal(bulletsOf([violation]), `- the history: \`docs/decisions\`: [A-01] ${TEXTS['A-01']} (\`from \\u{40}octocat \\u{60}\`)\n`, 'the backslash is not escaped: the escape cannot be undone');
+  });
+
+  test('every violation of a key has its own line, in the order of the audit, and the marker and the line that says what the issue is are as they were', () => {
+    const names = ['@a.txt', '#1.txt', 'b`c.txt'];
+    const violations = names.map((file) => ({ commit: COMMIT, kind: 'commit', file, rule: 'V-05', detail: '' }));
+    const [issue] = planAudit(resultOf(violations), [], NOW).issues;
+    assert.equal(issue.body.split('\n')[0], '<!-- record-keeper:incident other:V-05 -->');
+    assert.equal(issue.body.split('\n')[1], lineFor('V-05', violations), 'the line that says what the issue is is the one of the page');
+    assert.equal(issue.body.split('\n\n')[1], names.map((file) => `- ${COMMIT}: ${spanOf(`docs/decisions/${file}`)}: [V-05] ${TEXTS['V-05']}\n`).join(''));
+  });
+
+  test('the example of the page, the earlier text and the text now, is what the code writes', () => {
+    const section = page.split('**The text of a repository in a violation line.**')[1].split('The first line has')[0];
+    const [before, after] = section.split('```\n')[1].split('\n').filter((line) => line !== '');
+    const violation = { commit: COMMIT, kind: 'commit', file: '@octocat #12 `x`.txt', rule: 'V-05', detail: '' };
+    assert.equal(after, bulletsOf([violation]).replace(COMMIT, '9f2c1d0b...').replace(/\n$/, ''));
+    assert.equal(before, `- 9f2c1d0b...: docs/decisions/${violation.file}: [V-05] ${TEXTS['V-05']}`, 'the earlier text wrote the name as it is');
+    assert.ok(!after.includes('@octocat') && after.includes('\\u{40}octocat') && after.includes('\\u{60}x\\u{60}'));
+  });
+
+  test('an open issue whose violation lines are of the earlier text, with the names as they were, is updated once, with its number and its title, and the next run finds nothing to do', () => {
+    const bot = { login: 'github-actions[bot]', type: 'Bot' };
+    const violation = { commit: COMMIT, kind: 'commit', file: '@octocat #12 `x`.txt', rule: 'V-05', detail: '' };
+    const result = resultOf([violation]);
+    const fresh = planAudit(result, [], NOW).issues[0];
+    const earlier = fresh.body.replace(bulletsOf([violation]), `- ${COMMIT}: docs/decisions/${violation.file}: [V-05] ${TEXTS['V-05']}\n`);
+    assert.notEqual(earlier, fresh.body);
+    const once = planAudit(result, [{ number: 11, state: 'open', title: fresh.title, body: earlier, user: bot }], NOW);
+    assert.deepEqual(once.issues, [{ action: 'update', key: 'other:V-05', number: 11, title: fresh.title, body: fresh.body }]);
+    assert.deepEqual(once.log.map((entry) => [entry.event, entry.key]), [['changed', 'other:V-05']]);
+    assert.deepEqual(once.log[0].violations, [{ commit: COMMIT, kind: 'commit', file: '@octocat #12 `x`.txt', rule: 'V-05', detail: '' }], 'the log keeps the real name');
+    assert.deepEqual(planAudit(result, [{ number: 11, state: 'open', title: fresh.title, body: fresh.body, user: bot }], NOW).issues, [], 'the second run does nothing');
+    assert.deepEqual(planAudit(result, [{ number: 11, state: 'closed', title: fresh.title, body: earlier, user: bot }], NOW).issues.map(({ action }) => action), ['reopen'], 'a closed issue is reopened with the new text only when the violation stands');
+  });
+
+  test('the log keeps the real text of a name and of a detail, as it did', () => {
+    const violation = { commit: COMMIT, kind: 'commit', file: null, rule: 'S-03', line: 3, detail: 'not yaml #12 see [x](http://example.com)' };
+    const plan = planAudit(resultOf([violation]), [], NOW);
+    assert.deepEqual(plan.log[0].violations, [{ commit: COMMIT, kind: 'commit', file: null, rule: 'S-03', detail: 'not yaml #12 see [x](http://example.com)' }]);
   });
 });
 

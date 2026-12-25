@@ -28,7 +28,9 @@ TEXT = {
     'P-13': 'has an erratum that changes the sealed text and has not been open for 48 hours',
     'P-15': "has a workflow other than the kit's that names the check",
     'P-19': 'is accepted and has an applies-to item that no file matches',
+    'S-03': 'has a line that is not in the subset of YAML that the kit reads',
     'S-05': 'has a key that is not a setting',
+    'V-05': 'is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens',
     'V-08': 'has record numbers that are not 0001, 0002, 0003 and so on without a gap',
     'V-32': 'has an index row for a record that does not exist',
 }
@@ -118,7 +120,20 @@ def labels(value, ids):
 
 # ---- the expected plan, written with the words of the page ------------------------------------------------------------------------------
 def mark(key): return f'<!-- record-keeper:incident {key} -->'
-def vline(place, where, rule, detail=''): return f'- {place}: {where}: [{rule}] {TEXT[rule]}' + (f' ({detail})' if detail else '') + '\n'
+def unsafe_text(text):
+    """The page's rule for a text of a repository in an incident issue, written again: the characters that `printable` writes as \\u{hex} (tab, line feed, carriage return, controls,
+    the bidirectional controls, line and paragraph separators, the byte order mark, the last two code points of the plane), a backtick as \\u{60} and an @ as \\u{40}."""
+    out = []
+    for ch in text:
+        c = ord(ch)
+        bad = (c <= 0x1f or 0x7f <= c <= 0x9f or c in (0x61c, 0xfeff, 0x2028, 0x2029) or 0x200e <= c <= 0x200f or 0x202a <= c <= 0x202e or 0x2066 <= c <= 0x2069 or c in (0xfffe, 0xffff)
+               or ch in '`@')
+        out.append('\\u{%x}' % c if bad else ch)
+    return ''.join(out)
+def code(text): return '`' + unsafe_text(text) + '`'
+def vline(place, where, rule, detail=''):
+    """A violation line, from the page: the place and the detail are each one code span; the commit, the rule and the words of the rule are plain text."""
+    return f'- {place}: {code(where)}: [{rule}] {TEXT[rule]}' + (f' ({code(detail)})' if detail else '') + '\n'
 def in_record(v): return v['kind'] in ('commit', 'register') and v['file'] is not None and re.match(r'^[0-9]{4}-', v['file']) is not None
 def unsealed(violations): return len(violations) > 0 and all(v['kind'] == 'state' and v['rule'] == 'P-06' and v['detail'] == 'no seal' for v in violations)
 def says(rule, violations):
@@ -141,7 +156,7 @@ def line_of(violation, folder=D, head=None):
     place = 'the history' if violation['kind'] == 'history' else f'the tip {head}' if violation['kind'] == 'state' else violation['commit']
     where = folder if violation['file'] is None else f"{folder}/{violation['file']}"
     if violation['rule'].startswith('S-'): where = SET + (f":{violation['line']}" if violation.get('line') else '')
-    return vline(place, where, violation['rule'], violation['detail'].replace('\u202e', '\\u{202e}'))
+    return vline(place, where, violation['rule'], violation['detail'])
 def key_of(v):
     f = v['file']
     return '%s:%s' % ('-' if f is None else f[:4] if re.match(r'^[0-9]{4}-', f) else 'other', v['rule'])
@@ -488,6 +503,24 @@ case('e40-a-number-comes-back-under-another-name', 'Record 3 is deleted (P-01 of
      plan=PLAN('@c2@', '@c0@', 2, 3, [OPEN([lv('@c1@', 'commit', None, 'V-08')]), OPEN([lv('@c2@', 'register', name(3, 'other'), 'A-02', f'0003: {name(3)} -> {name(3, "other")}')]), OPEN([lv('@c1@', 'commit', name(3), 'P-01')])]))
 tamper_case('e41-an-open-issue-of-the-earlier-text-is-updated-once', 'An open issue of a violation at a commit has the text that every incident had before the audit said where it found a violation: it is updated once, and the other issue, which has the new text, is left alone.',
             [issue(11, K02, text=old_body(K02, line_of(V02))), issue(12, K06, violations=[V06])], [UPDATE(11, [V02])])
+
+
+# ---- the text of a repository in a violation line: the place and the detail are each one code span, with the escapes of the revert writer (docs/audit-effects.md) ----------------
+# No other case of this file has an @, a number or a backtick in a name or in a detail. The lines of the revert, which write the same texts in spans too, are added to each body by the
+# builder, as for every case; the names and the lines of the settings below are invented.
+STRAY_NAME = '@octocat #12 `x`.txt'
+case('e43-a-stray-file-with-a-mention-a-number-and-a-backtick-in-its-name', 'A push adds a file to the records folder whose name has a mention, a number and a backtick (V-05): the place of the violation is one code span with the @ written \\u{40} and the backtick \\u{60}, and the number stays inside it.',
+     [ROOT(), commit('c1', [put(f'{D}/{STRAY_NAME}', 'a\n')])], frm='c0', issues=[],
+     plan=PLAN('@c1@', '@c0@', 1, 1, [OPEN([lv('@c1@', 'commit', STRAY_NAME, 'V-05')])]))
+SET_LINE = 'not yaml #12 see [x](http://example.com)'
+SET_HOSTILE = lambda tail='': f'owners: [alice/1001, bob/1002]\napprovals: 1\n{SET_LINE}\n{tail}'
+case('e44-a-line-of-the-settings-that-is-not-yaml-has-a-number-and-a-link', 'A line of the settings that is no setting (S-03) has a number and a link in it, and a push changes the file: the detail is one code span, the same text in the violation line and in the line of the revert (the check refuses the revert for the same line of the settings of the first parent).',
+     [ROOT(owned(extra={SET: SET_HOSTILE()})), commit('c1', [put(SET, SET_HOSTILE('# changed\n'))])], frm='c0', issues=[],
+     plan=PLAN('@c1@', '@c0@', 1, 1, [OPEN([lv('@c1@', 'commit', None, 'S-03', SET_LINE)], lines=[vline('@c1@', SET + ':3', 'S-03', SET_LINE)])]))
+WF_HOSTILE = '.github/workflows/@octocat-#12-`x`-records-integrity.yml'
+case('e45-a-workflow-whose-name-has-a-mention-a-number-and-a-backtick', 'A workflow other than the kit\'s that names the check (P-15) has an @, a number and a backtick in its path: the detail is one code span, and so is the folder, which is the place of a violation that has no file.',
+     [ROOT(), commit('c1', [put(WF_HOSTILE, 'name: Test\n')])], frm='c0', issues=[],
+     plan=PLAN('@c1@', '@c0@', 1, 1, [OPEN([lv('@c1@', 'commit', None, 'P-15', WF_HOSTILE)])]))
 
 
 # ---- group k: an approval that is carried (approval-covers: change, docs/approvals.md) ---------------------------------------------------------

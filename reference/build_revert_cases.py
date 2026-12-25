@@ -215,7 +215,24 @@ TAMPER = rput(2, rec(2, 'accepted', True).replace('- Rule 2.', '- Rule 2, change
 P_ERR = {'P-01': TEXTS['P-01'], 'P-02': TEXTS['P-02']}
 
 
-def text_of(rule, detail=''): return '[%s] %s%s' % (rule, TEXTS[rule], ' (%s)' % detail if detail else '')
+def unsafe_text(path):
+    """The page's rule for a path in a text, written again: the characters that `printable` writes as \\u{hex} (tab, line feed, carriage return, controls, the
+    bidirectional controls, line and paragraph separators, the byte order mark, the last two code points of the plane), a backtick as \\u{60} and an @ as \\u{40}."""
+    out = []
+    for ch in path:
+        c = ord(ch)
+        bad = (c <= 0x1f or 0x7f <= c <= 0x9f or c in (0x61c, 0xfeff, 0x2028, 0x2029) or 0x200e <= c <= 0x200f or 0x202a <= c <= 0x202e or 0x2066 <= c <= 0x2069 or c in (0xfffe, 0xffff)
+               or ch in '`@')
+        out.append('\\u{%x}' % c if bad else ch)
+    return ''.join(out)
+
+
+code = lambda path: '`' + unsafe_text(path) + '`'
+
+
+def text_of(rule, detail=''):
+    """A problem as the check words it: the rule, its words and, when it has a detail, the detail as ONE code span, always (docs/revert.md, "The revert plan"): `detail` is the real text."""
+    return '[%s] %s%s' % (rule, TEXTS[rule], ' (%s)' % code(detail) if detail else '')
 def vline(c, p, vs, restore, left=(), acts=(), tree=None): return OFFERED(c, p, vs, restore, left, acts, tree)
 LINE17 = lambda f: V('P-02', f, 'line 17', [f'{D}/{f}'])
 SEAL = lambda f: V('P-06', f, 'seal does not match', [f'{D}/{f}'])
@@ -377,19 +394,7 @@ case('b14-a-violation-of-the-tip-has-no-line-though-the-tip-has-one', 'The tip h
 
 
 # ---- c: names that people can commit; every file is a V-05 (a file in the records folder that is no record) -------------------------------------------------------------------
-def unsafe_text(path):
-    """The page's rule for a path in a text, written again: the characters that `printable` writes as \\u{hex} (tab, line feed, carriage return, controls, the
-    bidirectional controls, line and paragraph separators, the byte order mark, the last two code points of the plane), a backtick as \\u{60} and an @ as \\u{40}."""
-    out = []
-    for ch in path:
-        c = ord(ch)
-        bad = (c <= 0x1f or 0x7f <= c <= 0x9f or c in (0x61c, 0xfeff, 0x2028, 0x2029) or 0x200e <= c <= 0x200f or 0x202a <= c <= 0x202e or 0x2066 <= c <= 0x2069 or c in (0xfffe, 0xffff)
-               or ch in '`@')
-        out.append('\\u{%x}' % c if bad else ch)
-    return ''.join(out)
-
-
-code = lambda path: '`' + unsafe_text(path) + '`'
+# (`unsafe_text` and `code`, the page's rule for a text in a code span, are defined above `text_of`, which uses them)
 
 
 def strays(cid, note, names, make=None, tree=None, rule='V-05', **more):
@@ -469,24 +474,29 @@ case('f01-a-problem-of-the-settings-counts', 'The settings of the tip have an un
 
 HOSTILE_LINE = 'Fixes #2 @someone `x` *[y](http://a.b)*'
 BROKEN_SET_H = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n' + HOSTILE_LINE + '\n'}
-case('f03-a-problem-detail-with-markdown-and-a-mention', 'The settings of the tip have a line that is no setting (S-03), and the line is text that would mention a person, link, emphasise and close an issue. The detail of the problem is in the reason of the entry: an @ is written \\u{40} and a backtick \\u{60}, and because the detail has a closing keyword the whole detail is written in a code span.',
+case('f03-a-problem-detail-with-markdown-and-a-mention', 'The settings of the tip have a line that is no setting (S-03), and the line is text that would mention a person, link, emphasise and close an issue. The detail of the problem is in the reason of the entry as ONE code span, whatever it holds: an @ is written \\u{40} and a backtick \\u{60} inside it.',
      [commit('c0', dump(BROKEN_SET_H)), commit('c1', [put(STRAY, 'a\n')])],
-     reverts=[REFUSED('c1', 'c0', [V('S-03', None, HOSTILE_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', HOSTILE_LINE)], text_of('S-03', '`Fixes #2 \\u{40}someone \\u{60}x\\u{60} *[y](http://a.b)*`'), tree=None)])
+     reverts=[REFUSED('c1', 'c0', [V('S-03', None, HOSTILE_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', HOSTILE_LINE)], text_of('S-03', HOSTILE_LINE), tree=None)])
 TAB_LINE = 'not a setting, a tab\there'
 BROKEN_SET_T = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n' + TAB_LINE + '\n'}
 case('f04-a-problem-detail-with-control-characters', 'The settings of the tip have a line that is no setting (S-03), with a tab in it. The reason shows the character as `printable` writes it, and the field `detail` of the violation has the real ones.',
      [commit('c0', dump(BROKEN_SET_T)), commit('c1', [put(STRAY, 'a\n')])],
-     reverts=[REFUSED('c1', 'c0', [V('S-03', None, TAB_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', TAB_LINE)], text_of('S-03', unsafe_text(TAB_LINE)), tree=None)])
+     reverts=[REFUSED('c1', 'c0', [V('S-03', None, TAB_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', TAB_LINE)], text_of('S-03', TAB_LINE), tree=None)])
 MID_LINE = 'not a setting; it resolves #3, FIXED #4'
 BROKEN_SET_M = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n' + MID_LINE + '\n'}
-case('f05-a-closing-keyword-in-the-middle-of-a-detail', 'The line that is no setting has closing keywords in the middle of it, one in lower case and one in capitals: the whole detail is written in a code span, as when the keyword is the first word.',
+case('f05-a-closing-keyword-in-the-middle-of-a-detail', 'The line that is no setting has closing keywords in the middle of it, one in lower case and one in capitals: the whole detail is one code span, as any detail is.',
      [commit('c0', dump(BROKEN_SET_M)), commit('c1', [put(STRAY, 'a\n')])],
-     reverts=[REFUSED('c1', 'c0', [V('S-03', None, MID_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', MID_LINE)], text_of('S-03', '`' + MID_LINE + '`'), tree=None)])
+     reverts=[REFUSED('c1', 'c0', [V('S-03', None, MID_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', MID_LINE)], text_of('S-03', MID_LINE), tree=None)])
 NEAR_LINE = 'a prefixed, disclosed fixture of #5'
 BROKEN_SET_N = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n' + NEAR_LINE + '\n'}
-case('f06-words-that-only-contain-a-closing-keyword', 'The line that is no setting has words that contain a closing keyword inside a longer word (prefixed, disclosed, fixture): they are no keywords, and the detail is not written in a code span.',
+case('f06-words-that-only-contain-a-closing-keyword', 'The line that is no setting has words that contain a closing keyword inside a longer word (prefixed, disclosed, fixture): they are no keywords, and the detail is one code span all the same, as any detail is (the rule has no list of words).',
      [commit('c0', dump(BROKEN_SET_N)), commit('c1', [put(STRAY, 'a\n')])],
      reverts=[REFUSED('c1', 'c0', [V('S-03', None, NEAR_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', NEAR_LINE)], text_of('S-03', NEAR_LINE), tree=None)])
+SET_LINE = 'not yaml #12 see [x](http://example.com)'
+BROKEN_SET_L = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n' + SET_LINE + '\n'}
+case('f07-a-line-with-a-number-and-a-link-stands-and-the-revert-is-refused-for-it', 'The line of the settings that is no setting has a number and a link in it, and a push changes the file (a comment line is added): S-03 stands at the commit, and the revert, which puts the settings of the first parent back, is refused by the check for the same line. The detail is one code span in the reason, the same text as in the violation line of the incident issue (the cases of audit-effects).',
+     [commit('c0', dump(BROKEN_SET_L)), commit('c1', [put(SET, BROKEN_SET_L[SET] + '# changed\n')])],
+     reverts=[REFUSED('c1', 'c0', [V('S-03', None, SET_LINE, [SET])], [SET], [(None, 'S-03', SET_LINE)], text_of('S-03', SET_LINE), acts=[('settings', SET)], tree='=c0')])
 
 def series(cid, note, count):
     """`count` pushes, each of which adds one file to the records folder: one key, `other:V-05`, `count` commits, each offered. Only the newest 25 have a line."""
