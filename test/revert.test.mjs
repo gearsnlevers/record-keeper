@@ -197,12 +197,13 @@ const LIVE = [['an @', /@/], ['a backtick', /`/], ['a reference by number (#<dig
 const liveIn = (text) => LIVE.filter(([, pattern]) => pattern.test(text)).map(([what]) => what);
 
 /**
- * A text of a repository as the words write it, written again here from the page (docs/revert.md, "The revert plan"): ONE code span, in which the characters that `printable`
- * writes as \u{hex} (tab, line feed, carriage return, the controls, the bidirectional controls, the line and paragraph separators, the byte order mark and the last two code points
- * of the plane) are written so, a backtick as \u{60} and an @ as \u{40}. A backslash is not written in another way.
+ * A text of a repository as the words write it, written again here from the page (docs/revert.md, "The characters that `printable` writes"): ONE code span, in which the 102 code
+ * points of its table (tab, line feed, carriage return and the other controls, the soft hyphen, U+061C, U+180E, the zero-width characters and the marks of direction, the line and
+ * paragraph separators and the controls of direction, U+2060 to U+206F, the byte order mark, the annotation marks and the last two code points of the plane) are written \u{hex},
+ * a backtick as \u{60} and an @ as \u{40}. A backslash is not written in another way.
  */
 function spanOf(text) {
-  const unsafe = (c) => c <= 0x1f || (c >= 0x7f && c <= 0x9f) || c === 0x61c || c === 0xfeff || c === 0x2028 || c === 0x2029 || c === 0x200e || c === 0x200f || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069) || c === 0xfffe || c === 0xffff;
+  const unsafe = (c) => c <= 0x1f || (c >= 0x7f && c <= 0x9f) || c === 0xad || c === 0x61c || c === 0x180e || (c >= 0x200b && c <= 0x200f) || (c >= 0x2028 && c <= 0x202e) || (c >= 0x2060 && c <= 0x206f) || c === 0xfeff || (c >= 0xfff9 && c <= 0xfffb) || c === 0xfffe || c === 0xffff;
   return `\`${Array.from(text, (ch) => (unsafe(ch.codePointAt(0)) ? `\\u{${ch.codePointAt(0).toString(16)}}` : ch === '`' ? '\\u{60}' : ch === '@' ? '\\u{40}' : ch)).join('')}\``;
 }
 

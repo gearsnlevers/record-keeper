@@ -1,7 +1,7 @@
 // Record Keeper, the revert writer: opens the revert pull requests that the plan offers (docs/revert.md, "The part that opens the pull request (slice 4)").
 //
 // One file. It imports the kit's own files and nothing else: the plan and the check (record-keeper.mjs), the reader of the evidence of the audit (run-audit.mjs) and the
-// request, the redaction and `printable` of the updater (updater.mjs). It reads the plan of the default branch as `revert-plan` prints it, asks GitHub what it holds for each
+// request, the redaction, `printable` and `span` of the updater (updater.mjs). It reads the plan of the default branch as `revert-plan` prints it, asks GitHub what it holds for each
 // commit that the plan offers, and for the newest ones (three open at once at most) pushes one branch and opens one pull request. It never merges, approves, comments,
 // closes, reopens or deletes, and it never replaces or moves a ref: its push is `--force-with-lease` with an empty expectation, so it can only create a branch.
 //
@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUDIT_RULES, CHANGE_RULES, COMMIT_RULES, FORMAT_RULES, SETTINGS_RULES, Unreadable, audit, findAdoption, openCommit, planReverts, readEvidence, readSettings, run, runGit } from './record-keeper.mjs';
 import { CannotRun, collectAuditEvidence } from './run-audit.mjs';
-import { DEFAULT_API, Failed, TIMEOUT_MS, apiBase, isSource, nextPage, printable, redact, request, wait } from './updater.mjs';
+import { DEFAULT_API, Failed, TIMEOUT_MS, apiBase, isSource, nextPage, printable, redact, request, span, wait } from './updater.mjs';
 
 /** The most revert pull requests open at once. */
 export const CAP = 3;
@@ -119,9 +119,6 @@ function hide(text, secrets) {
 
 /** A text of the repository or of an answer, made safe for a line: white space collapsed, `printable`, cut to `limit` characters. */
 const said = (text, limit = SAID) => printable(String(text).replace(/\s+/g, ' ').trim()).slice(0, limit);
-/** A text that goes into a code span of a pull request: `printable`, a backtick written \u{60} and an @ written \u{40}. */
-const safe = (text) => printable(text).replaceAll('`', '\\u{60}').replaceAll('@', '\\u{40}');
-const span = (text) => `\`${safe(text)}\``;
 const short = (id) => id.slice(0, 12);
 /** The first `limit` items joined with ", ", and ` and N more` for the rest. */
 const named = (items, limit = NAMED) => `${items.slice(0, limit).join(', ')}${items.length > limit ? ` and ${items.length - limit} more` : ''}`;
