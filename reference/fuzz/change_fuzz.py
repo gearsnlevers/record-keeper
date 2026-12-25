@@ -1,5 +1,16 @@
 """Random changes for the differential fuzz of `check-pr`: builds one bare repository with a base b<i> and a head h<i> for each
-scenario, and writes scenarios.json. Usage: change_fuzz.py <out dir> <count> <seed>"""
+scenario, and writes scenarios.json. Usage: change_fuzz.py <out dir> <count> <seed>
+
+The standard draw has no @, #, backtick, link, tag or escape in a name or in a line of the settings. With the environment variable FUZZ_HOSTILE=1 a third of the
+changes that `mutate` draws are hostile: a stray file, a workflow, a line of the settings, a `.gitattributes` value or a `folder` setting whose text has
+`@octocat #12 `x``, a link, an image, a tag, `\\u{60}` typed by a person, a tab, a BOM, a direction control, 200 characters or more. It is off by default, and with it off
+the menu and the draws are as they were: a seed gives the scenarios it always gave. The variable is read here, so every script that draws changes with `mutate`
+(change_fuzz.py, audit_fuzz.py, announce_fuzz.py, and the batches that start them) draws them when it is set: `FUZZ_HOSTILE=1 effects_batch.sh <dir> <count> <seed> <workers>`
+(or revert_batch.sh; the two were tried). What it costs: the Python reference needs about 10 CPU seconds a scenario (user and system, measured on one machine), so 3000
+scenarios are about 8 CPU hours of the reference for one batch; and a few scenarios in a hundred cannot be written out by the reference on every file system (a name of
+300 characters, U+FFFF or an invalid sequence): the reference fails on them, and with the switch on effects_ref_run.py and revert_ref_run.py record any exception that
+it raises after the audit as an error of that scenario (`reference: <class>: ...`) and go on, as they already did for a head that it cannot audit; the comparers count the
+errors and do not compare those scenarios. With the switch off the two runners stop on such an exception, as before."""
 import json, os, random, re, subprocess, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import g1
@@ -191,11 +202,38 @@ def with_note(rng, text):
     return text.rstrip('\n') + f'\n\n## Known deviations\n\n{section}\n'
 
 
+# Hostile text, drawn only when FUZZ_HOSTILE=1 (off by default: with it off, the menu below and the draws are as they were, so a seed gives the scenarios it always gave).
+# The names and the lines hold what a person could write that a program that puts a name into the text of an issue or of a pull request must not let through as markup:
+# an @ and a #<number>, a backtick, a link, an image, a tag, a closing keyword, the text of an escape (\u{60}) typed by a person, a tab, a BOM, line and direction
+# controls, a name of 300 characters, a name with U+FFFF. (A name that this file system cannot hold makes the Python reference fail: effects_ref_run.py and revert_ref_run.py
+# record that scenario as an error when the switch is on, and go on.)
+HOSTILE_ON = os.environ.get('FUZZ_HOSTILE') == '1'
+HOSTILE_NAMES = ['@octocat #12 `x`.txt', 'x](http:example.com).txt', '![i](u).txt', '<b>x</b>.txt', 'GH-12 Fixes #3.txt', '`.txt', '\\u{60}\\u{40}.txt', 'a\tb.txt', 'a\u202eb.txt', 'a\ufeffb.txt', 'a\u2028b.txt',
+                 '\\.txt', '@.txt', '#12.txt', 'x' * 300 + '.txt', 'a\u00adb.txt', 'a\u200bb.txt', 'a\U0001F600b.txt', ' lead.txt', 'trail .txt', 'a\x7fb.txt', 'a\x85b.txt', 'a\u061cb.txt', 'a\u2066b.txt', 'a\uffffb.txt',
+                 '@@##``.txt', "a'b\"c.txt", '[x](y).txt', 'a\r.txt', 'A-03 resolves #4.txt']
+HOSTILE_LINES = ['not yaml #12 see [x](http://example.com)', 'Fixes #1 ![i](u) <b>x</b> @octocat `y`', 'GH-12 owner/repo#3 <img src=x> \\u{60}\\u{40}', 'a\\ \u202e `` ` @@ #0 ](', '\tx\u2028y', 'x' * 60 + ' #12', '<!-- c -->', '- [x](y)', '`', '@', '#']
+HOSTILE_FOLDERS = ['docs/decisions', 'docs/@octocat', 'docs/#12', 'docs/a`b', 'docs/x]', 'docs/<b>']
+
+
+def hostile(rng, folder, f):
+    """One hostile act on the tree f: a stray file, a workflow, a line of the settings, a `.gitattributes` value or a `folder` setting, whose text is one of the lists above."""
+    act = rng.choice(['stray', 'stray', 'stray', 'workflow', 'workflow', 'settings', 'settings', 'attributes', 'folder-setting'])
+    h = rng.choice(HOSTILE_NAMES)
+    if act == 'stray': f[f'{folder}/{h}'] = rng.choice(['x\n', 'x\n', ('100755', 'x\n'), ('120000', 'x')])
+    elif act == 'workflow':
+        f['.github/workflows/' + h.replace('/', '-').replace('.txt', '') + rng.choice(['-records-integrity.yml', '.yml', '.yaml'])] = rng.choice(['name: Test\n', 'name: Records integrity\n', ('100755', 'x\n')])
+    elif act == 'settings':
+        f['.github/record-keeper/settings.yml'] = rng.choice(['owners: [alice/1001, bob/1002]\napprovals: 1\n', 'owners: [alice/1001]\n', '']) + rng.choice(HOSTILE_LINES) + '\n' + rng.choice(['', '# c\n'])
+    elif act == 'attributes': f[f'{folder}/.gitattributes'] = '*.txt filter=' + h.replace(' ', '_').replace('.txt', '') + '\n'
+    else: f['.github/record-keeper/settings.yml'] = 'owners: [alice/1001, bob/1002]\napprovals: 1\nfolder: ' + rng.choice(HOSTILE_FOLDERS) + '\n'
+
+
 def mutate(rng, folder, files):
     f = dict(files)
     menu = ['edit', 'edit', 'edit', 'status', 'status', 'delete', 'rename', 'add', 'add', 'supersede', 'supersede', 'index', 'index', 'mode', 'link', 'shared', 'settings', 'pin',
             'attributes', 'other-folder', 'unrelated', 'seal', 'readme-prose', 'template', 'accept', 'kit-file', 'kit-file', 'workflow', 'workflow', 'gens', 'gens', 'amend', 'amend', 'amend', 'tree-file', 'tree-file', 'tree-file',
             'note', 'note', 'note', 'note', 'note', 'note', 'agents', 'agents', 'agents', 'agents', 'agents', 'agents', 'agents', 'agents']
+    if HOSTILE_ON: menu += ['hostile'] * 24   # a third of the draws
     for _ in range(rng.choice([1, 1, 2, 2, 3, 4])):
         what = rng.choice(menu)
         recs = sorted(p for p in f if isinstance(f[p], str) and p.startswith(folder + '/') and '/' not in p[len(folder) + 1:] and p[len(folder) + 1:][:4].isdigit() and p.endswith('.md'))
@@ -316,6 +354,7 @@ def mutate(rng, folder, files):
             elif act == 'prose': lines = [l.replace('Words.', 'Other words.') for l in lines]
             else: lines = [l + '\r' for l in lines]
             f[f'{folder}/README.md'] = '\n'.join(lines)
+        elif what == 'hostile': hostile(rng, folder, f)
     return clean(f)
 
 
