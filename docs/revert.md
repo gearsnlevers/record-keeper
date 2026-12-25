@@ -497,7 +497,7 @@ Usage:
   revert.mjs open --repo <owner/name> [--dry-run]
 ```
 
-It reads `GITHUB_TOKEN` (every read), `RECORD_KEEPER_TOKEN` (`open` only, and only for the writes), `GITHUB_EVENT_NAME`, `GITHUB_OUTPUT` and `GITHUB_API_URL` (`https://api.github.com` by default, plain `http` accepted for `localhost` only, as in [the updater](updater.md#the-token)). **The exits:** 0 for a run that did what it was asked, including a run that opened nothing, a report and a moved tip; 1 when a write failed or a commit was refused; 2 when it cannot run (the usage above and the preconditions of step 1, below).
+It reads `GITHUB_TOKEN` (every read), `RECORD_KEEPER_TOKEN` (`open` only, and only for the writes), `GITHUB_EVENT_NAME`, `GITHUB_OUTPUT` and `GITHUB_API_URL` (`https://api.github.com` by default, plain `http` accepted for `localhost` and `127.0.0.1` only, as in [the updater](updater.md#the-token)). **The exits:** 0 for a run that did what it was asked, including a run that opened nothing, a report and a moved tip; 1 when a write failed or a commit was refused; 2 when it cannot run (the usage above and the preconditions of step 1, below).
 
 #### What the program reads
 
