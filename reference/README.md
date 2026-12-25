@@ -44,6 +44,10 @@ Needs Python 3.9 or later, git and Node 22 or later. `fuzz/config_oracle.py` als
 ```sh
 reference/check-fixtures.sh                       # rebuild every fixture and compare; a few minutes; CI runs it too
 
+# the second implementation of `printable` (audit_effects_ref.py, which revert_ref.py, revert_write_ref.py and announce_ref.py use) against the table of docs/revert.md, for every code point
+# from 0 to 0x10FFFF; test/printable.test.mjs runs it too
+python3 reference/check_printable.py
+
 # a fixture builder writes to the path it is given; build into a scratch folder, not into test/
 python3 reference/build_change_cases.py /tmp/cases.json && cmp /tmp/cases.json test/fixtures/change/cases.json
 

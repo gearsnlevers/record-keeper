@@ -48,14 +48,15 @@ def rule_texts(js_path):
     return texts
 
 
+# The code points that `printable` writes as \u{hex}: the table of docs/revert.md, "The characters that `printable` writes", 102 code points in 11 ranges, written again here from the page.
+# The other Python files of this folder that write a text of a repository (revert_ref.py, revert_write_ref.py, announce_ref.py) take `printable` from here; check_printable.py states the table
+# for every code point from 0 to 0x10FFFF.
+HIDING = [(0x00, 0x1f), (0x7f, 0x9f), (0xad, 0xad), (0x61c, 0x61c), (0x180e, 0x180e), (0x200b, 0x200f), (0x2028, 0x202e), (0x2060, 0x206f), (0xfeff, 0xfeff), (0xfff9, 0xfffb), (0xfffe, 0xffff)]
+
+
 def printable(text):
-    out = []
-    for ch in text:
-        c = ord(ch)
-        unsafe = (c in (9, 10, 13, 0xfeff) or 0xfffe <= c <= 0xffff or c <= 0x1f or 0x7f <= c <= 0x9f
-                  or c == 0x61c or 0x200e <= c <= 0x200f or 0x2028 <= c <= 0x2029 or 0x202a <= c <= 0x202e or 0x2066 <= c <= 0x2069)
-        out.append('\\u{%x}' % c if unsafe else ch)
-    return ''.join(out)
+    """The text with each code point of HIDING written \\u{hex} (lower case, no leading zeros); the others, a lone surrogate too, as they are."""
+    return ''.join('\\u{%x}' % ord(ch) if any(low <= ord(ch) <= high for low, high in HIDING) else ch for ch in text)
 
 
 def adoption(repo, head_rev):

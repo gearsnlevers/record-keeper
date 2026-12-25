@@ -46,7 +46,7 @@ def ann_key(issue):
 
 
 def shown(text):
-    """Control and format characters other than a line feed and a tab, written as \\u{...}."""
+    """The code points that `printable` writes (docs/revert.md, "The characters that `printable` writes"), other than a line feed and a tab, written as \\u{...}."""
     return ''.join(ch if ch in '\n\t' else E.printable(ch) for ch in text)
 
 

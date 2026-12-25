@@ -543,6 +543,12 @@ hostile('h05-backtick-mention-number', 'A backtick is written \\u{60} and an @ \
 hostile('h06-non-ascii-and-bidi', 'A byte order mark, an isolate, a line separator, a left-to-right mark and an override are written as `printable` writes them (\\u{feff}, \\u{2066}, \\u{2028}, \\u{200e}, \\u{202e}); letters outside ASCII stay.', 'c06-non-ascii-and-bidi',
         v05('`docs/decisions/b\\u{feff}om.txt`', '`docs/decisions/i\\u{2066}j.txt`', '`docs/decisions/l\\u{2028}s.txt`', '`docs/decisions/m\\u{200e}k.txt`', '`docs/decisions/x\\u{202e}y.txt`', '`docs/decisions/\u00fcn\u00ef.txt`'),
         ('`docs/decisions/b\\u{feff}om.txt`, `docs/decisions/i\\u{2066}j.txt`, `docs/decisions/l\\u{2028}s.txt`, `docs/decisions/m\\u{200e}k.txt`, `docs/decisions/x\\u{202e}y.txt`, `docs/decisions/\u00fcn\u00ef.txt`', 'they were'))
+# the names of c12-invisible-code-points of the fixtures of the plan, in the order of the bytes of their real names, as `printable` writes them: one for each group of the 20 code points that the library
+# showed as they are until the kit had one `printable` (docs/revert.md, "The characters that `printable` writes"). The revert writer took the stricter set before, so its body does not change.
+INVISIBLE_SPANS = ['`docs/decisions/%s`' % n for n in ('annotation\\u{fff9}\\u{fffa}\\u{fffb}.txt', 'deprecated\\u{206a}\\u{206b}\\u{206c}\\u{206d}\\u{206e}\\u{206f}.txt', 'mongolian\\u{180e}vowel.txt',
+                                                                  'soft\\u{ad}hyphen.txt', 'word\\u{2060}joiner\\u{2061}\\u{2062}\\u{2063}\\u{2064}.txt', 'zero\\u{200b}width\\u{200c}non\\u{200d}joiner.txt')]
+hostile('h22-invisible-code-points', 'A soft hyphen, a Mongolian vowel separator, a zero-width space and joiners, a word joiner and invisible operators, deprecated format characters and annotation marks in names are written as `printable` writes them, \\u{hex}, in every span of the body.', 'c12-invisible-code-points',
+        v05(*INVISIBLE_SPANS), (', '.join(INVISIBLE_SPANS), 'they were'))
 long_name = 'docs/decisions/' + 'a' * 230 + '.txt'
 hostile('h07-name-of-230-characters', 'A name longer than 200 characters is not cut.', 'c07-name-longer-than-200', v05('`%s`' % long_name), ('`%s`' % long_name, 'it was'))
 hostile('h08-colon-in-a-name', 'A colon in a name is text.', 'c08-colon-in-a-name', v05('`docs/decisions/:top.txt`', '`docs/decisions/HEAD:x.txt`', '`docs/decisions/a:b.txt`'),
@@ -1222,6 +1228,9 @@ run_case('w31-the-look-fails', 'When the look for the pull request that GitHub m
 run_case('w32-the-look-finds-several', 'When the look finds several pull requests of the branch with the marker, the one with the lowest number is the pull request that the run opened.',
          world([stray(1)], {C[1]: held()}, script=[{'create': {'answers': [{'status': 502, 'answer': 'Bad Gateway'}], 'found': [37, 35]}}]),
          HEAD(C[1], 1) + [PUSHED(1, 35), 'done: 1 opened'], 0, None, rows_of((1, 7)), ['push 1', 'post 1', 'wait', 'look 1'])
+run_case('w33-a-refusal-with-invisible-code-points-in-the-answer', 'The answer of a refused push holds a zero-width space, a word joiner and a soft hyphen: they are written `\\u{hex}` as `printable` writes them, and each takes as many characters as its escape has.',
+         world([stray(1)], {C[1]: held()}, script=[{'push': {'refused': 'remote: denied a\u200bb\u2060c\u00add now', 'after': None}}]),
+         HEAD(C[1], 1) + [L(1, 'the push was refused: remote: denied a\\u{200b}b\\u{2060}c\\u{ad}d now'), 'the run stopped at the first write that was refused: nothing more was written (0 opened)'], 1, None, rows_of((1, 7)), ['push 1'])
 
 
 # ================================================================================================================================ the checks of the builder
@@ -1291,6 +1300,9 @@ seen = {int(r.split(':')[1]) for c in cases['runs'] for r in c['expect']['rows']
 assert seen == {1, 2, 3, 4, 5, 6, 7}, seen
 
 with open(sys.argv[1], 'w') as out:
-    json.dump(cases, out, indent=1, ensure_ascii=False)
+    # The file keeps letters and the like as they are. The 20 code points that nothing shows (the soft hyphen, U+180E, the zero-width characters, U+2060 to U+2065, U+206A to U+206F and the
+    # annotation marks) are written as escapes of JSON, so that a name that holds one can be read in the file.
+    text = json.dumps(cases, indent=1, ensure_ascii=False)
+    out.write(re.sub('[\u00ad\u180e\u200b-\u200d\u2060-\u2065\u206a-\u206f\ufff9-\ufffb]', lambda m: '\\u%04x' % ord(m.group(0)), text))
     out.write('\n')
 print(', '.join('%d %s' % (len(v), k) for k, v in cases.items()))

@@ -216,13 +216,15 @@ P_ERR = {'P-01': TEXTS['P-01'], 'P-02': TEXTS['P-02']}
 
 
 def unsafe_text(path):
-    """The page's rule for a path in a text, written again: the characters that `printable` writes as \\u{hex} (tab, line feed, carriage return, controls, the
-    bidirectional controls, line and paragraph separators, the byte order mark, the last two code points of the plane), a backtick as \\u{60} and an @ as \\u{40}."""
+    """The page's rule for a path in a text, written again from docs/revert.md, "The characters that `printable` writes": the 102 code points of its table (the controls, which have the
+    tab, the line feed and the carriage return among them; the soft hyphen; the Arabic letter mark; the Mongolian vowel separator; the zero-width characters and the marks of direction; the
+    separators and the controls of direction; the word joiner, the invisible operators and the rest of that block; the byte order mark; the annotation marks; the last two code points of
+    the plane) as \\u{hex}, a backtick as \\u{60} and an @ as \\u{40}."""
     out = []
     for ch in path:
         c = ord(ch)
-        bad = (c <= 0x1f or 0x7f <= c <= 0x9f or c in (0x61c, 0xfeff, 0x2028, 0x2029) or 0x200e <= c <= 0x200f or 0x202a <= c <= 0x202e or 0x2066 <= c <= 0x2069 or c in (0xfffe, 0xffff)
-               or ch in '`@')
+        bad = (c <= 0x1f or 0x7f <= c <= 0x9f or c in (0xad, 0x61c, 0x180e, 0xfeff) or 0x200b <= c <= 0x200f or 0x2028 <= c <= 0x202e or 0x2060 <= c <= 0x206f or 0xfff9 <= c <= 0xfffb
+               or c in (0xfffe, 0xffff) or ch in '`@')
         out.append('\\u{%x}' % c if bad else ch)
     return ''.join(out)
 
@@ -417,6 +419,8 @@ strays('c08-colon-in-a-name', 'A colon in a name, which a revision syntax would 
 strays('c09-more-than-ten-paths', 'Thirteen files: the text names ten and says `and 3 more`; the lists in the fields hold all thirteen.', ['s%02d.txt' % i for i in range(1, 14)])
 strays('c10-ten-paths-exactly', 'Exactly ten files: no `and N more`.', ['t%02d.txt' % i for i in range(1, 11)])
 strays('c11-eleven-paths', 'Eleven files: ten and `and 1 more`.', ['u%02d.txt' % i for i in range(1, 12)])
+strays('c12-invisible-code-points', 'One name for each group of the 20 code points that the library showed as they are until the kit had one `printable` (the soft hyphen, the Mongolian vowel separator, the zero-width space and joiners, the word joiner with the invisible operators, the deprecated format characters, the annotation marks): in a text each is written \\u{hex}, in the fields the names are the real ones.',
+       ['soft\u00adhyphen.txt', 'mongolian\u180evowel.txt', 'zero\u200bwidth\u200cnon\u200djoiner.txt', 'word\u2060joiner\u2061\u2062\u2063\u2064.txt', 'deprecated\u206a\u206b\u206c\u206d\u206e\u206f.txt', 'annotation\ufff9\ufffa\ufffb.txt'])
 
 
 # ---- d: kinds of entry that a name can have, folders and files that take each other's place, the first commit -------------------------------------------------------------------
@@ -482,6 +486,11 @@ BROKEN_SET_T = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n'
 case('f04-a-problem-detail-with-control-characters', 'The settings of the tip have a line that is no setting (S-03), with a tab in it. The reason shows the character as `printable` writes it, and the field `detail` of the violation has the real ones.',
      [commit('c0', dump(BROKEN_SET_T)), commit('c1', [put(STRAY, 'a\n')])],
      reverts=[REFUSED('c1', 'c0', [V('S-03', None, TAB_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', TAB_LINE)], text_of('S-03', TAB_LINE), tree=None)])
+INVISIBLE_LINE = 'not yaml a\u00adb c\u180ed e\u200bf g\u2060h i\u2065j k\u206al m\ufff9n'
+BROKEN_SET_I = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n' + INVISIBLE_LINE + '\n'}
+case('f08-a-problem-detail-with-invisible-code-points', 'The settings of the tip have a line that is no setting (S-03) with one code point of each group of the 20 in it (the soft hyphen, the Mongolian vowel separator, the zero-width space, the word joiner, a deprecated format character, an annotation mark). The reason writes each \\u{hex} inside the code span, and the field `detail` of the violation has the real ones.',
+     [commit('c0', dump(BROKEN_SET_I)), commit('c1', [put(STRAY, 'a\n')])],
+     reverts=[REFUSED('c1', 'c0', [V('S-03', None, INVISIBLE_LINE, [SET], 'undone'), V('V-05', 'notes.txt', '', [STRAY])], [STRAY], [(None, 'S-03', INVISIBLE_LINE)], text_of('S-03', INVISIBLE_LINE), tree=None)])
 MID_LINE = 'not a setting; it resolves #3, FIXED #4'
 BROKEN_SET_M = {**owned(), SET: 'owners: [alice/1001, bob/1002]\napprovals: 1\n' + MID_LINE + '\n'}
 case('f05-a-closing-keyword-in-the-middle-of-a-detail', 'The line that is no setting has closing keywords in the middle of it, one in lower case and one in capitals: the whole detail is one code span, as any detail is.',
