@@ -66,7 +66,7 @@ The program prints the reason for every pull request that it does not re-run, an
 2026-12-03T21:01:24Z re-run of run 4821 for pull request 7 requested
 ```
 
-Each line is written as it happens, so a wait is shown while it takes place. What came from outside (a login, an address) is printed through the kit's `printable`, so no control character reaches the log. **The token is never printed,** nor sent anywhere but the API address, and the program makes no request that is not one of the six that the steps name.
+Each line is written as it happens, so a wait is shown while it takes place. What came from outside (a login, an address) is printed through the kit's `printable`, so no control character and none of the other code points that hide a line or a name ([the list](revert.md#the-characters-that-printable-writes)) reaches the log. **The token is never printed,** nor sent anywhere but the API address, and the program makes no request that is not one of the six that the steps name.
 
 ## When it cannot run
 
