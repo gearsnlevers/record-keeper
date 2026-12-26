@@ -121,8 +121,19 @@ def labels(value, ids):
 # ---- the expected plan, written with the words of the page ------------------------------------------------------------------------------
 def mark(key): return f'<!-- record-keeper:incident {key} -->'
 def unsafe_text(text):
-    """The page's rule for a text of a repository in an incident issue, written again: the characters that `printable` writes as \\u{hex} (tab, line feed, carriage return, controls,
-    the bidirectional controls, line and paragraph separators, the byte order mark, the last two code points of the plane), a backtick as \\u{60} and an @ as \\u{40}."""
+    """The page's rule for a text of a repository in an incident issue, written again from docs/revert.md, "The characters that `printable` writes": the 102 code points of its
+    table (the controls, which have the tab, the line feed and the carriage return among them; the soft hyphen; the Arabic letter mark; the Mongolian vowel separator; the zero-width
+    characters and the marks of direction; the separators and the controls of direction; the word joiner, the invisible operators and the rest of that block; the byte order mark; the
+    annotation marks; the last two code points of the plane) as \\u{hex}, a backtick as \\u{60} and an @ as \\u{40}."""
+    out = []
+    for ch in text:
+        c = ord(ch)
+        bad = (c <= 0x1f or 0x7f <= c <= 0x9f or c in (0xad, 0x61c, 0x180e, 0xfeff) or 0x200b <= c <= 0x200f or 0x2028 <= c <= 0x202e or 0x2060 <= c <= 0x206f or 0xfff9 <= c <= 0xfffb
+               or c in (0xfffe, 0xffff) or ch in '`@')
+        out.append('\\u{%x}' % c if bad else ch)
+    return ''.join(out)
+def earlier_unsafe_text(text):
+    """What the library wrote until 2026-12-25 for the same text (its `printable` hid 82 code points, not 102): the earlier text of an open issue, which the first run after the update rewrites."""
     out = []
     for ch in text:
         c = ord(ch)
@@ -377,6 +388,7 @@ bad('c25-the-first-key-is-reported', 'Two bad entries: the one with the smaller 
 case('c26-a-whole-number-written-with-a-fraction', 'The number 7.0 is a whole number.', SIMPLE, frm='c0', evidence_raw='{"@c1@": {"pull": {"number": 7.0, "user": {"id": 1001}, "head": {"sha": "%s"}, "merged_at": "2026-11-09T12:00:00Z"}, "started": null, "reviews": []}}' % HEAD,
      plan=PLAN('@c1@', '@c0@', 1, 0))
 case('c27-reviews-in-pages', 'The reviews as a list of pages.', SIMPLE, frm='c0', evidence={'@c1@': {**entry(author=9999), 'reviews': [[rv(1002)], []]}}, plan=PLAN('@c1@', '@c0@', 1, 0))
+bad('c28-invisible-characters-in-a-key', 'A key with a zero-width space, a word joiner and a soft hyphen is shown escaped: they have no mark of their own in a text, and `printable` writes all three.', 'a\\u{200b}b\\u{2060}c\\u{ad}d: is not a full commit id', evidence={'a\u200bb\u2060c\u00add': entry()})
 
 # ---- group d: an issues file that does not fit ------------------------------------------------------------------------------------------------
 def badi(cid, note, reason, **kw): case(cid, note, SIMPLE, frm='c0', error=('issues', reason), **kw)
@@ -521,6 +533,32 @@ WF_HOSTILE = '.github/workflows/@octocat-#12-`x`-records-integrity.yml'
 case('e45-a-workflow-whose-name-has-a-mention-a-number-and-a-backtick', 'A workflow other than the kit\'s that names the check (P-15) has an @, a number and a backtick in its path: the detail is one code span, and so is the folder, which is the place of a violation that has no file.',
      [ROOT(), commit('c1', [put(WF_HOSTILE, 'name: Test\n')])], frm='c0', issues=[],
      plan=PLAN('@c1@', '@c0@', 1, 1, [OPEN([lv('@c1@', 'commit', None, 'P-15', WF_HOSTILE)])]))
+
+
+# ---- the 20 code points that the library showed as they are until the kit had one `printable` (docs/revert.md, "The characters that `printable` writes") --------------------------------
+# One name for each group of the 20, written with \u escapes so that this file holds no invisible character: the soft hyphen, the Mongolian vowel separator, the zero-width space and the
+# two joiners, the word joiner with the invisible operators, the deprecated format characters, and the three annotation marks. Every name is a stray file of the records folder (V-05). U+2065 is in
+# the line of the settings of e47 and not in a name: it is not assigned, and a file system (macOS) refuses it in a name, which the second implementation needs to write the file.
+INVISIBLE = ['soft\u00adhyphen.txt', 'mongolian\u180evowel.txt', 'zero\u200bwidth\u200cnon\u200djoiner.txt', 'word\u2060joiner\u2061\u2062\u2063\u2064.txt',
+             'deprecated\u206a\u206b\u206c\u206d\u206e\u206f.txt', 'annotation\ufff9\ufffa\ufffb.txt']
+case('e46-a-stray-file-with-each-of-the-twenty-invisible-code-points-in-its-name', 'A push adds six files to the records folder (V-05), one for each group of the 20 code points that the library showed as they are before the kit had one `printable`: the place of each violation is one code span with the code points written \\u{hex}.',
+     [ROOT(), commit('c1', [put(f'{D}/{n}', 'a\n') for n in INVISIBLE])], frm='c0', issues=[],
+     plan=PLAN('@c1@', '@c0@', 1, 6, [OPEN([lv('@c1@', 'commit', n, 'V-05') for n in sorted(INVISIBLE)])]))
+SET_INVISIBLE = 'not yaml a\u00adb c\u180ed e\u200bf g\u2060h i\u2065j k\u206al m\ufff9n'
+SET_INVISIBLE_TREE = lambda tail='': f'owners: [alice/1001, bob/1002]\napprovals: 1\n{SET_INVISIBLE}\n{tail}'
+case('e47-a-line-of-the-settings-with-invisible-code-points', 'A line of the settings that is no setting (S-03) holds one code point of each group, and a push changes the file: the detail is one code span with them written \\u{hex}, the same text in the violation line and in the line of the revert.',
+     [ROOT(owned(extra={SET: SET_INVISIBLE_TREE()})), commit('c1', [put(SET, SET_INVISIBLE_TREE('# changed\n'))])], frm='c0', issues=[],
+     plan=PLAN('@c1@', '@c0@', 1, 1, [OPEN([lv('@c1@', 'commit', None, 'S-03', SET_INVISIBLE)], lines=[vline('@c1@', SET + ':3', 'S-03', SET_INVISIBLE)])]))
+WF_INVISIBLE = '.github/workflows/x\u200b-records-integrity\u2060.yml'
+case('e48-a-workflow-with-invisible-code-points-in-its-name', 'A workflow other than the kit\'s that names the check (P-15) has a zero-width space and a word joiner in its path: the detail is one code span with both written \\u{hex}, and so is the folder, which is the place of a violation that has no file.',
+     [ROOT(), commit('c1', [put(WF_INVISIBLE, 'name: Test\n')])], frm='c0', issues=[],
+     plan=PLAN('@c1@', '@c0@', 1, 1, [OPEN([lv('@c1@', 'commit', None, 'P-15', WF_INVISIBLE)])]))
+K_OTHER = 'other:V-05'
+EARLIER_INVISIBLE = ''.join(f"- @c1@: `{earlier_unsafe_text(f'{D}/{n}')}`: [V-05] {TEXT['V-05']}\n" for n in sorted(INVISIBLE[:2]))
+case('e49-an-open-issue-that-shows-an-invisible-code-point-is-updated-once', 'The open issue of the key has the text that the library wrote for two of those names until 2026-12-25 (the soft hyphen and the Mongolian vowel separator as they are, in the code span): the first run after the update rewrites it, once, with the number and the title the same.',
+     [ROOT(), commit('c1', [put(f'{D}/{n}', 'a\n') for n in INVISIBLE[:2]])], frm='c0',
+     issues=[issue(11, K_OTHER, text=mark(K_OTHER) + '\n' + says('V-05', [lv('@c1@', 'commit', n, 'V-05') for n in INVISIBLE[:2]]) + '\n\n' + EARLIER_INVISIBLE)],
+     plan=PLAN('@c1@', '@c0@', 1, 2, [UPDATE(11, [lv('@c1@', 'commit', n, 'V-05') for n in sorted(INVISIBLE[:2])])]))
 
 
 # ---- group k: an approval that is carried (approval-covers: change, docs/approvals.md) ---------------------------------------------------------

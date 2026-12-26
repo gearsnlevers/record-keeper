@@ -341,12 +341,13 @@ describe('the text of a repository in a violation line (docs/audit-effects.md, "
   const TEXTS = { ...SETTINGS_RULES, ...FORMAT_RULES, ...COMMIT_RULES, ...CHANGE_RULES, ...AUDIT_RULES };
 
   /**
-   * A text of a repository as the page says the line writes it, written again here from the page: ONE code span; the characters that `printable` writes as \u{hex} (tab, line feed,
-   * carriage return, the controls, the bidirectional controls, the line and paragraph separators, the byte order mark and the last two code points of the plane) are written so,
+   * A text of a repository as the page says the line writes it, written again here from the page (docs/revert.md, "The characters that `printable` writes"): ONE code span; the 102
+   * code points of its table (tab, line feed, carriage return and the other controls, the soft hyphen, U+061C, U+180E, the zero-width characters and the marks of direction, the line and
+   * paragraph separators and the controls of direction, U+2060 to U+206F, the byte order mark, the annotation marks and the last two code points of the plane) are written \u{hex},
    * a backtick as \u{60} and an @ as \u{40}; a backslash is not written in another way.
    */
   const spanOf = (text) => {
-    const unsafe = (c) => c <= 0x1f || (c >= 0x7f && c <= 0x9f) || c === 0x61c || c === 0xfeff || c === 0x2028 || c === 0x2029 || c === 0x200e || c === 0x200f || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069) || c === 0xfffe || c === 0xffff;
+    const unsafe = (c) => c <= 0x1f || (c >= 0x7f && c <= 0x9f) || c === 0xad || c === 0x61c || c === 0x180e || (c >= 0x200b && c <= 0x200f) || (c >= 0x2028 && c <= 0x202e) || (c >= 0x2060 && c <= 0x206f) || c === 0xfeff || (c >= 0xfff9 && c <= 0xfffb) || c === 0xfffe || c === 0xffff;
     return `\`${Array.from(text, (ch) => (unsafe(ch.codePointAt(0)) ? `\\u{${ch.codePointAt(0).toString(16)}}` : ch === '`' ? '\\u{60}' : ch === '@' ? '\\u{40}' : ch)).join('')}\``;
   };
   /** What GitHub makes live in a text that is not in a code span: a mention, a reference by number, a link or an image, a tag; and a backtick, which starts a span. */
@@ -362,6 +363,8 @@ describe('the text of a repository in a violation line (docs/audit-effects.md, "
   const HOSTILE = [
     '@octocat #12 `x`.txt', 'x](http://example.com) [y](z)', '![i](http://example.com/i.png)', '<img src=x onerror=alert(1)>', 'GH-12 owner/repo#3 Fixes #4 resolves #5', '`` ` ``', '`',
     '\\u{60} \\u{40} \\u{23} \\u{a}', '\\', '@', '#12', 'a\nb\tc\r\nd', '\u202e\u2066\u200f\u061c', '\ufeff\u2028\u2029\ufffe\uffff\u0000\u001f\u007f\u009f', 'x \ud800 y \udc00 z', '\ud83d\ude00 \u00e9 \u00ad \u200b', 'x'.repeat(5000), '',
+    // each of the 20 code points that the library did not write until 2026-12-25, alone and all together
+    '\u00ad', '\u180e', '\u200b', '\u200c\u200d', '\u2060\u2061\u2062\u2063\u2064\u2065', '\u206a\u206b\u206c\u206d\u206e\u206f', '\ufff9\ufffa\ufffb', 'a\u00adb\u180ec\u200bd\u2060e\u206af\ufff9g',
   ];
   // the rules that can hold such text: a name in the records folder (V-05, T-02), a path (P-15), a line of the settings (S-03), the folder itself for a violation that has no file
   const SHAPES = [

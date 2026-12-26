@@ -6863,6 +6863,184 @@
    }
   },
   {
+   "id": "c12-invisible-code-points",
+   "note": "One name for each group of the 20 code points that the library showed as they are until the kit had one `printable` (the soft hyphen, the Mongolian vowel separator, the zero-width space and joiners, the word joiner with the invisible operators, the deprecated format characters, the annotation marks): in a text each is written \\u{hex}, in the fields the names are the real ones.",
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      },
+      {
+       "write": ".github/record-keeper/settings.yml",
+       "content": "owners: [alice/1001, bob/1002]\napprovals: 1\n"
+      },
+      {
+       "write": ".github/record-keeper.yml",
+       "content": "version: 1\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/soft\u00adhyphen.txt",
+       "content": "x\n"
+      },
+      {
+       "write": "docs/decisions/mongolian\u180evowel.txt",
+       "content": "x\n"
+      },
+      {
+       "write": "docs/decisions/zero\u200bwidth\u200cnon\u200djoiner.txt",
+       "content": "x\n"
+      },
+      {
+       "write": "docs/decisions/word\u2060joiner\u2061\u2062\u2063\u2064.txt",
+       "content": "x\n"
+      },
+      {
+       "write": "docs/decisions/deprecated\u206a\u206b\u206c\u206d\u206e\u206f.txt",
+       "content": "x\n"
+      },
+      {
+       "write": "docs/decisions/annotation\ufff9\ufffa\ufffb.txt",
+       "content": "x\n"
+      }
+     ]
+    }
+   ],
+   "from": "c0",
+   "expect": {
+    "head": "@c1@",
+    "from": "@c0@",
+    "reverts": [
+     {
+      "commit": "@c1@",
+      "parent": "@c0@",
+      "status": "offered",
+      "violations": [
+       {
+        "rule": "V-05",
+        "kind": "commit",
+        "file": "annotation\ufff9\ufffa\ufffb.txt",
+        "detail": "",
+        "paths": [
+         "docs/decisions/annotation\ufff9\ufffa\ufffb.txt"
+        ],
+        "state": "standing"
+       },
+       {
+        "rule": "V-05",
+        "kind": "commit",
+        "file": "deprecated\u206a\u206b\u206c\u206d\u206e\u206f.txt",
+        "detail": "",
+        "paths": [
+         "docs/decisions/deprecated\u206a\u206b\u206c\u206d\u206e\u206f.txt"
+        ],
+        "state": "standing"
+       },
+       {
+        "rule": "V-05",
+        "kind": "commit",
+        "file": "mongolian\u180evowel.txt",
+        "detail": "",
+        "paths": [
+         "docs/decisions/mongolian\u180evowel.txt"
+        ],
+        "state": "standing"
+       },
+       {
+        "rule": "V-05",
+        "kind": "commit",
+        "file": "soft\u00adhyphen.txt",
+        "detail": "",
+        "paths": [
+         "docs/decisions/soft\u00adhyphen.txt"
+        ],
+        "state": "standing"
+       },
+       {
+        "rule": "V-05",
+        "kind": "commit",
+        "file": "word\u2060joiner\u2061\u2062\u2063\u2064.txt",
+        "detail": "",
+        "paths": [
+         "docs/decisions/word\u2060joiner\u2061\u2062\u2063\u2064.txt"
+        ],
+        "state": "standing"
+       },
+       {
+        "rule": "V-05",
+        "kind": "commit",
+        "file": "zero\u200bwidth\u200cnon\u200djoiner.txt",
+        "detail": "",
+        "paths": [
+         "docs/decisions/zero\u200bwidth\u200cnon\u200djoiner.txt"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       "docs/decisions/annotation\ufff9\ufffa\ufffb.txt",
+       "docs/decisions/deprecated\u206a\u206b\u206c\u206d\u206e\u206f.txt",
+       "docs/decisions/mongolian\u180evowel.txt",
+       "docs/decisions/soft\u00adhyphen.txt",
+       "docs/decisions/word\u2060joiner\u2061\u2062\u2063\u2064.txt",
+       "docs/decisions/zero\u200bwidth\u200cnon\u200djoiner.txt"
+      ],
+      "leftAlone": [],
+      "built": {
+       "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
+       "problems": 0,
+       "acts": [],
+       "commit": "3fa9c8312e1918d0a6ab680dc3006c2f574421a4"
+      }
+     }
+    ],
+    "blocks": {
+     "other:V-05": "\n- @c1@: A revert pull request can be made: it puts `docs/decisions/annotation\\u{fff9}\\u{fffa}\\u{fffb}.txt`, `docs/decisions/deprecated\\u{206a}\\u{206b}\\u{206c}\\u{206d}\\u{206e}\\u{206f}.txt`, `docs/decisions/mongolian\\u{180e}vowel.txt`, `docs/decisions/soft\\u{ad}hyphen.txt`, `docs/decisions/word\\u{2060}joiner\\u{2061}\\u{2062}\\u{2063}\\u{2064}.txt`, `docs/decisions/zero\\u{200b}width\\u{200c}non\\u{200d}joiner.txt` back as they were at @c0:12@, the first parent of the commit. The check accepts it, and it carries no act. By hand: https://github.com/gearsnlevers/record-keeper/blob/main/docs/revert.md#making-a-revert-pull-request-by-hand\n"
+    }
+   }
+  },
+  {
    "id": "d01-symlink",
    "note": "A symbolic link (mode 120000) in the records folder is V-04, and the revert takes it away like any other file.",
    "commits": [
@@ -9116,6 +9294,130 @@
     ],
     "blocks": {
      "other:V-05": "\n- @c1@: No revert pull request can be made: the check refuses it: [S-03] has a line that is not in the subset of YAML that the kit reads (`not a setting, a tab\\u{9}here`)\n"
+    }
+   }
+  },
+  {
+   "id": "f08-a-problem-detail-with-invisible-code-points",
+   "note": "The settings of the tip have a line that is no setting (S-03) with one code point of each group of the 20 in it (the soft hyphen, the Mongolian vowel separator, the zero-width space, the word joiner, a deprecated format character, an annotation mark). The reason writes each \\u{hex} inside the code span, and the field `detail` of the violation has the real ones.",
+   "commits": [
+    {
+     "id": "c0",
+     "parents": [],
+     "message": "commit c0",
+     "changes": [
+      {
+       "write": "docs/decisions/README.md",
+       "content": "# Decision records\n\nSome words about the records.\n\n## Index\n\n| # | Title | Status |\n| - | - | - |\n| 0001 | [The first decision](0001-first.md) | accepted |\n| 0002 | [The second decision](0002-second.md) | accepted |\n| 0003 | [The third decision](0003-third.md) | proposed |\n| 0004 | [The fourth decision](0004-fourth.md) | rejected |\n| 0005 | [The fifth decision](0005-fifth.md) | superseded by 0006 |\n| 0006 | [The sixth decision](0006-sixth.md) | accepted |\n"
+      },
+      {
+       "write": "docs/decisions/template.md",
+       "content": "---\nstatus: proposed\ndate: YYYY-MM-DD\ndecision-makers:\n  - maintainers\napplies-to:\n  - path/or/glob/**\nissues:\n  - owner/repo#123\n---\n\n# Short title of the decision\n\n## Context and problem statement\n\nWhat forced a decision?\n\n## Decision\n\nWhat we decided, as rules.\n\n## Consequences\n\nWhat changes.\n\n## Alternatives considered\n\nOptional.\n"
+      },
+      {
+       "write": "docs/decisions/0001-first.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:4751a4c618fda26dca2f7d8b466c0782cf59cd965acaef8138af12515a048087\n---\n\n# The first decision\n\n## Context and problem statement\n\nWhy 1.\n\n## Decision\n\n- Rule 1.\n\n## Consequences\n\n- Effect 1.\n\n## Alternatives considered\n\n- Not 1.\n"
+      },
+      {
+       "write": "docs/decisions/0002-second.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:3c21f75e6d9b79f0f334071972b2ca9b71a523edfc6c5b46006138de509e2d88\n---\n\n# The second decision\n\n## Context and problem statement\n\nWhy 2.\n\n## Decision\n\n- Rule 2.\n\n## Consequences\n\n- Effect 2.\n\n## Alternatives considered\n\n- Not 2.\n"
+      },
+      {
+       "write": "docs/decisions/0003-third.md",
+       "content": "---\nstatus: proposed\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The third decision\n\n## Context and problem statement\n\nWhy 3.\n\n## Decision\n\n- Rule 3.\n\n## Consequences\n\n- Effect 3.\n\n## Alternatives considered\n\n- Not 3.\n"
+      },
+      {
+       "write": "docs/decisions/0004-fourth.md",
+       "content": "---\nstatus: rejected\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\n---\n\n# The fourth decision\n\n## Context and problem statement\n\nWhy 4.\n\n## Decision\n\n- Rule 4.\n\n## Consequences\n\n- Effect 4.\n\n## Alternatives considered\n\n- Not 4.\n"
+      },
+      {
+       "write": "docs/decisions/0005-fifth.md",
+       "content": "---\nstatus: superseded by 0006\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nseal: sha256-g1:d29f6164aa15da0a40260d729ac09106c822aa5943c67b21546a7f0fa73fd9cd\n---\n\n# The fifth decision\n\n## Context and problem statement\n\nWhy 5.\n\n## Decision\n\n- Rule 5.\n\n## Consequences\n\n- Effect 5.\n\n## Alternatives considered\n\n- Not 5.\n"
+      },
+      {
+       "write": "docs/decisions/0006-sixth.md",
+       "content": "---\nstatus: accepted\ndate: 2026-10-01\ndecision-makers:\n  - maintainers\nsupersedes:\n  - 0005\nseal: sha256-g1:b12a7a2d906cf85d294df4a14aa0e7ec3bf5646c762f92591442adb9227fdc3a\n---\n\n# The sixth decision\n\n## Context and problem statement\n\nWhy 6.\n\n## Decision\n\n- Rule 6.\n\n## Consequences\n\n- Effect 6.\n\n## Alternatives considered\n\n- Not 6.\n"
+      },
+      {
+       "write": ".github/record-keeper/settings.yml",
+       "content": "owners: [alice/1001, bob/1002]\napprovals: 1\nnot yaml a\u00adb c\u180ed e\u200bf g\u2060h i\u2065j k\u206al m\ufff9n\n"
+      },
+      {
+       "write": ".github/record-keeper.yml",
+       "content": "version: 1\n"
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "parents": [
+      "c0"
+     ],
+     "message": "commit c1",
+     "changes": [
+      {
+       "write": "docs/decisions/notes.txt",
+       "content": "a\n"
+      }
+     ]
+    }
+   ],
+   "from": "c0",
+   "expect": {
+    "head": "@c1@",
+    "from": "@c0@",
+    "reverts": [
+     {
+      "commit": "@c1@",
+      "parent": "@c0@",
+      "status": "not-possible",
+      "violations": [
+       {
+        "rule": "S-03",
+        "kind": "commit",
+        "file": null,
+        "detail": "not yaml a\u00adb c\u180ed e\u200bf g\u2060h i\u2065j k\u206al m\ufff9n",
+        "paths": [
+         ".github/record-keeper/settings.yml"
+        ],
+        "state": "undone"
+       },
+       {
+        "rule": "V-05",
+        "kind": "commit",
+        "file": "notes.txt",
+        "detail": "",
+        "paths": [
+         "docs/decisions/notes.txt"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       "docs/decisions/notes.txt"
+      ],
+      "leftAlone": [],
+      "built": {
+       "tree": "cf1ee42d69b66657ce0973326699e47d0df4aabb",
+       "problems": 1,
+       "acts": [],
+       "commit": "2c49fd8a16fa5238a9d71f06e4423beef42b5d2f"
+      },
+      "reason": {
+       "code": "refused",
+       "text": "the check refuses it: [S-03] has a line that is not in the subset of YAML that the kit reads (`not yaml a\\u{ad}b c\\u{180e}d e\\u{200b}f g\\u{2060}h i\\u{2065}j k\\u{206a}l m\\u{fff9}n`)",
+       "problems": [
+        {
+         "file": null,
+         "rule": "S-03",
+         "detail": "not yaml a\u00adb c\u180ed e\u200bf g\u2060h i\u2065j k\u206al m\ufff9n"
+        }
+       ]
+      }
+     }
+    ],
+    "blocks": {
+     "other:V-05": "\n- @c1@: No revert pull request can be made: the check refuses it: [S-03] has a line that is not in the subset of YAML that the kit reads (`not yaml a\\u{ad}b c\\u{180e}d e\\u{200b}f g\\u{2060}h i\\u{2065}j k\\u{206a}l m\\u{fff9}n`)\n"
     }
    }
   },

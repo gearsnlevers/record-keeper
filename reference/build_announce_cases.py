@@ -404,6 +404,9 @@ one('f10-the-next-header-does-not-fit', 'The pin diff fits and leaves a few char
 HUGE_LINE = 'y' * 45000 + '\n'
 code_case('f11-a-line-that-does-not-fit', 'The one content line is longer than the room: the headers and the hunk header fit, and the line and nothing else is left out.', HUGE_LINE,
           block(gdiff('record-keeper.mjs', None, HUGE_LINE)[:6]) + ['', '... 1 more lines; see the commit.'])
+F12 = 'a\u00adb\u180ec\u200bd\u200ce\u2060f\u2063g\u206ah\ufff9i\n'
+code_case('f12-invisible-code-points', 'A soft hyphen, a Mongolian vowel separator, a zero-width space and non-joiner, a word joiner, an invisible separator, a deprecated format character and an annotation mark are shown as escapes: a diff shows them as `printable` writes them, one for each group of the 20 code points that the library showed as they were until the kit had one `printable`.', F12,
+          block(gdiff('record-keeper.mjs', None, F12)[:5] + ['@@ -0,0 +1 @@', '+a\\u{ad}b\\u{180e}c\\u{200b}d\\u{200c}e\\u{2060}f\\u{2063}g\\u{206a}h\\u{fff9}i']))
 
 # ---- group g: what the plan refuses -----------------------------------------------------------------------------------------------------
 case('g01-not-adopted', 'No commit of the history holds the settings file.', [commit('c0', dump({**W, PIN: 'version: 1\n'})), commit('c1', [PIN2])], evidence={}, logins=LOGINS,

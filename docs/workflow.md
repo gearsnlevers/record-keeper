@@ -47,7 +47,7 @@ The program ends with the status 2 and prints `Records integrity could not run:`
 | `more than 100 commits with the same change to look up` | `needs` printed more than 100 `same-change` lines (the kit itself prints none for a pull request of more than 100 commits, so this is a sign that the two files are not of one version). |
 | `record-keeper needs printed something that is not a need` | the answer of the kit does not have the form the page of errata gives; a sign that the two files are not of one version. |
 | `the head moved` | step 3 or 4 found another head commit or base branch than step 1. |
-| `git fetch failed: ...`, `git rev-parse failed: ...` | git could not fetch or resolve, for instance because the base branch or `refs/pull/{number}/head` is not in `origin`. The message of git is printed without control characters. |
+| `git fetch failed: ...`, `git rev-parse failed: ...` | git could not fetch or resolve, for instance because the base branch or `refs/pull/{number}/head` is not in `origin`. The message of git is printed through `printable`: no control character, and none of the other code points that hide a line or a name ([the list](revert.md#the-characters-that-printable-writes)). |
 
 The kit's own failures keep their meaning: `check-pr` exits 1 for a problem or an act that is not approved, and 2 for input it cannot use (which includes a reviews file that does not fit, see [approvals](approvals.md#what-the-caller-gives)).
 

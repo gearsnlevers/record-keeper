@@ -73,7 +73,7 @@ The program ends with the status 2 and prints `Records audit could not run:` and
 | `the audit could not read the history: <message>` | the audit exited with 2: the repository is a shallow clone, no commit holds the settings file, a revision is not a commit. |
 | `more than 300 commits with acts` | the evidence would take more requests than a token may make in an hour. |
 | `several merged pull requests name the commit <id>: #<a>, #<b>` | step 3.2. |
-| `git <command> failed: <message>` | git could not do what the log needs, with its message printed without control characters. |
+| `git <command> failed: <message>` | git could not do what the log needs, with its message printed through `printable`: no control character, and none of the other code points that hide a line or a name ([the list](revert.md#the-characters-that-printable-writes)). |
 | `could not push the log after 3 attempts` | the branch moved every time. |
 | `logins.json: <id>: is neither a login nor null` | GitHub gave a login that does not have the form of one (the account of an owner or a witness is an app, for example). Nothing is written. |
 

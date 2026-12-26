@@ -4853,6 +4853,100 @@
    "expect": "<!-- record-keeper:revert ead0bc620bedd42227f31862f01260db7e2bad40 -->\n\nThis pull request puts `docs/decisions/b\\u{feff}om.txt`, `docs/decisions/i\\u{2066}j.txt`, `docs/decisions/l\\u{2028}s.txt`, `docs/decisions/m\\u{200e}k.txt`, `docs/decisions/x\\u{202e}y.txt`, `docs/decisions/ünï.txt` back as they were at f9776b130cb8, the first parent of commit ead0bc620bedd42227f31862f01260db7e2bad40.\n\nWhat the audit of the default branch found at that commit:\n\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/b\\u{feff}om.txt`\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/i\\u{2066}j.txt`\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/l\\u{2028}s.txt`\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/m\\u{200e}k.txt`\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/x\\u{202e}y.txt`\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/ünï.txt`\n\nThe check accepts this pull request, and it carries no act, so it needs no approval.\n\nIf you do not want this revert, close this pull request. No other pull request is opened for this commit.\n\nMade by the Record Keeper revert workflow. It never merges, approves or pushes to the default branch."
   },
   {
+   "id": "h22-invisible-code-points",
+   "note": "A soft hyphen, a Mongolian vowel separator, a zero-width space and joiners, a word joiner and invisible operators, deprecated format characters and annotation marks in names are written as `printable` writes them, \\u{hex}, in every span of the body.",
+   "entry": {
+    "commit": "ead0bc620bedd42227f31862f01260db7e2bad40",
+    "parent": "f9776b130cb8ef09bfe0707adb157a96ad647b8c",
+    "status": "offered",
+    "violations": [
+     {
+      "rule": "V-05",
+      "kind": "commit",
+      "file": "annotation\ufff9\ufffa\ufffb.txt",
+      "detail": "",
+      "paths": [
+       "docs/decisions/annotation\ufff9\ufffa\ufffb.txt"
+      ],
+      "state": "standing"
+     },
+     {
+      "rule": "V-05",
+      "kind": "commit",
+      "file": "deprecated\u206a\u206b\u206c\u206d\u206e\u206f.txt",
+      "detail": "",
+      "paths": [
+       "docs/decisions/deprecated\u206a\u206b\u206c\u206d\u206e\u206f.txt"
+      ],
+      "state": "standing"
+     },
+     {
+      "rule": "V-05",
+      "kind": "commit",
+      "file": "mongolian\u180evowel.txt",
+      "detail": "",
+      "paths": [
+       "docs/decisions/mongolian\u180evowel.txt"
+      ],
+      "state": "standing"
+     },
+     {
+      "rule": "V-05",
+      "kind": "commit",
+      "file": "soft\u00adhyphen.txt",
+      "detail": "",
+      "paths": [
+       "docs/decisions/soft\u00adhyphen.txt"
+      ],
+      "state": "standing"
+     },
+     {
+      "rule": "V-05",
+      "kind": "commit",
+      "file": "word\u2060joiner\u2061\u2062\u2063\u2064.txt",
+      "detail": "",
+      "paths": [
+       "docs/decisions/word\u2060joiner\u2061\u2062\u2063\u2064.txt"
+      ],
+      "state": "standing"
+     },
+     {
+      "rule": "V-05",
+      "kind": "commit",
+      "file": "zero\u200bwidth\u200cnon\u200djoiner.txt",
+      "detail": "",
+      "paths": [
+       "docs/decisions/zero\u200bwidth\u200cnon\u200djoiner.txt"
+      ],
+      "state": "standing"
+     }
+    ],
+    "restore": [
+     "docs/decisions/annotation\ufff9\ufffa\ufffb.txt",
+     "docs/decisions/deprecated\u206a\u206b\u206c\u206d\u206e\u206f.txt",
+     "docs/decisions/mongolian\u180evowel.txt",
+     "docs/decisions/soft\u00adhyphen.txt",
+     "docs/decisions/word\u2060joiner\u2061\u2062\u2063\u2064.txt",
+     "docs/decisions/zero\u200bwidth\u200cnon\u200djoiner.txt"
+    ],
+    "leftAlone": [],
+    "built": {
+     "tree": "3ffe61a00c5b9f2f3908e2df860428644e04ff70",
+     "problems": 0,
+     "acts": [],
+     "commit": "3fa9c8312e1918d0a6ab680dc3006c2f574421a4"
+    }
+   },
+   "texts": {
+    "V-05": "is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens",
+    "A-03": "is an act that was not approved as the protocol asks"
+   },
+   "approvals": null,
+   "limit": null,
+   "tags": [],
+   "expect": "<!-- record-keeper:revert ead0bc620bedd42227f31862f01260db7e2bad40 -->\n\nThis pull request puts `docs/decisions/annotation\\u{fff9}\\u{fffa}\\u{fffb}.txt`, `docs/decisions/deprecated\\u{206a}\\u{206b}\\u{206c}\\u{206d}\\u{206e}\\u{206f}.txt`, `docs/decisions/mongolian\\u{180e}vowel.txt`, `docs/decisions/soft\\u{ad}hyphen.txt`, `docs/decisions/word\\u{2060}joiner\\u{2061}\\u{2062}\\u{2063}\\u{2064}.txt`, `docs/decisions/zero\\u{200b}width\\u{200c}non\\u{200d}joiner.txt` back as they were at f9776b130cb8, the first parent of commit ead0bc620bedd42227f31862f01260db7e2bad40.\n\nWhat the audit of the default branch found at that commit:\n\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/annotation\\u{fff9}\\u{fffa}\\u{fffb}.txt`\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/deprecated\\u{206a}\\u{206b}\\u{206c}\\u{206d}\\u{206e}\\u{206f}.txt`\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/mongolian\\u{180e}vowel.txt`\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/soft\\u{ad}hyphen.txt`\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/word\\u{2060}joiner\\u{2061}\\u{2062}\\u{2063}\\u{2064}.txt`\n- [V-05] is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens: `docs/decisions/zero\\u{200b}width\\u{200c}non\\u{200d}joiner.txt`\n\nThe check accepts this pull request, and it carries no act, so it needs no approval.\n\nIf you do not want this revert, close this pull request. No other pull request is opened for this commit.\n\nMade by the Record Keeper revert workflow. It never merges, approves or pushes to the default branch."
+  },
+  {
    "id": "h07-name-of-230-characters",
    "note": "A name longer than 200 characters is not cut.",
    "entry": {
@@ -40115,6 +40209,142 @@
      },
      {
       "look": "record-keeper/revert-ead0bc620bed"
+     }
+    ],
+    "row_commits": [
+     [
+      "ead0bc620bedd42227f31862f01260db7e2bad40",
+      7
+     ]
+    ],
+    "decided": {
+     "open": 0,
+     "limit": 3,
+     "more": 0,
+     "counts": "plan: 1 offered, 0 not possible, 0 undone, 0 excused",
+     "named": []
+    }
+   },
+   "replay": true,
+   "tags": []
+  },
+  {
+   "id": "w33-a-refusal-with-invisible-code-points-in-the-answer",
+   "note": "The answer of a refused push holds a zero-width space, a word joiner and a soft hyphen: they are written `\\u{hex}` as `printable` writes them, and each takes as many characters as its escape has.",
+   "world": {
+    "setting": "pull-request",
+    "command": "open",
+    "dry_run": false,
+    "repo": "o/r",
+    "default_branch": "main",
+    "tip": "ead0bc620bedd42227f31862f01260db7e2bad40",
+    "owners": [
+     {
+      "login": "alice",
+      "id": 1001
+     },
+     {
+      "login": "bob",
+      "id": 1002
+     }
+    ],
+    "entries": [
+     {
+      "commit": "ead0bc620bedd42227f31862f01260db7e2bad40",
+      "parent": "f9776b130cb8ef09bfe0707adb157a96ad647b8c",
+      "status": "offered",
+      "violations": [
+       {
+        "rule": "V-05",
+        "kind": "commit",
+        "file": "stray-1.txt",
+        "detail": "",
+        "paths": [
+         "docs/decisions/stray-1.txt"
+        ],
+        "state": "standing"
+       }
+      ],
+      "restore": [
+       "docs/decisions/stray-1.txt"
+      ],
+      "leftAlone": [],
+      "built": {
+       "tree": "7e03d0996ff98ef218bc5cc4ad7846051a83b559",
+       "problems": 0,
+       "acts": [],
+       "commit": "436ee0ea5e1e061000108c575ca1f4b824ff7f34"
+      }
+     }
+    ],
+    "open_prs": [],
+    "looked": {
+     "ead0bc620bedd42227f31862f01260db7e2bad40": {
+      "branch": null,
+      "prs": []
+     }
+    },
+    "cap": 3,
+    "remote": "origin",
+    "push_url": "@remote@",
+    "has_origin": true,
+    "checkout": {
+     "state": "clean"
+    },
+    "output_ok": true,
+    "body_limit": 60000,
+    "token": "ghp_WriteTokenForTheTests0123456789abcdef",
+    "texts": {
+     "V-05": "is not README.md, template.md or a record file named NNNN-short-title.md in lower case with hyphens",
+     "A-03": "is an act that was not approved as the protocol asks"
+    },
+    "approvals": {},
+    "script": [
+     {
+      "push": {
+       "refused": "remote: denied a\u200bb\u2060c\u00add now",
+       "after": null
+      }
+     }
+    ]
+   },
+   "expect": {
+    "lines": [
+     "revert: pull-request (the settings of the default branch at ead0bc620bed)",
+     "plan: 1 offered, 0 not possible, 0 undone, 0 excused",
+     "open revert pull requests: 0 (the limit is 3)",
+     "ead0bc620bed: the push was refused: remote: denied a\\u{200b}b\\u{2060}c\\u{ad}d now",
+     "the run stopped at the first write that was refused: nothing more was written (0 opened)"
+    ],
+    "exit": 1,
+    "stderr": "",
+    "output": null,
+    "rows": [
+     "1:7"
+    ],
+    "steps": [
+     "push 1"
+    ],
+    "writes": [
+     {
+      "push": [
+       "-c",
+       "core.hooksPath=/dev/null",
+       "-c",
+       "credential.helper=",
+       "-c",
+       "core.fsmonitor=false",
+       "push",
+       "--force-with-lease=refs/heads/record-keeper/revert-ead0bc620bed:",
+       "origin",
+       "436ee0ea5e1e061000108c575ca1f4b824ff7f34:refs/heads/record-keeper/revert-ead0bc620bed"
+      ],
+      "env": {
+       "GIT_CONFIG_COUNT": "1",
+       "GIT_CONFIG_KEY_0": "http.@remote@/.extraheader",
+       "GIT_CONFIG_VALUE_0": "Authorization: basic eC1hY2Nlc3MtdG9rZW46Z2hwX1dyaXRlVG9rZW5Gb3JUaGVUZXN0czAxMjM0NTY3ODlhYmNkZWY=",
+       "GIT_TERMINAL_PROMPT": "0"
+      }
      }
     ],
     "row_commits": [
