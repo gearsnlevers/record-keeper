@@ -7,6 +7,7 @@ import audit_effects_ref as ref
 import audit_ref
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+HOSTILE_ON = os.environ.get('FUZZ_HOSTILE') == '1'   # see change_fuzz.py: a scenario that the reference cannot write out is an error, not the end of the run
 TEXTS = ref.rule_texts(os.path.join(HERE, '..', '..', 'record-keeper.mjs'))
 NOW = '2026-11-10T03:00:00Z'
 BASE_TIME = calendar.timegm(time.strptime('2026-11-09T12:00:00Z', '%Y-%m-%dT%H:%M:%SZ'))
@@ -55,47 +56,51 @@ def main():
     scenarios = json.load(open(os.path.join(d, 'scenarios.json')))[lo:hi]
     result = {}
     for s in scenarios:
-        i = s['id']
-        rng = random.Random(1000003 * i + 17)
-        folder = os.path.join(d, f'e{i}')
-        os.makedirs(folder, exist_ok=True)
-        adopted = rng.random() < 0.15
-        base = None
         try:
-            base = audit_ref.audit(s['repo'], s['head'], s['from'], s['since'])
-        except Exception as e:  # a head the reference cannot audit
-            result[str(i)] = {'error': 'reference: %s' % e}
-            continue
-        pool = [x['commit'] for x in base['acts']] or ['f' * 40]
-        history = audit_ref.lines(s['repo'], 'rev-list', '--all')
-        evidence = None
-        if rng.random() < 0.8:
-            evidence = {}
-            for commit in sorted({a['commit'] for a in base['acts']}):
-                if rng.random() < 0.03: continue
-                evidence[commit] = random_entry(rng, pool, history)
-            for _ in range(rng.choice([0, 0, 1])): evidence[rng.choice(['a', 'b', 'c']) * 40] = random_entry(rng, pool, history)
-        args = {'adopted': adopted, 'from': None if adopted else s['from'], 'since': s['since']}
-        ev_bytes = None if evidence is None else json.dumps(evidence).encode()
-        if ev_bytes is not None: open(os.path.join(folder, 'evidence.json'), 'wb').write(ev_bytes)
-        parsed = None
-        if ev_bytes is not None:
-            kind, parsed = ref.read_evidence(ev_bytes)
-            assert kind == 'ok', parsed
-        # the plan with no issues gives the keys and the bodies that the issues of this scenario are made from
-        kind, first = ref.plan(s['repo'], s['head'], adopted, args['from'], s['since'], parsed, [], NOW, TEXTS)
-        bodies, keys = {}, []
-        if kind == 'ok':
-            for issue in first['issues']:
-                bodies[issue['key']] = issue['body']
-                bodies[issue['key'] + '#title'] = issue['title']
-                keys.append(issue['key'])
-        issues = random_issues(rng, keys, bodies)
-        open(os.path.join(folder, 'issues.json'), 'w').write(json.dumps(issues))
-        kind, issues_read = ref.read_issues(json.dumps(issues).encode())
-        assert kind == 'ok', issues_read
-        kind, got = ref.plan(s['repo'], s['head'], adopted, args['from'], s['since'], parsed, issues_read, NOW, TEXTS)
-        result[str(i)] = {'args': args, 'evidence': ev_bytes is not None, 'kind': kind, 'answer': got}
+            i = s['id']
+            rng = random.Random(1000003 * i + 17)
+            folder = os.path.join(d, f'e{i}')
+            os.makedirs(folder, exist_ok=True)
+            adopted = rng.random() < 0.15
+            base = None
+            try:
+                base = audit_ref.audit(s['repo'], s['head'], s['from'], s['since'])
+            except Exception as e:  # a head the reference cannot audit
+                result[str(i)] = {'error': 'reference: %s' % e}
+                continue
+            pool = [x['commit'] for x in base['acts']] or ['f' * 40]
+            history = audit_ref.lines(s['repo'], 'rev-list', '--all')
+            evidence = None
+            if rng.random() < 0.8:
+                evidence = {}
+                for commit in sorted({a['commit'] for a in base['acts']}):
+                    if rng.random() < 0.03: continue
+                    evidence[commit] = random_entry(rng, pool, history)
+                for _ in range(rng.choice([0, 0, 1])): evidence[rng.choice(['a', 'b', 'c']) * 40] = random_entry(rng, pool, history)
+            args = {'adopted': adopted, 'from': None if adopted else s['from'], 'since': s['since']}
+            ev_bytes = None if evidence is None else json.dumps(evidence).encode()
+            if ev_bytes is not None: open(os.path.join(folder, 'evidence.json'), 'wb').write(ev_bytes)
+            parsed = None
+            if ev_bytes is not None:
+                kind, parsed = ref.read_evidence(ev_bytes)
+                assert kind == 'ok', parsed
+            # the plan with no issues gives the keys and the bodies that the issues of this scenario are made from
+            kind, first = ref.plan(s['repo'], s['head'], adopted, args['from'], s['since'], parsed, [], NOW, TEXTS)
+            bodies, keys = {}, []
+            if kind == 'ok':
+                for issue in first['issues']:
+                    bodies[issue['key']] = issue['body']
+                    bodies[issue['key'] + '#title'] = issue['title']
+                    keys.append(issue['key'])
+            issues = random_issues(rng, keys, bodies)
+            open(os.path.join(folder, 'issues.json'), 'w').write(json.dumps(issues))
+            kind, issues_read = ref.read_issues(json.dumps(issues).encode())
+            assert kind == 'ok', issues_read
+            kind, got = ref.plan(s['repo'], s['head'], adopted, args['from'], s['since'], parsed, issues_read, NOW, TEXTS)
+            result[str(i)] = {'args': args, 'evidence': ev_bytes is not None, 'kind': kind, 'answer': got}
+        except Exception as e:   # with FUZZ_HOSTILE=1: a name that the file system of this machine cannot hold (the reference writes the tree out) is an error of this scenario
+            if not HOSTILE_ON: raise
+            result[str(s['id'])] = {'error': 'reference: %s: %s' % (type(e).__name__, str(e)[:200])}   # the class says of which kind
     json.dump(result, open(out, 'w'))
 
 
