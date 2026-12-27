@@ -58,11 +58,21 @@ node reference/run_cases.mjs test/fixtures/validate reference/validate_ref2.mjs
 # a differential fuzz of check-pr: 4000 random pull requests, 4 workers, seed 7
 reference/fuzz/change_batch.sh /tmp/change-fuzz 4000 7 4 && cat /tmp/change-fuzz/result.txt
 
+# the same kind of run for the lines that audit-plan adds to an incident issue, with hostile names and settings lines (FUZZ_HOSTILE=1, explained below)
+FUZZ_HOSTILE=1 reference/fuzz/effects_batch.sh /tmp/effects-fuzz 300 7 4 && cat /tmp/effects-fuzz/effects-result.txt
+
 # mutation testing of the lines of record-keeper.mjs that differ from a commit
 python3 reference/fuzz/mutate_diff.py . 4 <base commit>
 ```
 
 `check_ref.py` holds the files that the check guards (`WORKFLOW_FILES`, `CODE_FILES`, [the files of the check](../docs/protected-files.md)) written out and not built, as a second implementation should; `fuzz/change_fuzz.py` puts files at all of those paths, and `fuzz/change_compare.mjs` prints how many scenarios had a workflow or code act at each path, which shows that the guard is exercised everywhere and not only that the two programs agree. `verify_manifest.py` is run by the release workflow as well as by the tests, so it is the one file of this folder that a release job needs.
+
+`FUZZ_HOSTILE=1` draws hostile text. `mutate` of `fuzz/change_fuzz.py` then adds 24 entries `hostile` to its menu of 51 changes (a stray file, a workflow, a line of the settings, a
+`.gitattributes` value or a `folder` setting) whose text holds an `@`, a `#12`, a backtick, a link, an image, a tag, a closing keyword, a typed `\u{60}`, a tab, a BOM, a line or direction
+control, 300 characters or U+FFFF. No batch script names the variable: `audit_fuzz.py` and `announce_fuzz.py` import `change_fuzz.py`, so `change_batch.sh`, `audit_batch.sh`,
+`effects_batch.sh`, `revert_batch.sh` and `announce_batch.sh` draw it when it is set. It is off by default, and then a seed gives the scenarios it always gave. A scenario that the reference
+cannot write out on the file system of the machine (a name of 300 characters, U+FFFF, a name that the file system does not accept) is recorded by `effects_ref_run.py` and `revert_ref_run.py`
+as an error of that scenario and not as a difference; the other runners do not read the variable.
 
 `fuzz/update_batch.sh <dir> <count> <seed> <workers>` is the differential fuzz of the core of the updater (`updater.mjs`: `plan`). `update_fuzz.py` does not draw its inputs blindly: it asks the reference which release the options choose and builds the manifest of that release, right or damaged in one of about sixty ways, a pinned release with a manifest of its own, the digests of what was downloaded and a working tree in every state, so that the plan reaches the branches that a blind input stops in front of. `result.txt` in the folder says how many inputs were compared and how many answers differ, how many inputs ended in each answer and reached each part of a plan, which branch no input reached (the run fails when there is one), and, from the coverage that V8 records of the Node run (`update_coverage.mjs`), which lines of the core never ran: today the two lines that rethrow an error that is not a refusal. A run that finds no difference proves little, so it was tried on the program with a line changed (fourteen changes, thirteen of them found by the first draw; the fourteenth, a limit of three removals, was found only after the generator was made to remove more files).
 
