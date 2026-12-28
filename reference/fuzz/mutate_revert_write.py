@@ -4,7 +4,8 @@ Every mutant is a one-line change of a copy of the program (old text, new text, 
 must kill it). The first stage runs the tests of the pure functions of the file and the starts (`runCli` with a `fetch` that fails at once); with --full a mutant that survives it also
 runs the replays of the runs: the cases of its pattern, or all of them (minutes) when it has none. A mutant is killed when the file fails. A survivor is a case that is missing, or
 a mutant that cannot change the answer (the note says why). The page follows the program: a mutant that changes a word, a number or an order of the program is a place where a case
-is missing. At most three runs at a time."""
+is missing. At most three runs at a time. The script refuses to start (exit status 1, before any run) when the old text of a mutant is not in the program as often as its occurrence says,
+for the mutants that --only leaves out too: a mutant that does not apply changes nothing, so it would be counted for no kill and no survivor."""
 import concurrent.futures, os, re, shutil, subprocess, sys, tempfile
 
 repo, workers = os.path.abspath(sys.argv[1]), min(int(sys.argv[2]), 3)
@@ -63,9 +64,9 @@ M = [
     ('renderBody: the path of an act is not in a span', '`${kind} ${span(actPath)}`', '`${kind} ${actPath}`', 1, ''),
     ('renderBody: the detail is not in a span', '(${span(violation.detail)})', '(${violation.detail})', 1, ''),
     ('renderBody: the approvals line is not in a span', '${span(approvals ?? \'\')}', '${approvals ?? \'\'}', 1, ''),
-    ('renderBody: the escape of @ is dropped', ".replaceAll('@', '\\\\u{40}')", '', 1, ''),
-    ('renderBody: the escape of the backtick is dropped', ".replaceAll('`', '\\\\u{60}')", '', 1, ''),
-    ('renderBody: the text is not printable', 'const safe = (text) => printable(text).replaceAll', 'const safe = (text) => String(text).replaceAll', 1, ''),
+    # the escape of @ is in `safe` of updater.mjs now (revert.mjs takes `span` from there), not here: test/printable.test.mjs ('safe and span'), the cases b01, h05, h18, h20 and h21 of test/revert-write-fixtures.test.mjs and c05 of test/revert-run.test.mjs state it
+    # the escape of the backtick is in `safe` of updater.mjs now, not here: the same tests state it (and 'every act is named' of test/revert-run.test.mjs)
+    # `printable` of the text of a span is called by `safe` in updater.mjs now, not here (`said` below still calls it): test/printable.test.mjs ('safe and span'), the cases h04, h06, h19 and h22 of test/revert-write-fixtures.test.mjs and c06 of test/revert-run.test.mjs state it
     ('renderBody: the limit counted with one more character (violation lines)', 'if (body.length <= limit) return body;', 'if (body.length <= limit + 1) return body;', 1, ''),
     ('renderBody: the limit counted with one less character (violation lines)', 'if (body.length <= limit) return body;', 'if (body.length < limit) return body;', 1, ''),
     ('renderBody: the limit counted with one more character (paths)', 'if (body.length <= limit) return body;', 'if (body.length <= limit + 1) return body;', 2, ''),
@@ -202,6 +203,13 @@ R = [
     ('renderBody: the names are not cut when the body is too long', 'const body = make(0, paths);', 'const body = make(0, NAMED);', 1, '', None),
 ]
 M += R
+
+# a mutant that does not apply (its old text is in the program fewer times than its occurrence needs) changes nothing: refuse to start, whatever --only selects
+stale = []
+for name, old, new, nth, *rest in M:
+    found = len(re.findall(re.escape(old), source))
+    if found < nth: stale.append(name); print('REFUSED   %s: %s has its old text %d time(s) and the mutant needs %d: %s' % (name, FILE, found, nth, old))
+if stale: sys.exit('%d of %d mutants do not apply to %s' % (len(stale), len(M), FILE))
 
 
 def one(copy, index):
