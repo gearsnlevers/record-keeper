@@ -1058,6 +1058,8 @@ describe('a connection that was reset', () => {
 describe('a read that GitHub answers with 5xx is asked again, and a write never is (docs/audit-run.md)', () => {
   const failure = (message) => ({ code: 2, stdout: '', stderr: `Records audit could not run: ${message}\n` });
   const reset = () => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+  /** What undici throws when the first write on a pooled connection that the network gave up on fails at once: `fetch failed`, with the error of the system as its cause. */
+  const timedOut = () => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('write ETIMEDOUT'), { code: 'ETIMEDOUT', syscall: 'write' }) });
   const REPO_URL = `/repos/${REPO}`;
   const ISSUES = `/repos/${REPO}/issues`;
   const PAGE = '<html><body><h1>Service Unavailable</h1></body></html>';
@@ -1068,8 +1070,9 @@ describe('a read that GitHub answers with 5xx is asked again, and a write never 
 
   /**
    * A `fetch` and a `sleep` for one run. `script(method, target, nth)` is given the method, the path with its query and the number of times this
-   * request was made (this time included), and answers with a status (a page of HTML with it), a ready answer, `'reset'` (the connection was reset)
-   * or `'ok'`/`undefined` (the request goes on to the server that plays GitHub). `calls` lists every request, `waits` every wait.
+   * request was made (this time included), and answers with a status (a page of HTML with it), a ready answer, `'reset'` (the connection was reset),
+   * `'etimedout'` (the first write on the connection failed with `write ETIMEDOUT`) or `'ok'`/`undefined` (the request goes on to the server that plays GitHub).
+   * `calls` lists every request, `waits` every wait.
    */
   const trying = (script) => {
     const calls = [];
@@ -1080,6 +1083,7 @@ describe('a read that GitHub answers with 5xx is asked again, and a write never 
       calls.push({ method: init.method, target, url, init });
       const said = script(init.method, target, nth);
       if (said === 'reset') throw reset();
+      if (said === 'etimedout') throw timedOut();
       if (said === undefined || said === 'ok') return globalThis.fetch(url, init);
       return typeof said === 'number' ? unavailable(said) : said;
     };
@@ -1250,6 +1254,99 @@ describe('a read that GitHub answers with 5xx is asked again, and a write never 
     assert.equal(t.times('PATCH', patched), 1);
     assert.deepEqual(t.waits, []);
     assert.equal(writesOn(server).length, 0);
+  });
+
+  describe('a connection that the network gave up on, and whose first write fails with ETIMEDOUT, is asked again as a reset is (docs/audit-run.md)', () => {
+    const reading = [
+      ['an ETIMEDOUT and then a 200', ['etimedout', 'ok'], 2, [1000], null],
+      ['two ETIMEDOUT and then a 200', ['etimedout', 'etimedout', 'ok'], 3, [1000, 2000], null],
+      ['three ETIMEDOUT: the run ends at the third attempt, with the reason of the system', ['etimedout', 'etimedout', 'etimedout', 'ok'], 3, [1000, 2000], 'GET /repos/o/r failed: write ETIMEDOUT'],
+      ['an ETIMEDOUT, a reset and then a 200', ['etimedout', 'reset', 'ok'], 3, [1000, 2000], null],
+      ['a reset, an ETIMEDOUT and then a 200', ['reset', 'etimedout', 'ok'], 3, [1000, 2000], null],
+      ['a 503, an ETIMEDOUT and then a 200', [503, 'etimedout', 'ok'], 3, [1000, 2000], null],
+      ['an ETIMEDOUT, a 503 and then a 200', ['etimedout', 503, 'ok'], 3, [1000, 2000], null],
+      ['an ETIMEDOUT and two 503: the limit is shared, so there is no fourth attempt', ['etimedout', 503, 503, 'ok'], 3, [1000, 2000], 'GET /repos/o/r answered 503'],
+      ['two ETIMEDOUT and a 503', ['etimedout', 'etimedout', 503, 'ok'], 3, [1000, 2000], 'GET /repos/o/r answered 503'],
+    ];
+    for (const [name, answers, calls, waits, message] of reading) {
+      test(name, async () => {
+        const s = await scenario('b01-the-author-is-an-owner');
+        const t = trying(on('GET', REPO_URL, ...answers));
+        const got = await dry(s, t);
+        if (message === null) assert.equal(got.code, 0, got.stderr);
+        else assert.deepEqual(got, failure(message));
+        assert.equal(t.times('GET', REPO_URL), calls);
+        assert.deepEqual(t.waits, waits);
+      });
+    }
+
+    test('the read of the repository after the log is written: one ETIMEDOUT, and the run goes on and does what it did before', async () => {
+      const plain = await scenario('b02-no-owner-approved');
+      const unharmed = await live(plain, trying(() => undefined));
+      const s = await scenario('b02-no-owner-approved');
+      const t = trying(on('GET', REPO_URL, 'ok', 'etimedout', 'ok'));
+      const got = await live(s, t);
+      assert.equal(got.code, 1, got.stderr);
+      assert.equal(got.stdout.split('\n')[0], 'opened -:A-03 #1001');
+      assert.deepEqual(got, unharmed);
+      assert.deepEqual(t.waits, [1000]);
+      assert.equal(t.times('GET', REPO_URL), 3, 'the first read, the read after the log that failed, and that read again');
+      const written = (server) => writesOn(server).map(({ method, path: route, body }) => ({ method, route, body }));
+      assert.deepEqual(written(s.server), written(plain.server), 'the same requests that write, in the same order');
+      assert.equal(writesOn(s.server).length, 1);
+      assert.equal(logOf(s.repo).commits.length, logOf(plain.repo).commits.length, 'the log was written once');
+    });
+
+    test('the read of the repository after the log is written: an ETIMEDOUT at every attempt ends the run at the third, after the log and before every issue', async () => {
+      const s = await scenario('b02-no-owner-approved');
+      const t = trying(on('GET', REPO_URL, 'ok', 'etimedout', 'etimedout', 'etimedout', 'ok'));
+      assert.deepEqual(await live(s, t), failure('GET /repos/o/r failed: write ETIMEDOUT'));
+      assert.deepEqual(t.waits, [1000, 2000]);
+      assert.equal(t.times('GET', REPO_URL), 4, 'the first read, and the three attempts of the read after the log');
+      assert.equal(writesOn(s.server).length, 0, 'no issue was written');
+      assert.notEqual(logOf(s.repo), null, 'the log was written before the read that failed');
+    });
+
+    test('the lookup of an account is asked again too', async () => {
+      const s = await scenario('a01-pin', { spec: announceCases.find((c) => c.id === 'a01-pin') });
+      const t = trying(on('GET', '/user/1002', 'etimedout', 'ok'));
+      const got = await live(s, t);
+      assert.equal(got.code, 0, got.stderr);
+      assert.deepEqual(t.waits, [1000]);
+      assert.equal(t.times('GET', '/user/1002'), 2);
+    });
+
+    test('a write that ends with ETIMEDOUT is not made again: it may have been received, and a second one could open a second issue', async () => {
+      const s = await scenario('b02-no-owner-approved');
+      const t = trying(on('POST', ISSUES, 'etimedout', 'etimedout', 'etimedout', 'ok'));
+      assert.deepEqual(await live(s, t), failure('POST /repos/o/r/issues failed: write ETIMEDOUT'));
+      assert.equal(t.times('POST', ISSUES), 1);
+      assert.deepEqual(t.waits, [], 'no wait: nothing is asked again');
+      assert.equal(writesOn(s.server).length, 0);
+    });
+
+    test('the write that announces an act is not made again either when it ends with ETIMEDOUT', async () => {
+      const s = await scenario('a01-pin', { spec: announceCases.find((c) => c.id === 'a01-pin') });
+      const t = trying(on('POST', ISSUES, 'etimedout', 'etimedout', 'etimedout', 'ok'));
+      assert.deepEqual(await live(s, t), failure('POST /repos/o/r/issues failed: write ETIMEDOUT'));
+      assert.equal(t.times('POST', ISSUES), 1);
+      assert.deepEqual(t.waits, []);
+    });
+
+    test('a PATCH that ends with ETIMEDOUT is not made again either', async () => {
+      const c = byId('e05-the-body-differs');
+      const { repo, ids } = build(c, `patch-etimedout-${(worlds += 1)}`);
+      const work = workdir(repo);
+      const fill = fillWith(ids);
+      const server = await serve(github(c, ids, { issues: JSON.parse(fill(JSON.stringify(c.issues))) }));
+      const plan = JSON.parse(fill(JSON.stringify(c.expect.plan)));
+      const patched = `${ISSUES}/${plan.issues.find((action) => action.action === 'update').number}`;
+      const t = trying(on('PATCH', patched, 'etimedout', 'etimedout', 'etimedout', 'ok'));
+      assert.deepEqual(await runAudit(options(c, work, server, { fetch: t.fetch, sleep: t.sleep })), failure(`PATCH ${patched} failed: write ETIMEDOUT`));
+      assert.equal(t.times('PATCH', patched), 1);
+      assert.deepEqual(t.waits, []);
+      assert.equal(writesOn(server).length, 0);
+    });
   });
 
   test('a 503 on the second page of a listing: the second page is asked again and the first is not', async () => {
@@ -1749,19 +1846,44 @@ describe('more details', () => {
     }
   });
 
-  test('a connection that was reset is asked again whatever the code that says so, and a timeout is not', async () => {
+  test('a connection that was reset or dropped is asked again whatever the code that says so; a refused connection, a name that is not found, the connect timeout of the client (UND_ERR_CONNECT_TIMEOUT) and an abort are not', async () => {
     const error = (code) => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error(code), { code }) });
-    for (const code of ['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET']) {
+    for (const code of ['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET', 'ETIMEDOUT']) {
       const s = await scenario('b01-the-author-is-an-owner');
       let first = true;
       const fetch = (url, init) => { if (first && init.method === 'GET') { first = false; throw error(code); } return globalThis.fetch(url, init); };
       assert.equal((await runAudit(options(s.c, s.work, s.server, { fetch, dryRun: true }))).code, 0, code);
     }
+    for (const code of ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT', 'ABORT_ERR']) {
+      const s = await scenario('b01-the-author-is-an-owner');
+      let calls = 0;
+      const fetch = () => { calls += 1; throw error(code); };
+      assert.equal((await runAudit(options(s.c, s.work, s.server, { fetch }))).stderr, `Records audit could not run: GET /repos/o/r failed: ${code}\n`, code);
+      assert.equal(calls, 1, code);
+    }
+  });
+
+  test('ETIMEDOUT is asked again by its code alone, whatever the call of the system that it comes from: the program reads no other property of the error', async () => {
+    for (const syscall of ['write', 'read', 'connect']) {
+      const s = await scenario('b01-the-author-is-an-owner');
+      let first = true;
+      const fetch = (url, init) => {
+        if (first && init.method === 'GET') {
+          first = false;
+          throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error(`${syscall} ETIMEDOUT`), { code: 'ETIMEDOUT', syscall }) });
+        }
+        return globalThis.fetch(url, init);
+      };
+      assert.equal((await runAudit(options(s.c, s.work, s.server, { fetch, dryRun: true }))).code, 0, syscall);
+    }
+  });
+
+  test('the abort after the time of one request has no cause and so no code, and is not asked again: the one request is the only request', async () => {
     const s = await scenario('b01-the-author-is-an-owner');
-    let calls = 0;
-    const fetch = () => { calls += 1; throw error('ETIMEDOUT'); };
-    assert.equal((await runAudit(options(s.c, s.work, s.server, { fetch }))).stderr, 'Records audit could not run: GET /repos/o/r failed: ETIMEDOUT\n');
-    assert.equal(calls, 1);
+    const slow = await serve(() => ({ hang: true }));
+    const got = await runAudit(options(s.c, s.work, slow, { timeout: 100 }));
+    assert.match(got.stderr, /^Records audit could not run: GET \/repos\/o\/r failed: .+\n$/);
+    assert.equal(slow.requests.length, 1, 'one request, and no second one after the abort');
   });
 
   test('evidence that the audit cannot read is named: the file is evidence.json, and the plan does not run', async () => {
@@ -1902,7 +2024,8 @@ describe('the reader of the evidence is exported (docs/audit-run.md, steps 1 to 
   });
 
   describe('asks again, as every read of the program does (the hardening of docs/audit-run.md)', () => {
-    const resetOnce = () => {
+    /** A fetch whose first request for each address fails as undici fails when the connection is no good: `fetch failed`, with the error of the system (`cause`) as its cause. */
+    const failOnce = (cause) => {
       const seen = new Set();
       const calls = [];
       return {
@@ -1912,12 +2035,14 @@ describe('the reader of the evidence is exported (docs/audit-run.md, steps 1 to 
           calls.push(key);
           if (!seen.has(key)) {
             seen.add(key);
-            throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+            throw Object.assign(new TypeError('fetch failed'), { cause: cause() });
           }
           return globalThis.fetch(url, init);
         },
       };
     };
+    const resetOnce = () => failOnce(() => Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }));
+    const timedOutOnce = () => failOnce(() => Object.assign(new Error('write ETIMEDOUT'), { code: 'ETIMEDOUT', syscall: 'write' }));
 
     test('a connection that was reset on every first try: the evidence is the same, and each read was made twice', async () => {
       const c = withEvidence();
@@ -1930,6 +2055,29 @@ describe('the reader of the evidence is exported (docs/audit-run.md, steps 1 to 
       assert.equal(new Set(t.calls).size * 2, t.calls.length);
       assert.equal(waits.length, new Set(t.calls).size);
       assert.ok(waits.every((ms) => ms === 1000));
+    });
+
+    test('a connection that the network gave up on (write ETIMEDOUT) on every first try: the same evidence, each read made twice; at every try it ends at the third, with CannotRun', async () => {
+      const c = withEvidence();
+      const plain = await collectAuditEvidence(reading(await world(c)));
+      const w = await world(c);
+      const t = timedOutOnce();
+      const waits = [];
+      assert.deepEqual(await collectAuditEvidence(reading(w, { fetch: t.fetch, sleep: async (ms) => { waits.push(ms); } })), plain);
+      assert.equal(new Set(t.calls).size * 2, t.calls.length);
+      assert.equal(waits.length, new Set(t.calls).size);
+      assert.ok(waits.every((ms) => ms === 1000));
+      const x = await world(c);
+      let tries = 0;
+      const sleeps = [];
+      const always = (url, init) => {
+        if (new URL(url).pathname === '/repos/o/r') return globalThis.fetch(url, init);
+        tries += 1;
+        throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('write ETIMEDOUT'), { code: 'ETIMEDOUT', syscall: 'write' }) });
+      };
+      await assert.rejects(collectAuditEvidence(reading(x, { fetch: always, sleep: async (ms) => { sleeps.push(ms); } })), (error) => error instanceof CannotRun && /failed: write ETIMEDOUT$/.test(error.message));
+      assert.equal(tries, 3);
+      assert.deepEqual(sleeps, [1000, 2000]);
     });
 
     test('an answer 503, then the answer: the same evidence after one wait of a second; a 503 at every try ends it at the third, with CannotRun', async () => {

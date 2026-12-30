@@ -126,14 +126,17 @@ async function go({ server, cwd = checkout(), repo = 'o/r', headSha = HEAD, toke
 // ---- a fetch that answers as the test says -----------------------------------------------------------------------------------------------
 
 const reset = () => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+/** What undici throws when the first write on a pooled connection that the network gave up on fails at once: `fetch failed`, with the error of the system as its cause. */
+const timedOut = () => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('write ETIMEDOUT'), { code: 'ETIMEDOUT', syscall: 'write' }) });
 /** The answer of GitHub (or of a proxy in front of it) to a request that it cannot serve: a page of HTML, not JSON. */
 const unavailable = (status) => new Response('<html><body><h1>Service Unavailable</h1></body></html>', { status, headers: { 'content-type': 'text/html' } });
 /** An answer that `Response` does not allow (a status outside 200 to 599), and that must not be read. */
 const odd = (status) => ({ status, headers: new Headers(), body: null, json: async () => { throw new Error('this answer must not be read'); } });
 /**
  * A `fetch` for one call. `script(method, target, nth)` is given the method, the path with its query and the number of times this request was made (this
- * time included), and answers with a status (a page of HTML with it), a ready answer, `'reset'` (the connection was reset), an error (it is thrown) or
- * `'ok'`/`undefined` (the request goes on to the server that plays GitHub). `calls` lists every request. The waits are those that `go` writes down.
+ * time included), and answers with a status (a page of HTML with it), a ready answer, `'reset'` (the connection was reset), `'etimedout'` (the first write on
+ * the connection failed with `write ETIMEDOUT`), an error (it is thrown) or `'ok'`/`undefined` (the request goes on to the server that plays GitHub). `calls`
+ * lists every request. The waits are those that `go` writes down.
  */
 const trying = (script) => {
   const calls = [];
@@ -143,6 +146,7 @@ const trying = (script) => {
     calls.push({ method: init.method, target, url, init });
     const said = script(init.method, target, nth);
     if (said === 'reset') throw reset();
+    if (said === 'etimedout') throw timedOut();
     if (said instanceof Error) throw said;
     if (said === undefined || said === 'ok') return globalThis.fetch(url, init);
     return typeof said === 'number' ? unavailable(said) : said;
@@ -1000,6 +1004,25 @@ describe('a read that GitHub answers with 5xx, or whose connection is reset, is 
       });
     }
 
+    for (const [name, target, scope] of reads) {
+      test(`${name}: an ETIMEDOUT and then a 200 goes on, and an ETIMEDOUT three times ends the call with the reason of the system`, async () => {
+        const server = await serve(github());
+        const once = trying(on('GET', target, 'etimedout', 'ok'));
+        const got = await go({ server, fetch: once.fetch });
+        assert.equal(got.code, 0, got.stderr);
+        assert.deepEqual(got.sleeps, [1000]);
+        assert.deepEqual(asked(server), everything);
+        const failing = await serve(github());
+        const never = trying(on('GET', target, 'etimedout', 'etimedout', 'etimedout', 'ok'));
+        const ended = await go({ server: failing, fetch: never.fetch });
+        assert.equal(ended.code, 2);
+        assert.equal(ended.stderr, cannot(`${scope}GET ${target} failed: write ETIMEDOUT`));
+        assert.deepEqual(ended.sleeps, [1000, 2000]);
+        assert.equal(never.times('GET', target), 3);
+        assert.ok(!asked(failing).includes(RERUN), 'no re-run is asked for');
+      });
+    }
+
     test('the run that is waited for: its read is asked again, and the wait for the retry is the same clock as the wait for the run', async () => {
       const server = await serve(github({ runs: [run(900, { status: 'in_progress', conclusion: null })], states: { 900: ['completed'] } }));
       const t = trying(on('GET', RUN_PATH, 503, 'ok'));
@@ -1027,6 +1050,12 @@ describe('a read that GitHub answers with 5xx, or whose connection is reset, is 
       ['two 503 and a reset: the last attempt is the one that is named', [503, 503, 'reset', 'ok'], 3, [1000, 2000], `GET ${LISTING_PATH} failed: read ECONNRESET`],
       ['two resets and a 503', ['reset', 'reset', 503, 'ok'], 3, [1000, 2000], `GET ${LISTING_PATH} answered 503`],
       ['a 503, a reset and a 503', [503, 'reset', 503, 'ok'], 3, [1000, 2000], `GET ${LISTING_PATH} answered 503`],
+      ['an ETIMEDOUT and then a 200', ['etimedout', 'ok'], 2, [1000], null],
+      ['two ETIMEDOUT and then a 200', ['etimedout', 'etimedout', 'ok'], 3, [1000, 2000], null],
+      ['three ETIMEDOUT: the call ends at the third attempt, with the reason of the system', ['etimedout', 'etimedout', 'etimedout', 'ok'], 3, [1000, 2000], `GET ${LISTING_PATH} failed: write ETIMEDOUT`],
+      ['an ETIMEDOUT, a reset and then a 200', ['etimedout', 'reset', 'ok'], 3, [1000, 2000], null],
+      ['a 503, an ETIMEDOUT and then a 200', [503, 'etimedout', 'ok'], 3, [1000, 2000], null],
+      ['an ETIMEDOUT and two 503: the limit is shared, so there is no fourth attempt', ['etimedout', 503, 503, 'ok'], 3, [1000, 2000], `GET ${LISTING_PATH} answered 503`],
     ];
     for (const [name, answers, calls, waits, message] of reading) {
       test(name, async () => {
@@ -1041,16 +1070,16 @@ describe('a read that GitHub answers with 5xx, or whose connection is reset, is 
     }
   });
 
-  test('a connection that is reset is asked again whatever the code that says so, and a timeout or a refused connection is not', async () => {
+  test('a connection that is reset or dropped is asked again whatever the code that says so; a refused connection, a name that is not found, the connect timeout of the client (UND_ERR_CONNECT_TIMEOUT) and an abort are not', async () => {
     const error = (code) => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error(code), { code }) });
-    for (const code of ['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET']) {
+    for (const code of ['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET', 'ETIMEDOUT']) {
       const server = await serve(github());
       const t = trying(on('GET', LISTING_PATH, error(code), 'ok'));
       const got = await go({ server, fetch: t.fetch });
       assert.equal(got.code, 0, `${code}: ${got.stderr}`);
       assert.deepEqual(got.sleeps, [1000], code);
     }
-    for (const code of ['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'ABORT_ERR']) {
+    for (const code of ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT', 'ABORT_ERR']) {
       const server = await serve(github());
       const t = trying(on('GET', LISTING_PATH, error(code), 'ok'));
       const got = await go({ server, fetch: t.fetch });
@@ -1142,6 +1171,16 @@ describe('a read that GitHub answers with 5xx, or whose connection is reset, is 
     assert.equal(got.stderr, cannot(`pull request 1: POST ${RERUN_PATH} failed: read ECONNRESET`));
     assert.equal(t.times('POST', RERUN_PATH), 1);
     assert.deepEqual(got.sleeps, []);
+  });
+
+  test('the request for the re-run is not made again when it ends with ETIMEDOUT either: it may have been received, and a second one could start a second run', async () => {
+    const server = await serve(github());
+    const t = trying(on('POST', RERUN_PATH, 'etimedout', 'etimedout', 'etimedout', 'ok'));
+    const got = await go({ server, fetch: t.fetch });
+    assert.equal(got.stderr, cannot(`pull request 1: POST ${RERUN_PATH} failed: write ETIMEDOUT`));
+    assert.equal(t.times('POST', RERUN_PATH), 1);
+    assert.deepEqual(got.sleeps, []);
+    assert.equal(server.requests.filter(({ method }) => method === 'POST').length, 0, 'the request was refused by the test, so the server saw no request');
   });
 
   test('the reads before the request for the re-run are asked again, and the re-run is requested once', async () => {
